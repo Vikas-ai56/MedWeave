@@ -44,6 +44,13 @@ of full batches over seeded epochs; a turn of `n` batches in round `r` reads str
 loader from `TurnInfo.round_number`. Each epoch's trailing partial batch is dropped; later epochs use a
 different order, so those samples are still reached.
 
+The distributed path names the start position directly: the **sampler cursor** is the index of the next
+full batch in that stream (units: batches of the run's batch size, for one shard and seed).
+`training_loader_at(..., cursor, n)` reads `[cursor, cursor + n)`; the round schedule is the cursor
+`(r-1)·n` (`round_cursor`). Consecutive turns of any sizes read the same batches as one long turn, and a
+saved cursor replays the same batches. Augmentation draws are still seeded per round, so splitting one
+round's work across turns changes the augmentation (not the batch order).
+
 ## Activation noise
 
 `A' = A + noise_std · N(0, 1)` (`privacy/noise.py`). `noise_std` is an absolute standard deviation in

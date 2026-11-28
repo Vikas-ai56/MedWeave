@@ -6,10 +6,17 @@ augmentation.
 
 Training data is a deterministic stream of full batches over seeded epochs. Epoch e is a permutation
 drawn from (seed, e); each epoch's trailing partial batch is dropped, and a later epoch's different order
-reaches those samples. A turn of `num_batches` in round r reads stream positions
-[(r - 1) * num_batches, r * num_batches), so a turn needs nothing carried over from earlier turns: every
-ClientApp call can rebuild its loader from the round number alone. Evaluation loaders keep the official
-order and every sample.
+reaches those samples. Evaluation loaders keep the official order and every sample.
+
+The sampler cursor is a position in that stream, counted in full batches of the run's batch size: the
+index of the next batch the owner has not yet trained on. Cursor c lies in epoch
+c // (shard size // batch size) at the offset that remains. `training_loader_at(…, cursor, n)` reads
+positions [cursor, cursor + n), so work split across several turns, of any sizes, reads the same batches
+as one uninterrupted turn, and the same cursor always replays the same batches. A cursor only means
+something for one shard, seed and batch size, which the run manifest fixes.
+
+`training_loader(…, round_number, n)` is the round-based schedule the Flower baseline uses: the cursor
+`round_cursor(r, n) = (r - 1) * n`, so a turn needs nothing carried over from earlier turns.
 """
 
 from collections.abc import Iterator
@@ -71,13 +78,27 @@ class TurnBatchSampler(Sampler[list[int]]):
             yield order[offset * self.batch_size : (offset + 1) * self.batch_size].tolist()
 
 
+def round_cursor(round_number: int, num_batches: int) -> int:
+    """The cursor a round-based turn starts at when every turn trains `num_batches`."""
+    if round_number < 1:
+        raise ValueError(f"round_number starts at 1, got {round_number}")
+    return (round_number - 1) * num_batches
+
+
+def training_loader_at(
+    dataset: ImageLabelDataset, batch_size: int, seed: int, cursor: int, num_batches: int
+) -> DataLoader:
+    """The `num_batches` batches starting at stream position `cursor`."""
+    if cursor < 0:
+        raise ValueError(f"sampler cursor must be >= 0, got {cursor}")
+    sampler = TurnBatchSampler(len(dataset), batch_size, seed, cursor, num_batches)
+    return DataLoader(dataset, batch_sampler=sampler, collate_fn=keep_batch)
+
+
 def training_loader(
     dataset: ImageLabelDataset, batch_size: int, seed: int, round_number: int, num_batches: int
 ) -> DataLoader:
-    if round_number < 1:
-        raise ValueError(f"round_number starts at 1, got {round_number}")
-    sampler = TurnBatchSampler(len(dataset), batch_size, seed, (round_number - 1) * num_batches, num_batches)
-    return DataLoader(dataset, batch_sampler=sampler, collate_fn=keep_batch)
+    return training_loader_at(dataset, batch_size, seed, round_cursor(round_number, num_batches), num_batches)
 
 
 def evaluation_loader(dataset: ImageLabelDataset, batch_size: int) -> DataLoader:

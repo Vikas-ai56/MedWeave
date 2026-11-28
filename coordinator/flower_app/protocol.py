@@ -51,7 +51,7 @@ class TurnInfo(TurnAssignment):
     """A `TurnAssignment` as it travels in a ConfigRecord."""
 
     def to_record(self) -> ConfigRecord:
-        return ConfigRecord(asdict(self))
+        return ConfigRecord({key: value for key, value in asdict(self).items() if value is not None})
 
     @classmethod
     def from_record(cls, record: ConfigRecord) -> "TurnInfo":
@@ -64,4 +64,5 @@ class TurnInfo(TurnAssignment):
             num_batches=int(record["num_batches"]),
             timeout=float(record["timeout"]),
             learning_rate=float(record["learning_rate"]),
+            sampler_cursor=int(record["sampler_cursor"]) if "sampler_cursor" in record else None,
         )

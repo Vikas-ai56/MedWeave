@@ -40,7 +40,7 @@ from institution_data import (
     evaluation_loader,
     open_evaluation,
     open_institution_training,
-    training_loader,
+    training_loader_at,
 )
 from institution_data.augment import Augment, augmented_batches
 from privacy import GaussianActivationNoise, derive_seed
@@ -148,8 +148,8 @@ def load_institution(site: Site, settings: RunSettings, learning_rate: float) ->
 
 def turn_batches(site: Site, settings: RunSettings, turn: TurnAssignment) -> Iterator[Batch]:
     local_data = open_institution_training(site.data_dir, settings.partition_seed, site.institution_id)
-    batches = training_loader(
-        local_data, settings.batch_size, settings.partition_seed, turn.round_number, turn.num_batches
+    batches = training_loader_at(
+        local_data, settings.batch_size, settings.partition_seed, turn.first_batch, turn.num_batches
     )
     if settings.augment:
         augment = Augment(settings.augment_jitter)

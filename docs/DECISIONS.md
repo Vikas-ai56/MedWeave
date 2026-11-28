@@ -332,3 +332,34 @@ contribution (a new provider does different work; the policy admits at most one 
 **Risks / edge cases found:** Owner and provider may be the same site (local compute), so that is
 allowed. Ids may not contain `/`. Task ids are chosen by the coordinator; uniqueness of `(run, task,
 attempt)` is enforced at admission (T4.1), not here. Records hold digests and counts only, never tensors.
+
+## [2026-11-29] Sampler cursor: next batch position in the owner's stream
+**Decision:** The sampler cursor on `Assignment` is the index of the next full batch in the owner's
+deterministic batch stream (`institution_data/batches.py`): units are batches of the run's batch size,
+epoch `cursor // (shard size // batch size)`, offset the remainder. `training_loader_at(..., cursor, n)`
+reads `[cursor, cursor + n)`; `round_cursor(r, n) = (r - 1) * n` is the Flower baseline's schedule and
+`training_loader` now delegates to it. `TurnAssignment.sampler_cursor` is optional; unset means the
+round schedule, and the Flower record omits it, so baseline messages are unchanged. A committed
+contribution moves the cursor to `Contribution.next_cursor = cursor + steps` (one batch per step).
+**Why:** Variable budgets, retries and resumed work must neither repeat nor skip batches (training plan
+§3.2). The stream was already position-based, so the cursor is its natural index.
+**Rejected alternatives:** A cursor in samples (epochs drop their trailing partial batch, so sample
+offsets do not map to batches cleanly). Storing sampler RNG state (positions are reproducible from the
+seed alone, so an integer is enough to persist).
+**Risks / edge cases found:** A cursor is only meaningful for the shard, seed and batch size in the
+manifest. Augmentation draws are seeded per round from one generator, so splitting one round's work
+across assignments reproduces the batch order but not the augmentation; per-position augmentation seeds
+would change the baseline's pixels and are left for later. Persisting and advancing the cursor on commit
+belongs to the control store (T4.1/T4.2).
+
+## [2026-11-29] Finding: in-process sessions are not bit-reproducible
+**Decision:** Logged as tracked item T1.6; not fixed in T1.4.
+**Why:** While building a before/after check for T1.4, two identical in-process four-hospital sessions
+gave different training-state fingerprints. A single turn is reproducible once the global seed is fixed;
+multi-turn sessions are not. Causes: the Tail's `Dropout(0.2)` draws from torch's global generator, which
+nothing seeds per turn, and `split_learning.config.seeded` uses `torch.random.fork_rng`, which saves and
+restores the process-wide generator, so owner and peer threads building models concurrently interleave
+their seed and restore calls. Separate processes avoid the race but still leave dropout unseeded.
+**Risks / edge cases found:** G1's same-step FP32 parity needs per-turn dropout seeding and thread-safe
+model construction (explicit generators or a lock). Until then exact parity tests must run one role per
+process with a fixed seed, or compare single turns. The T1.4 regression used a batch-level digest instead.

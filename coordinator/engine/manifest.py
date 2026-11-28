@@ -123,7 +123,7 @@ class Assignment:
     base_version: str
     lease_epoch: int
     work_budget: int  # batches
-    sampler_cursor: int  # where in the owner's sample order this work starts
+    sampler_cursor: int  # first batch position in the owner's stream (institution_data.batches)
     learning_rate: float
 
     def __post_init__(self) -> None:
@@ -155,6 +155,7 @@ class Assignment:
             num_batches=self.work_budget,
             timeout=timeout,
             learning_rate=self.learning_rate,
+            sampler_cursor=self.sampler_cursor,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -189,6 +190,11 @@ class Contribution:
     @property
     def content_digest(self) -> str:
         return fingerprint(asdict(self))
+
+    @property
+    def next_cursor(self) -> int:
+        """The owner's cursor once this contribution is committed: one batch per step."""
+        return self.assignment.sampler_cursor + self.steps
 
     def to_dict(self) -> dict[str, Any]:
         return {"format": RECORD_FORMAT, **asdict(self)}

@@ -178,3 +178,47 @@ the content digest because it covers the assignment, not only the update digests
   `ruff check` clean.
 
 **Next:** T1.4 durable per-owner sampler cursor.
+
+## 2026-11-29 — Per-owner sampler cursor (T1.4)
+
+**Done**
+- Read `institution_data/batches.py` and its callers (`coordinator/engine/handlers.turn_batches`, which
+  the Flower owner turn uses, and `experiments/noise_comparison.py`). The stream was already
+  position-based: `TurnBatchSampler(first_batch, n)`; `training_loader` only computed `(r-1)·n`.
+- Defined the cursor: index of the next full batch in the owner's stream (batches of the run's batch
+  size; one shard and seed). Added `training_loader_at(..., cursor, n)` and `round_cursor(r, n)`;
+  `training_loader` delegates. Exported both from `institution_data`.
+- Propagation: `TurnAssignment.sampler_cursor` (optional) and `first_batch`; `Assignment.as_turn()`
+  passes its cursor; `turn_batches` reads from `first_batch`; `TurnInfo` omits the field when unset, so
+  Flower messages keep their eight keys. `Contribution.next_cursor = cursor + steps`.
+- Docs: DECISIONS (cursor; finding below), data-and-privacy batches paragraph, CODEBASE rows. PROGRESS
+  adds T1.6.
+
+**Regression references, captured before changing code**
+- Sampler indices for 10 samples, batch 3, seed 7, two batches per turn, rounds 1–3 (crossing two epoch
+  boundaries), pinned in `test_sampler_cursor.py`.
+- SHA-256 over every batch the Flower owner turn trains on (`turn_batches`, augmentation on) for four
+  owners × rounds 1–3 × budgets 2 and 3: `c159b6a488720c8dbb05bbc170742de0b6d89284345fbf2c31b21ed3a802446e`
+  at HEAD and identical after the change.
+
+**Found:** two identical in-process four-hospital sessions give different training fingerprints, so the
+session-level fingerprint could not serve as the before/after check. A single engine turn is
+reproducible with a fixed global seed; multi-turn sessions are not, even with one torch thread. Cause:
+Tail `Dropout(0.2)` uses the global generator, and `seeded()` uses `fork_rng`, which saves and restores
+process-wide state, so concurrent owner and peer threads interleave. Logged as T1.6 (DECISIONS entry).
+Split equivalence holds for batch order; augmentation is seeded per round, so it does not survive a
+split within a round (documented, left as is to keep the baseline's pixels).
+
+**Tests**
+- `tests/unit/institution_data/test_sampler_cursor.py` (16) and `tests/unit/engine/test_cursor_propagation.py`
+  (6): pinned round schedule; cursor `(r-1)·n` equals the round loader for 9 (round, n) pairs; budgets
+  (2,5), (5,2), (1,1,5), (4,3) equal one uninterrupted turn across epoch boundaries; replay from a saved
+  cursor; range checks; Flower batches unchanged with an explicit round cursor (augmentation on); two
+  assignments chained by `next_cursor` equal one assignment across two epoch boundaries; Flower record
+  carries the cursor only when assigned.
+- Engine tests with the institution_data cursor tests: 72 passed. `test_session.py` +
+  `tests/unit/institution_data`: 52 passed, 1 xfailed; the four-hospital session test passed and C1 still
+  xfails. Full suite: 375 passed, 1 xfailed, 2 errors (Windows-only HTTPS relay fixtures, as at baseline).
+  `ruff check` clean.
+
+**Next:** T1.5 staged institution checkpoints, then T1.6 deterministic RNG per role.

@@ -7,6 +7,7 @@ transport can carry the same fields.
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from institution_data import round_cursor
 from split_learning.config import OptimizerFactory, optimizer_factory
 from split_learning.path_cnn import path_cnn_v1_config
 
@@ -30,6 +31,14 @@ class TurnAssignment:
     num_batches: int
     timeout: float
     learning_rate: float = DEFAULT_LEARNING_RATE  # this turn's rate from the session's schedule, for owner and peer
+    sampler_cursor: int | None = None  # first batch position in the owner's stream; None: the round-based one
+
+    @property
+    def first_batch(self) -> int:
+        """Where the owner's batches start: the assigned cursor, or `(round - 1) * num_batches`."""
+        if self.sampler_cursor is None:
+            return round_cursor(self.round_number, self.num_batches)
+        return self.sampler_cursor
 
 
 @dataclass(frozen=True)
