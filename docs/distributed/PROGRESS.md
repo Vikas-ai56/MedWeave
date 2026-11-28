@@ -1,0 +1,94 @@
+# Distributed training progress
+
+Status: `todo` · `doing` · `done` · `blocked`. ★ = wanted before the 5 Dec rehearsal.
+Update the row (status, commit, evidence) in the same commit as the work.
+
+## Next up
+
+**T0.3** — baseline: install requirements, run the full suite, one-round Flower smoke run, write `baseline.md`.
+
+## Gates
+
+| Gate | Exit evidence (from the training plan §6) | Status |
+|---|---|---|
+| G0 | Suite and short Flower smoke pass on this branch; baseline manifest and C1 reproduction recorded; regions, budget and witness-leadership choice confirmed | doing |
+| G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | todo |
+| G2 | Five-member local cluster runs a short session and survives leader death before and after commit; one model transition; no owner checkpoint ahead of the outcome; four sites + witness boot from repeatable deployment | todo |
+| G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | todo |
+| G4 | Partition, region loss, retry, replacement, catch-up evidence; adaptive budgets and drift/normalization measured; winning config frozen | todo |
+| G5 | Release hand-off; final fault and scaling campaign; eight-dimension report with cost, limitations, runbook | todo |
+
+## G0 — Baseline and decisions
+
+| ID | Item | Status | Commits | Evidence |
+|---|---|---|---|---|
+| ★T0.1 | Branch from `integration/demo`; track plan docs; laptop plan renamed and cleaned | done | `0ba0e03` | no tool names in `docs/` |
+| ★T0.2 | Progress tracker, work log, index | done | this commit | — |
+| ★T0.3 | Baseline: requirements, full suite, Flower smoke, `baseline.md` | todo | | |
+| ★T0.4 | Reproduce C1 (owner Head/Tail saved before the Backbone commit) as an `xfail` test | todo | | |
+| ★T0.5 | SPEC phase 4 amendment proposal + DECISIONS entries (needs team consensus) | todo | | |
+
+## G1 — Training plane, local
+
+| ID | Item | Status | Commits | Evidence |
+|---|---|---|---|---|
+| ★T1.1 | Flower-free handlers extracted from `client_app.py` | todo | | |
+| ★T1.2 | Canonical state fingerprint | todo | | |
+| ★T1.3 | Run manifest, assignment and contribution types | todo | | |
+| ★T1.4 | Durable per-owner sampler cursor | todo | | |
+| ★T1.5 | Staged institution checkpoints (pending → promote / discard) | todo | | |
+| ★T2.1 | Experiment: sequential vs same-base synchronous Backbone averaging | todo | | |
+| ★T3.1 | Protobuf split-step contract and pinned stubs | todo | | |
+| ★T3.2 | Peer server with checks, dedup cache and ack frontier | todo | | |
+| ★T3.3 | Owner client: persistent channel, deadlines, bounded retry | todo | | |
+| ★T3.4 | Per-site mTLS and identity bound to the assignment | todo | | |
+| ★T3.5 | Direct-transport parity with `train_batches` | todo | | |
+| ★T3.6 | Message-level fault hook (dup / reorder / drop / delay) | todo | | |
+| ★T3.7 | Bytes and step latency per link; relay vs direct | todo | | |
+
+## G2 — Durable coordination
+
+| ID | Item | Status | Commits | Evidence |
+|---|---|---|---|---|
+| ★C1 | Spike: etcd client from Python (generated bindings / gateway / Go adapter) | todo | | |
+| ★C2 | Local five-voter etcd harness | todo | | |
+| ★T4.1 | `ControlStore` protocol, in-memory store, shared contract tests | todo | | |
+| C3 | `EtcdControlStore` passing the contract tests | todo | | |
+| C4 | Content-addressed artifact store (local, then S3) | todo | | |
+| T4.2 | Cursor-driven session driver | todo | | |
+| C5 | Recovery from authoritative records on leader change | todo | | |
+
+## Platform (apply only on explicit go-ahead)
+
+| ID | Item | Status | Commits | Evidence |
+|---|---|---|---|---|
+| P1 | AWS preflight: regions, quotas, instance and image availability | todo | | |
+| P2 | Budget alerts, expiry tags, teardown inventory | todo | | |
+| P3 | OpenTofu: five VPCs, peering, security groups, SSM, EC2, regional S3 + KMS | todo | | |
+| P4 | Pinned images, per-site certificates, private names | todo | | |
+| P5 | WAN measurement matrix | todo | | |
+| P6 | Two-region smoke, then four sites + witness | todo | | |
+
+## G3 — Four-way training
+
+| ID | Item | Status | Commits | Evidence |
+|---|---|---|---|---|
+| T5.1 | Owner / provider slot reservation with a common lease | todo | | |
+| T5.2 | Per-run policy interface and synchronous Backbone FedAvg | todo | | |
+| T5.3 | Localhost four-process concurrent run | todo | | |
+| T5.4 | Second model adapter and incompatible-contribution rejection | todo | | |
+| T5.5 | Four-region AWS run | todo | | |
+
+## G4 / G5 — Recovery, policy, evidence
+
+Paired mid-turn checkpoints · provider replacement · FedBuff with bounded staleness · FedNova ·
+FedProx · FedCompass budgets · scaled FP16 · fault harness · release hand-off · results manifest ·
+final report. Broken into items when G3 is in progress.
+
+## Blockers and open questions
+
+- SPEC §1.7 excludes complex fault tolerance and SPEC §3.5 needs all four members to agree on spec
+  changes: T0.5 is a proposal until the team signs off.
+- Confirm AWS account, enabled regions, budget, and whether an etcd-internal leader on the witness
+  is acceptable (training plan §3).
+- Local Python is 3.13; the Docker image pins 3.14.

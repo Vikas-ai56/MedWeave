@@ -17,6 +17,7 @@ nothing else in the repo; `coordinator` uses all four; `experiments` sits on top
 | `tests/conftest.py` | shared | Tiny official-format PathMNIST fixture, provisioned through the production code. |
 | `tests/unit/<package>/` | per package | Unit tests; `tests/integration/` drives data and noise through the real engine. |
 | `docs/` | shared | `coordinator_guide.md` (running sessions), `features/data-and-privacy.md`, `DECISIONS.md`, this map. |
+| `docs/distributed/` | Member 2 | Phase 4 distributed training: `PROGRESS.md` (status and next item), `WORKLOG.md` (session log), `baseline.md`, index of the governing plans. |
 
 Local, git-ignored: `venv/`, `.medweave_local/` (session state), `.medweave_verify/` (verification
 runs). Outside the repo: `~/.medweave/data` (dataset, or `$MEDWEAVE_DATA_DIR`) and `~/.medweave/mlflow`
