@@ -108,3 +108,37 @@ on `protocol.py` exits 1, so the guard works. Python's `write_text` on Windows w
   there at the base (8 before, the old `client_app.py` import order is now fixed).
 
 **Next:** T1.2 canonical state fingerprint. Member 1 to review the `coordinator/` change.
+
+## 2026-11-29 — Canonical state fingerprint (T1.2)
+
+**Done**
+- Read the checkpoint formats first. Backbone: `{version, state_dict}`. Institution: `{institution_id,
+  optimizer, head, tail, head_optimizer, tail_optimizer}`. Optimizer state is torch's `state_dict()`:
+  per-parameter state keyed by integer position, plus `param_groups` with settings and an ordered
+  `params` list. AdamW holds `step` (0-d float32), `exp_avg`, `exp_avg_sq`; settings are floats, bools,
+  `None` and a `betas` tuple.
+- `coordinator/engine/fingerprint.py`: `fingerprint(value)` (SHA-256, canonical type-tagged and
+  length-prefixed encoding; mapping keys sorted, sequence order kept, tensors as dtype + shape + raw
+  bytes, exact float bits, unknown types refused) and `training_fingerprint(parts)` with per-part
+  digests and `differing_parts`. State readers: `institution_state`, `institution_checkpoint_state`,
+  `backbone_checkpoint_state`, `compute_peer_state` (Backbone + its optimizer, for mid-turn checks).
+- `split_learning.checkpoint.institution_state` now builds the institution checkpoint dict; the saver
+  and the fingerprint share it so they cannot drift. Saved bytes are unchanged.
+- DECISIONS entry with the encoding rules and their limits; CODEBASE row updated.
+
+**Found:** reversing an optimizer group's `params` keeps `params == [0, 1, …]` in the state dict but
+moves the per-parameter state to other indices, so the order is still visible to the hash. Two
+independent CPU training runs from the same seeds give identical fingerprints, so exact equality is a
+usable oracle on one host.
+
+**Tests**
+- `tests/unit/engine/test_fingerprint.py`: 18 passed. Covers institution and Backbone save/load round
+  trips (file and reloaded object match the live state), two fresh processes with `PYTHONHASHSEED` 1 and
+  2, and eight independent changes (Backbone weight, Backbone optimizer moment, Head weight, Tail weight,
+  Head moment, Tail step count, learning rate, parameter order), each changing only its own part. It
+  also covers encoding rules and a pinned digest.
+- Regression: `tests/unit/split_learning` 115 passed; `test_session.py -k "four_institutions or
+  uncommitted"` 1 passed, 1 xfailed; full suite 329 passed, 1 xfailed, 2 errors (Windows-only HTTPS
+  relay fixtures, as at baseline). `ruff check` clean on changed files.
+
+**Next:** T1.3 run manifest, assignment and contribution types.

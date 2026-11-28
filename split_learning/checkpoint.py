@@ -73,18 +73,20 @@ def read_backbone_checkpoint(path: str | Path) -> tuple[StateDict, str]:
     return checkpoint["state_dict"], str(checkpoint["version"])
 
 
+def institution_state(institution: "Institution") -> dict[str, Any]:
+    """Everything an institution checkpoint holds, as saved by `save_institution_checkpoint`."""
+    return {
+        "institution_id": institution.institution_id,
+        "optimizer": type(institution.head_optimizer).__name__,
+        "head": institution.head.state_dict(),
+        "tail": institution.tail.state_dict(),
+        "head_optimizer": institution.head_optimizer.state_dict(),
+        "tail_optimizer": institution.tail_optimizer.state_dict(),
+    }
+
+
 def save_institution_checkpoint(path: str | Path, institution: "Institution") -> None:
-    torch.save(
-        {
-            "institution_id": institution.institution_id,
-            "optimizer": type(institution.head_optimizer).__name__,
-            "head": institution.head.state_dict(),
-            "tail": institution.tail.state_dict(),
-            "head_optimizer": institution.head_optimizer.state_dict(),
-            "tail_optimizer": institution.tail_optimizer.state_dict(),
-        },
-        path,
-    )
+    torch.save(institution_state(institution), path)
 
 
 def load_institution_checkpoint(path: str | Path, institution: "Institution") -> None:

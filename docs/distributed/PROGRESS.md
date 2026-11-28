@@ -5,8 +5,8 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T1.2** — canonical state fingerprint (`coordinator/engine/fingerprint.py`): one hash over Backbone, Head/Tail
-and optimizer state, used as the parity oracle for every later transport and recovery test.
+**T1.3** — run manifest, assignment and contribution types (`coordinator/engine/manifest.py`); the logical
+contribution id is distinct from the delivery id so retries can be deduplicated.
 
 ## Gates
 
@@ -34,7 +34,7 @@ and optimizer state, used as the parity oracle for every later transport and rec
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
 | ★T1.1 | Flower-free handlers extracted from `client_app.py` | done | this commit | `coordinator/engine/` imports no `flwr` (subprocess test); 7 engine tests; coordinator suite unchanged incl. C1 strict xfail; full suite 311 passed, 1 xfailed, 2 Windows-only TLS errors |
-| ★T1.2 | Canonical state fingerprint | todo | | |
+| ★T1.2 | Canonical state fingerprint | done | this commit | 18 tests: checkpoint round trips, two fresh processes with different hash seeds, each of 8 independent changes alters only its own part, pinned known-answer digest; full suite 329 passed, 1 xfailed, 2 Windows-only TLS errors |
 | ★T1.3 | Run manifest, assignment and contribution types | todo | | |
 | ★T1.4 | Durable per-owner sampler cursor | todo | | |
 | ★T1.5 | Staged institution checkpoints (pending → promote / discard) | todo | | |

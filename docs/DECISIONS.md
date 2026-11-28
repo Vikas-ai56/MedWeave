@@ -293,3 +293,22 @@ shard is still opened lazily so a data error tells the peer to stop at once. `Ru
 reads all eight institution settings, so evaluation now needs the full run config rather than only
 `optimizer` and `weight-decay`; `pyproject.toml` always provides it. `bool(settings["augment"])` keeps the
 old truthiness rule.
+
+## [2026-11-29] Canonical training-state fingerprint
+**Decision:** `coordinator/engine/fingerprint.py` hashes training state with SHA-256 over a canonical,
+type-tagged, length-prefixed encoding (scheme `medweave-fingerprint-v1`). Mapping keys are sorted; sequence
+order is kept; tensors contribute dtype, shape and raw little-endian element bytes from a contiguous CPU
+copy; floats are hashed by their exact bits; unsupported types raise `TypeError`. `training_fingerprint`
+combines named parts (Backbone, each institution, a compute peer) and keeps per-part digests so a mismatch
+names the part that diverged. The institution part is exactly what the institution checkpoint holds:
+`split_learning.checkpoint.institution_state` is now shared by the saver and the fingerprint.
+**Why:** Same-host parity (Flower vs direct gRPC, uninterrupted vs recovered run) needs an exact, cheap
+oracle that also works on checkpoint files written by another process.
+**Rejected alternatives:** Hashing `torch.save` bytes (pickle framing and zip metadata are not canonical);
+`repr`-based hashing (silently accepts new types, prints floats lossily); sorting optimizer `params` (their
+order maps moment estimates to parameters, so it is training state); excluding optimizer settings such as
+`lr` (they change the next step).
+**Risks / edge cases found:** Torch adds optimizer group keys between versions, so fingerprints compare
+runs on the same torch version; cross-host comparisons (G3) use bounded deltas, not this hash. `0` vs `0.0`
+and `0.0` vs `-0.0` hash differently on purpose. The Backbone checkpoint part is weights only; the version
+label is metadata. A pinned known-answer test catches accidental encoding changes.
