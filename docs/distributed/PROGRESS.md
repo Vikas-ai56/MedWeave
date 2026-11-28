@@ -5,8 +5,8 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T1.3** — run manifest, assignment and contribution types (`coordinator/engine/manifest.py`); the logical
-contribution id is distinct from the delivery id so retries can be deduplicated.
+**T1.4** — durable per-owner sampler cursor replacing the `(round-1)·n` batch offset
+(`institution_data/batches.py`, engine handlers); a cursor of `(r-1)·n` must reproduce today's batches exactly.
 
 ## Gates
 
@@ -35,7 +35,7 @@ contribution id is distinct from the delivery id so retries can be deduplicated.
 |---|---|---|---|---|
 | ★T1.1 | Flower-free handlers extracted from `client_app.py` | done | this commit | `coordinator/engine/` imports no `flwr` (subprocess test); 7 engine tests; coordinator suite unchanged incl. C1 strict xfail; full suite 311 passed, 1 xfailed, 2 Windows-only TLS errors |
 | ★T1.2 | Canonical state fingerprint | done | this commit | 18 tests: checkpoint round trips, two fresh processes with different hash seeds, each of 8 independent changes alters only its own part, pinned known-answer digest; full suite 329 passed, 1 xfailed, 2 Windows-only TLS errors |
-| ★T1.3 | Run manifest, assignment and contribution types | todo | | |
+| ★T1.3 | Run manifest, assignment and contribution types | done | this commit | 24 tests: lost-ack resend keeps the contribution id under a new delivery id; same-base owners, reassigned attempts, second tasks and other runs stay distinct; conflicting payloads detected; JSON round trips keep both ids and the manifest address; full suite 353 passed, 1 xfailed, 2 Windows-only TLS errors |
 | ★T1.4 | Durable per-owner sampler cursor | todo | | |
 | ★T1.5 | Staged institution checkpoints (pending → promote / discard) | todo | | |
 | ★T2.1 | Experiment: sequential vs same-base synchronous Backbone averaging | todo | | |
@@ -90,6 +90,8 @@ final report. Broken into items when G3 is in progress.
 
 - SPEC §1.7 excludes complex fault tolerance and SPEC §3.5 needs all four members to agree on spec
   changes: the T0.5 proposal (`spec-phase4-proposal.md`, 9 approval items) is awaiting sign-off.
+- The T1.3 records are a cross-member contract; add them to `docs/shared_interfaces.md` once T0.5 is
+  approved (that document asks for agreement before shared contracts change).
 - T1.1 changed Member 1's `coordinator/flower_app/` (`client_app.py`, `protocol.py`). Done on Member 2's
   go-ahead ahead of the team review; Member 1 still needs to review it (approval item 8).
 - Confirm AWS account, enabled regions, budget, and whether an etcd-internal leader on the witness

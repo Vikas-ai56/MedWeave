@@ -142,3 +142,39 @@ usable oracle on one host.
   relay fixtures, as at baseline). `ruff check` clean on changed files.
 
 **Next:** T1.3 run manifest, assignment and contribution types.
+
+## 2026-11-29 — Run manifest, assignment and contribution records (T1.3)
+
+**Done**
+- Followed the training plan §3.2 field lists. `coordinator/engine/manifest.py`:
+  - `RunManifest`: run id, adapter and version, dataset and partition ids, Backbone tensor specs, boundary
+    activation spec, serialization version, checkpoint schema, sharing and aggregation policy,
+    participants, `RunSettings`, model seed. `manifest_id` is its fingerprint.
+  - `Assignment`: run, manifest id, task, attempt, round, owner, provider, base version, lease epoch,
+    work budget, sampler cursor, learning rate. `as_turn()` gives the existing `TurnAssignment`, so the
+    T1.1 handlers can run it unchanged.
+  - `Contribution`: assignment plus shared and private digests and work counts; `content_digest`.
+  - `Delivery`: contribution, sender, fresh `delivery_id` per send.
+  - `relate()`: `DISTINCT` / `REDELIVERY` / `CONFLICT`, decided by contribution id and content digest only.
+  - `to_dict` / `from_dict`: JSON-safe, tagged `format: 1`, exact field names required.
+- Reused engine pieces: `fingerprint` for `manifest_id` and `content_digest`, `RunSettings` inside the
+  manifest, `TurnAssignment` as the handler bridge.
+- DECISIONS entry on the identity rule; CODEBASE row updated. `shared_interfaces.md` left unchanged until
+  T0.5 is approved (noted in PROGRESS).
+
+**Found:** the plan allows local compute, so `provider_id == owner_id` must be valid. A conflicting claim
+on the same `run/task/attempt` with different assignment terms (other provider or epoch) is caught by
+the content digest because it covers the assignment, not only the update digests.
+
+**Tests**
+- `tests/unit/engine/test_manifest.py`: 24 passed. Identity: resend after a lost ack (same id, new
+  delivery id, `REDELIVERY`); four owners on one base, reassigned attempt, second task for the same owner
+  and base, same names in another run (all `DISTINCT`); changed update or changed assignment terms under
+  one id (`CONFLICT`); equal delivery ids do not merge distinct contributions. Serialization: JSON round
+  trips of delivery (both ids and digest kept), manifest (address kept), assignment, contribution;
+  wrong format, unknown and missing fields refused. Validation and the `as_turn` bridge.
+- Engine: 49 passed. `test_session.py -k "four_institutions or uncommitted"`: 1 passed, 1 xfailed.
+  Full suite: 353 passed, 1 xfailed, 2 errors (Windows-only HTTPS relay fixtures, as at baseline).
+  `ruff check` clean.
+
+**Next:** T1.4 durable per-owner sampler cursor.

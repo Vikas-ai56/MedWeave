@@ -312,3 +312,23 @@ order maps moment estimates to parameters, so it is training state); excluding o
 runs on the same torch version; cross-host comparisons (G3) use bounded deltas, not this hash. `0` vs `0.0`
 and `0.0` vs `-0.0` hash differently on purpose. The Backbone checkpoint part is weights only; the version
 label is metadata. A pinned known-answer test catches accidental encoding changes.
+
+## [2026-11-29] Contribution identity: logical id from the assignment, delivery id per send
+**Decision:** `coordinator/engine/manifest.py` defines `RunManifest`, `Assignment`, `Contribution` and
+`Delivery`. The logical contribution id is `run/task/attempt`, taken from the assignment; every send gets
+a fresh random `delivery_id`. `content_digest` fingerprints the whole contribution, assignment included.
+`relate(a, b)` is the identity rule: different ids are `DISTINCT`, equal ids and digests a `REDELIVERY`,
+equal ids with different digests a `CONFLICT`. Delivery ids never decide identity. The manifest is
+content-addressed (`manifest_id` = fingerprint of its fields) and every assignment names it.
+**Why:** A hospital that loses an acknowledgement and resends must not create a second contribution
+(training plan §3.2: "Separate the logical contribution ID from its retried delivery ID"), and
+concurrent owners starting from the same Backbone version must stay distinguishable. `run/task/attempt`
+is also the path an owner stages its private candidate under, and matches the request identity
+`(run, task, attempt, sequence)` the transport will use.
+**Rejected alternatives:** Ids from the payload digest (two owners could in principle produce equal
+updates, and a conflicting resend would look like new work). Ids including the base version (does not
+separate concurrent owners on one base; the base is a field instead). Treating a reassignment as the same
+contribution (a new provider does different work; the policy admits at most one attempt per task).
+**Risks / edge cases found:** Owner and provider may be the same site (local compute), so that is
+allowed. Ids may not contain `/`. Task ids are chosen by the coordinator; uniqueness of `(run, task,
+attempt)` is enforced at admission (T4.1), not here. Records hold digests and counts only, never tensors.
