@@ -189,6 +189,21 @@ def test_missing_reply_does_not_change_the_backbone(manager, relay_server):
     assert manager.latest_version == 0
 
 
+@pytest.mark.xfail(
+    strict=True,
+    reason="C1: the owner saves Head/Tail before the coordinator commits the Backbone (fixed by staged checkpoints)",
+)
+def test_uncommitted_turn_leaves_the_owner_checkpoint_unchanged(manager, relay_server, state_dir):
+    grid = FakeGrid(IDS)
+    nodes, manager, relay, url = turn_args(grid, manager, relay_server)
+    grid.silent = {"inst-2"}  # the peer trains, but its update never reaches the coordinator
+
+    with pytest.raises(SessionError, match="did not reply"):
+        run_turn(grid, nodes, Turn(1, "inst-1", "inst-2"), manager, relay, url, 2, turn_timeout=2, log=quiet)
+    assert manager.latest_version == 0
+    assert not (state_dir / "institutions" / "inst-1.pt").exists()
+
+
 def test_turn_with_unregistered_institution_is_rejected(manager, relay_server):
     grid = FakeGrid(IDS[:2])
     nodes, manager, relay, url = turn_args(grid, manager, relay_server)
