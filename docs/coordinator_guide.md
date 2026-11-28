@@ -159,12 +159,12 @@ What stays where:
 
 ### Member 3: data and noise
 
-Both connection points are in `coordinator/flower_app/client_app.py`, in
-`train_own_data()`.
+Both connection points are in `coordinator/engine/handlers.py`, in
+`train_as_owner()` (the ClientApp's `train_own_data()` only calls it).
 
 Done. With `augment = true` the batches also get flips, rotations and colour
 jitter (`institution_data/augment.py`), seeded per institution and round. In
-`train_own_data()` the data owner opens only its own shard
+`train_as_owner()` the data owner opens only its own shard
 (`institution_data.open_institution_training`) and builds the turn's batches
 from `TurnInfo.round_number` (`training_loader`): float `(B, 3, 28, 28)` in
 [0, 1] and `torch.long` `(B,)` labels in 0..8. It perturbs the activations with

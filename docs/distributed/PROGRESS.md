@@ -5,7 +5,8 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T1.1** — extract Flower-free handlers from `client_app.py`. Starts after the T0.5 draft has been reviewed.
+**T1.2** — canonical state fingerprint (`coordinator/engine/fingerprint.py`): one hash over Backbone, Head/Tail
+and optimizer state, used as the parity oracle for every later transport and recovery test.
 
 ## Gates
 
@@ -32,7 +33,7 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
-| ★T1.1 | Flower-free handlers extracted from `client_app.py` | todo | | |
+| ★T1.1 | Flower-free handlers extracted from `client_app.py` | done | this commit | `coordinator/engine/` imports no `flwr` (subprocess test); 7 engine tests; coordinator suite unchanged incl. C1 strict xfail; full suite 311 passed, 1 xfailed, 2 Windows-only TLS errors |
 | ★T1.2 | Canonical state fingerprint | todo | | |
 | ★T1.3 | Run manifest, assignment and contribution types | todo | | |
 | ★T1.4 | Durable per-owner sampler cursor | todo | | |
@@ -89,6 +90,8 @@ final report. Broken into items when G3 is in progress.
 
 - SPEC §1.7 excludes complex fault tolerance and SPEC §3.5 needs all four members to agree on spec
   changes: the T0.5 proposal (`spec-phase4-proposal.md`, 9 approval items) is awaiting sign-off.
+- T1.1 changed Member 1's `coordinator/flower_app/` (`client_app.py`, `protocol.py`). Done on Member 2's
+  go-ahead ahead of the team review; Member 1 still needs to review it (approval item 8).
 - Confirm AWS account, enabled regions, budget, and whether an etcd-internal leader on the witness
   is acceptable (training plan §3).
 - Local Python is 3.13; the Docker image pins 3.14.

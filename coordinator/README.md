@@ -38,11 +38,12 @@ after each round:
 | `checkpoint_manager/manager.py` | Stores Backbone versions `backbone_v{N}.pt`. Accepts only updates trained from the latest version. Resumes after a restart. |
 | `relay/relay.py` | Relay rules and per-recipient mailboxes for the active turn |
 | `relay/transport.py` | HTTP/HTTPS server (coordinator) and client (institutions), standard library only |
-| `flower_app/protocol.py` | Message types and the `TurnInfo` sent to both parties |
+| `engine/handlers.py`, `engine/turn.py` | What an institution does as data owner, compute peer and evaluator, and the plain turn types; no Flower imports |
+| `flower_app/protocol.py` | Message types and `TurnInfo` (a `TurnAssignment` as a Flower record) |
 | `flower_app/roles.py` | Data-owner and compute-peer logic for one turn, independent of Flower |
 | `flower_app/session.py` | Coordinator loop: registration, run each turn, commit the update |
 | `flower_app/observer.py` | Reports registrations, turns, batch progress and checkpoints to the metadata database for the dashboard |
-| `flower_app/server_app.py`, `client_app.py` | Flower entry points |
+| `flower_app/server_app.py`, `client_app.py` | Flower entry points; `client_app.py` converts records and calls `engine/handlers.py` |
 | `flower_app/pyproject.toml` | Flower app definition and run settings |
 | `flower_app/run_local.sh` | Starts 1 SuperLink and 4 SuperNodes and runs a session on one machine, over TLS |
 | `flower_app/make_certs.sh` | Creates the deployment's CA and the coordinator's TLS certificate |

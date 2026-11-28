@@ -273,3 +273,23 @@ remove two voters).
 consensus even though it can never lead MedWeave. If the team requires a witness that never leads
 at the storage layer, the backend must be revisited. Regions, quotas and costs need an AWS
 preflight before anything is provisioned; cross-region transfer is billed.
+
+## [2026-11-29] Institution handlers live outside Flower
+**Decision:** The data-owner, compute-peer and evaluation logic moves from the Flower ClientApp into
+`coordinator/engine/handlers.py` (`train_as_owner`, `compute_as_peer`, `evaluate_held_out`). They take
+plain values: a `Site` (institution id, state directory, data directory), a `TurnAssignment`,
+`RunSettings` and a `Transport`. The ClientApp handlers only read Flower's `Context` and the environment,
+call the engine, and pack the result into a record. `protocol.TurnInfo` is now a subclass of
+`TurnAssignment` that adds the ConfigRecord conversion, so the session and its tests are unchanged.
+**Why:** The direct gRPC path (T3.x) must run exactly the same turn code as the Flower baseline,
+otherwise parity measurements compare two implementations instead of two transports. Explicit paths
+also let tests drive a turn without environment variables.
+**Rejected alternatives:** Moving `roles.py` into the engine in the same change (churns Member 1's test
+imports for no behaviour change; can follow later). Having the gRPC server build fake Flower messages and
+call the ClientApp (keeps Flower types in the distributed path).
+**Risks / edge cases found:** Order of side effects is kept: the owner still saves Head/Tail right after
+its batches, before the coordinator commits (C1; the strict xfail still fails on `inst-1.pt`), and the
+shard is still opened lazily so a data error tells the peer to stop at once. `RunSettings.from_mapping`
+reads all eight institution settings, so evaluation now needs the full run config rather than only
+`optimizer` and `weight-decay`; `pyproject.toml` always provides it. `bool(settings["augment"])` keeps the
+old truthiness rule.

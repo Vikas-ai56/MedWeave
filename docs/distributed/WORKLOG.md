@@ -74,3 +74,37 @@ commit adding `baseline.md`.
 **Tests:** none (documentation only).
 
 **Next:** review of the draft, then T1.1.
+
+## 2026-11-29 — Flower-free institution handlers (T1.1)
+
+**Done**
+- Started on the go-ahead before team review of T0.5; T0.5 stays proposed.
+- New `coordinator/engine/`:
+  - `turn.py`: `TurnAssignment`, `RunSettings` (`from_mapping` reads the hyphenated run-config keys),
+    `EvaluationRequest`, `MODEL_CONFIG`, `DEFAULT_LEARNING_RATE`.
+  - `handlers.py`: `compute_as_peer`, `train_as_owner`, `evaluate_held_out`, plus `Site` (institution
+    id, state dir, data dir) and `OwnerReport`.
+- `client_app.py` is now thin wrappers: read `Context` and the environment, build the relay client,
+  call the engine, convert to records. `protocol.TurnInfo` subclasses `TurnAssignment` and only adds
+  `to_record` / `from_record`, so `session.py`, `server_app.py` and the tests are untouched.
+- Kept the order of side effects: owner checkpoint saved straight after its batches (C1 still
+  reproduces), shard opened lazily inside `run_owner_turn`, identity checks with the same messages.
+- Docs: DECISIONS entry, CODEBASE row for `coordinator/engine/`, coordinator README layout,
+  coordinator guide (Member 3's hook point is now `train_as_owner()`), one comment in
+  `experiments/noise_comparison.py`.
+
+**Found:** importing `coordinator.flower_app.roles` does not load Flower (empty package `__init__`), so
+the engine can reuse it; a subprocess test asserts `flwr` never enters `sys.modules`, and the same check
+on `protocol.py` exits 1, so the guard works. Python's `write_text` on Windows wrote CRLF; normalised.
+
+**Tests**
+- `tests/unit/engine`: 7 passed (turn over an in-process relay, no checkpoint on a failed owner turn,
+  identity checks, evaluation, settings parsing, no-Flower import).
+- Four-hospital session and related: `test_session.py -k "four_institutions or uncommitted or meant_for
+  or without_its_data or learning_rate"` → 5 passed, 1 xfailed. `--runxfail` on the C1 test still fails
+  on `inst-1.pt` existing.
+- Full suite: 311 passed, 1 xfailed, 2 errors (the same Windows-only HTTPS relay fixtures as baseline).
+- `ruff check` clean on the changed files; 7 remaining findings in untouched coordinator files were
+  there at the base (8 before, the old `client_app.py` import order is now fixed).
+
+**Next:** T1.2 canonical state fingerprint. Member 1 to review the `coordinator/` change.

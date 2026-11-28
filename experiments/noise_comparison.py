@@ -142,7 +142,7 @@ def train_condition(
         batches = training_loader(
             shards[turn.data_owner_id], settings.batch_size, settings.partition_seed, turn.round_number, settings.batches_per_turn
         )
-        if settings.augment:  # same seed as client_app.turn_batches
+        if settings.augment:  # same seed as coordinator.engine.handlers.turn_batches
             seed = derive_seed(settings.partition_seed, "augment", turn.data_owner_id, turn.round_number)
             batches = augmented_batches(batches, Augment(settings.augment_jitter), seed)
         noise = GaussianActivationNoise(noise_std, derive_seed(settings.noise_seed, turn.data_owner_id, turn.round_number))
