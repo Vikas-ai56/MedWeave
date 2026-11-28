@@ -5,7 +5,7 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T0.3** — baseline: install requirements, run the full suite, one-round Flower smoke run, write `baseline.md`.
+**T0.5** — SPEC phase 4 amendment proposal and DECISIONS entries (etcd core, gRPC data plane, Flower as baseline, AWS topology, witness never leads MedWeave). Then T1.1.
 
 ## Gates
 
@@ -23,9 +23,9 @@ Update the row (status, commit, evidence) in the same commit as the work.
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
 | ★T0.1 | Branch from `integration/demo`; track plan docs; laptop plan renamed and cleaned | done | `0ba0e03` | no tool names in `docs/` |
-| ★T0.2 | Progress tracker, work log, index | done | this commit | — |
-| ★T0.3 | Baseline: requirements, full suite, Flower smoke, `baseline.md` | todo | | |
-| ★T0.4 | Reproduce C1 (owner Head/Tail saved before the Backbone commit) as an `xfail` test | todo | | |
+| ★T0.2 | Progress tracker, work log, index | done | `1d70052` | — |
+| ★T0.3 | Baseline: requirements, full suite, Flower smoke, `baseline.md` | done (smoke owed) | this commit | 304 passed, 2 Windows-only TLS errors; Flower smoke needs macOS/Linux or Docker |
+| ★T0.4 | Reproduce C1 (owner Head/Tail saved before the Backbone commit) as an `xfail` test | done | `0d9db9a` | strict xfail fails on `inst-1.pt` existing |
 | ★T0.5 | SPEC phase 4 amendment proposal + DECISIONS entries (needs team consensus) | todo | | |
 
 ## G1 — Training plane, local
@@ -92,3 +92,6 @@ final report. Broken into items when G3 is in progress.
 - Confirm AWS account, enabled regions, budget, and whether an etcd-internal leader on the witness
   is acceptable (training plan §3).
 - Local Python is 3.13; the Docker image pins 3.14.
+- Windows: `make_certs.sh` cannot be executed by the TLS relay test fixture and fails under Git Bash
+  path conversion. Fold cross-platform certificate generation into T3.4.
+- Real multi-process Flower smoke run still owed (needs macOS/Linux or a running Docker engine).
