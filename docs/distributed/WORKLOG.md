@@ -53,3 +53,24 @@ commit adding `baseline.md`.
 **Tests:** full suite as above; `test_session.py -k "uncommitted or missing_reply"` → 1 passed, 1 xfailed.
 
 **Next:** T0.5 SPEC proposal and DECISIONS entries, then T1.1 handler extraction.
+
+## 2026-11-29 — Phase 4 spec proposal (T0.5)
+
+**Done**
+- Drafted `spec-phase4-proposal.md` for team review: the eight places where the current SPEC,
+  global rules and an earlier decision conflict with phase 4; proposed decisions P1–P4; proposed
+  SPEC text (a §1.7 note, a new Phase 4 section, cross-references); a nine-item approval table for
+  Members 1–4; pending evidence.
+- Added four DECISIONS entries marked **Proposed**: etcd coordination, direct gRPC training
+  traffic (reverses the 2026-11-13 mutual-TLS rejection), Flower as the unchanged baseline, AWS
+  regions with a metadata-only witness.
+- `SPEC.md` and `global_rules.md` are deliberately unchanged until all four members approve.
+- The multi-process Flower smoke run stays listed as pending.
+
+**Found while drafting:** the proposal also has to cover §2.4 ("Training is sequential"), §2.1
+("not coordinator-free"), and module ownership, since the extraction changes Member 1's
+`coordinator/`. Added as approval items 6 and 8.
+
+**Tests:** none (documentation only).
+
+**Next:** review of the draft, then T1.1.

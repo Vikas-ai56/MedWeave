@@ -5,7 +5,7 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T0.5** — SPEC phase 4 amendment proposal and DECISIONS entries (etcd core, gRPC data plane, Flower as baseline, AWS topology, witness never leads MedWeave). Then T1.1.
+**T1.1** — extract Flower-free handlers from `client_app.py`. Starts after the T0.5 draft has been reviewed.
 
 ## Gates
 
@@ -26,7 +26,7 @@ Update the row (status, commit, evidence) in the same commit as the work.
 | ★T0.2 | Progress tracker, work log, index | done | `1d70052` | — |
 | ★T0.3 | Baseline: requirements, full suite, Flower smoke, `baseline.md` | done (smoke owed) | this commit | 304 passed, 2 Windows-only TLS errors; Flower smoke needs macOS/Linux or Docker |
 | ★T0.4 | Reproduce C1 (owner Head/Tail saved before the Backbone commit) as an `xfail` test | done | `0d9db9a` | strict xfail fails on `inst-1.pt` existing |
-| ★T0.5 | SPEC phase 4 amendment proposal + DECISIONS entries (needs team consensus) | todo | | |
+| ★T0.5 | SPEC phase 4 amendment proposal + DECISIONS entries (needs team consensus) | done (awaiting approval) | this commit | `spec-phase4-proposal.md`; 4 Proposed entries in DECISIONS |
 
 ## G1 — Training plane, local
 
@@ -88,7 +88,7 @@ final report. Broken into items when G3 is in progress.
 ## Blockers and open questions
 
 - SPEC §1.7 excludes complex fault tolerance and SPEC §3.5 needs all four members to agree on spec
-  changes: T0.5 is a proposal until the team signs off.
+  changes: the T0.5 proposal (`spec-phase4-proposal.md`, 9 approval items) is awaiting sign-off.
 - Confirm AWS account, enabled regions, budget, and whether an etcd-internal leader on the witness
   is acceptable (training plan §3).
 - Local Python is 3.13; the Docker image pins 3.14.

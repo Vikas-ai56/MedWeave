@@ -193,3 +193,83 @@ separate state volumes and the dashboard; `docker compose run --rm session` star
 **Why:** One build to maintain, and the same commands as a real deployment.
 **Risks / edge cases found:** The data volume is shared read-only in Compose. The dashboard's state
 volume must be writable because SQLite WAL readers need the `-shm` file.
+
+## [2026-11-29] Proposed: etcd for distributed coordination
+**Status:** Proposed — needs approval from all four members
+(`docs/distributed/spec-phase4-proposal.md`, item 2). Not in effect.
+**Decision:** A five-voter etcd 3.6 cluster (one voter per hospital region plus the witness) holds
+coordination metadata: membership, run settings, assignments, attempts, admitted contributions,
+commits and releases. The MedWeave coordinator is elected from the four hospitals with a
+lease-bound election record; its epoch (the election key's creation revision) fences every
+write. Every assignment, abort, admission and commit is an etcd transaction that compares the
+current leader record. The coordinator assigns work and records outcomes; it never relays tensors.
+**Why:** The current coordinator is a single fixed host, and a restart replays from turn 1. Leader
+election and a replicated log across regions need proven consensus. etcd provides leases,
+transactions, elections, watches and snapshots, and has documented WAN tuning.
+**Rejected alternatives:** a hand-written Raft subset (laptop plan D2: about 500 lines, but its
+safety would need our own partition, crash and persistence evidence); re-hosting Flower's
+SuperLink on an elected node (failover would depend on SuperLink restart and SuperNode reconnect);
+bully election (no partition safety); PySyncObj (unproven on our Python version, gives a log but
+no leases or transactions).
+**Risks / edge cases found:** The common Python client (`etcd3`) is unmaintained. Spike C1 chooses
+between generated gRPC bindings from etcd's protos, the HTTP gateway, or a small Go adapter. etcd
+adds a server process per region and an operations burden (snapshots, voter replacement).
+Tolerates two voter failures, not "any failure".
+
+## [2026-11-29] Proposed: direct gRPC for training traffic
+**Status:** Proposed — needs approval from all four members
+(`docs/distributed/spec-phase4-proposal.md`, item 3). Not in effect.
+**Decision:** In the distributed path, owner and compute provider talk directly over a
+persistent gRPC channel with mutual TLS. Each batch is two unary calls (forward, backward) in
+FP32, one batch in flight per attempt. Requests are identified by (run, task, attempt, sequence):
+an identical retry gets the stored reply without a second optimizer step, and a mismatched,
+stale or out-of-order request is rejected. Schema, size and digest are checked before any tensor
+reaches PyTorch. The existing `roles.Transport` interface stays, so `run_owner_turn` and
+`run_peer_turn` are unchanged. This reverses the 2026-11-13 rejection of mutual TLS: every node
+now serves RPCs, so peers must prove their identity.
+**Why:** The relay doubles every tensor's traffic (about 2.25 GB per 351-batch turn becomes about
+4.5 GB on the wire), opens a new TLS connection per message, and is the only reason a coordinator
+sees activations. Duplicates currently abort the turn (`PendingBatch.put` raises `ProtocolError`).
+`grpcio` 1.85 already comes with flwr 1.43, so the only new package is `grpcio-tools` for code generation.
+**Rejected alternatives:** keeping the relay with retries (still two hops, and the coordinator
+still sees activations); HTTP with `http.client` keep-alive (laptop plan; no deadlines or typed
+schemas); relay plus end-to-end encryption (two hops and more key handling).
+**Risks / edge cases found:** Every node must reach its peers directly (peering routes and
+security groups across regions). Per-site certificates need issuing, rotation and revocation. On
+Windows, `make_certs.sh` does not run under Git Bash; certificate generation must work on every platform.
+
+## [2026-11-29] Proposed: Flower stays as the baseline
+**Status:** Proposed — needs approval from all four members
+(`docs/distributed/spec-phase4-proposal.md`, item 4). Not in effect.
+**Decision:** The current sequential Flower run (`coordinator/flower_app`, relay, `run_local.sh`,
+Docker Compose) is kept unchanged and runnable. Every distributed measurement is compared against
+it, and conventional Flower FedAvg is added as an extra comparator. New behaviour lives alongside
+it; shared logic is extracted into Flower-free functions that the Flower app keeps calling, so its
+tests keep passing.
+**Why:** Claims such as "less traffic", "faster recovery" or "same accuracy" need a fixed "before".
+The Flower path already has a working end-to-end run, 300+ tests and measured accuracy.
+**Rejected alternatives:** migrating the Flower app to the new path (no clean baseline left);
+deleting Flower (loses the comparator and the teammates' working demo).
+**Risks / edge cases found:** Two paths to maintain. Extraction touches Member 1's module and needs
+Member 1's review. The multi-process Flower smoke run is still pending on this branch (zsh script,
+Docker engine not running on the Windows laptop).
+
+## [2026-11-29] Proposed: AWS regions and a metadata-only witness
+**Status:** Proposed — needs approval from all four members
+(`docs/distributed/spec-phase4-proposal.md`, items 5 and 9). Not in effect.
+**Decision:** Hospitals A–D run in Mumbai `ap-south-1`, Singapore `ap-southeast-1`, Tokyo
+`ap-northeast-1` and Sydney `ap-southeast-2`, each with its own VPC, encrypted storage and keys.
+A fifth site W in Seoul `ap-northeast-2` is a small etcd voter with an encrypted volume for
+control metadata only: no data, models, artifacts, training, serving, or MedWeave coordinator
+candidacy. Control decisions need 3 of 5 voters; a new model version also needs verified copies
+in three hospital regions.
+**Why:** With four voters a 2–2 hospital split leaves no majority and only one failure is
+tolerated. A fifth voter tolerates two failures and lets the side of a 2–2 split that reaches W
+keep coordinating. Keeping W out of data and leadership keeps the extra region cheap.
+**Rejected alternatives:** four voters (freezes on a 2–2 split); an etcd learner as the fifth node
+(learners do not vote); putting the fifth voter in a hospital region (a single region loss would
+remove two voters).
+**Risks / edge cases found:** W is an ordinary etcd voter, so it can lead etcd's internal storage
+consensus even though it can never lead MedWeave. If the team requires a witness that never leads
+at the storage layer, the backend must be revisited. Regions, quotas and costs need an AWS
+preflight before anything is provisioned; cross-region transfer is billed.
