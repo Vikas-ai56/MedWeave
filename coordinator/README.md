@@ -47,6 +47,7 @@ after each round:
 | `relay/relay.py` | Relay rules and per-recipient mailboxes for the active turn |
 | `relay/transport.py` | HTTP/HTTPS server (coordinator) and client (institutions), standard library only |
 | `engine/handlers.py`, `engine/turn.py` | What an institution does as data owner, compute peer and evaluator, and the plain turn types; no Flower imports |
+| `transport/contract.py`, `transport/split_step_pb2*.py` | Phase 4 direct owner-provider split-step messages (gRPC), generated from `protos/`; not used by the Flower path yet |
 | `flower_app/protocol.py` | Message types and `TurnInfo` (a `TurnAssignment` as a Flower record) |
 | `flower_app/roles.py` | Data-owner and compute-peer logic for one turn, independent of Flower |
 | `flower_app/session.py` | Coordinator loop: registration, run each turn, commit the update |

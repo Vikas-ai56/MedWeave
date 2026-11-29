@@ -439,3 +439,36 @@ owners one after another, not concurrently).
 AdamW 1e-3 cosine, noise 0.15, batch-v2). The averaging arm gets 3 Backbone versions against 12, each from
 full-epoch local work co-adapted to private Heads; the gap narrows from round 1 to 3 (about -16 to -10
 points), so more rounds might reduce it. Validation split only; the test split stays reserved.
+
+## [2026-11-29] Split-step wire contract: identity, digest and generator pin (T3.1)
+**Decision:** `medweave.splitstep.v1` has two unary calls per batch, `Forward` and `Backward`, both
+`StepRequest -> StepReply`. Step identity is `(run_id, task_id, attempt, sequence, kind)`: the first three
+are the engine assignment's contribution id, `sequence` is the 0-based batch index within the attempt
+(declared `optional` so a missing value is not read as batch 0; sampler position = cursor + sequence),
+and `kind` separates Forward and Backward of one batch. `base_version` travels with the attempt and is
+checked, not identity; `delivery` (1, 2, …) counts resends for tracing. A resend is the stored request
+with only `delivery` raised. There is no end-of-turn call. Tensors are `FLOAT32` / `RAW_LE`, and
+`data_sha256` covers the `data` bytes exactly as sent and nothing else. The proto lives at
+`protos/coordinator/transport/` so generated imports resolve to `coordinator.transport`. Generator pinned
+at `grpcio-tools==1.81.2`; `grpcio==1.85.4` and `protobuf==6.33.6` become direct pins.
+**Why:** One integer per batch maps straight to the T1.4 sampler cursor and to batch-v2 randomness by
+position, and makes the one-batch-in-flight order `F0 B0 F1 B1 …` easy to check. Keeping `base_version`
+out of the key makes a wrong base a rejected mismatch instead of a new operation. Resending stored bytes
+matters because recomputing the activations would draw new noise. The provider already knows the work
+budget, so a `done` message only adds a way to disagree with the assignment. Shape, dtype and codec are
+fixed by the manifest's tensor schema, so the digest only needs to protect the payload, and a digest of
+plain bytes is easy to reproduce anywhere. grpcio-tools 1.82 and later generate for protobuf 7, which
+flwr 1.43 (< 7) cannot install; 1.81.2 generates for protobuf 6.33.5 and grpcio 1.81.2, both at or below
+the runtime pins. The generated modules import `grpc` and `google.protobuf` directly, so they are pinned
+directly instead of arriving through flwr.
+**Rejected alternatives:** A message counter as sequence (2i forward, 2i+1 backward): duplicates `kind`
+and loses the direct batch position. Digest over header and data: the header is checked against the
+schema anyway. `torch.save` payloads as on the relay: pickle-based, not language-neutral, and the size
+cannot be checked from a header before loading. Separate request types per call: one shape keeps one key
+function and one cache. A newer generator with protobuf 7: conflicts with flwr. Generating into a flat
+`protos/` package: the gRPC plugin writes absolute imports that would not resolve.
+**Risks / edge cases found:** Spec change: rides on T0.5 item 3, not yet approved, and replaces the relay
+only in the distributed path. proto3 enums are open, so unknown dtype/codec/kind values arrive and must be
+refused (the builders do; the server must too). A Windows checkout with CRLF conversion would make the
+stub drift test fail on line endings, so it compares LF-normalised bytes. Upgrading the generator means
+regenerating and re-checking that its protobuf and grpcio floors stay at or below the runtime pins.

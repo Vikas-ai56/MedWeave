@@ -5,9 +5,10 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T3.1** — Protobuf split-step contract (run, task, attempt, sequence, kind, base version, tensor schema,
-codec, digest) and pinned generated stubs (`protos/`, `coordinator/transport/`).
-T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+**T3.2** — peer server for `SplitStep` (`coordinator/transport/server.py`): schema, size, digest and
+sequence checks before any tensor reaches torch; key `(run, task, attempt, sequence, kind)` with a bounded
+cache that answers an identical resend with the stored reply; acknowledged frontier; status codes as in
+`protos/README.md`. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
@@ -44,7 +45,7 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 | ★T1.5 | Staged institution checkpoints (pending → promote / discard) | done | this commit | C1 xfail now passes (first and later turn); promotion verified by fingerprint; lost settlement finished on restart, repeatable; restart reconciles two owners by each one's base + 1 (winner promoted, superseded discarded, unknown kept); late old attempt refused; crash before replace, after replace, during staging; staging 15 passed, session 18 passed, full suite 397 passed, 0 errors |
 | ★T1.6 | Deterministic RNG per role (dropout seeding, thread-safe seeded construction) | done | this commit | `batch-v2` policy recorded in the manifest; (1) three repeated four-hospital sessions give identical fingerprints incl. optimizer state (legacy sessions differ); (2) actual augmented tensors of splits (1,4), (3,2), (2,1,2) across epoch boundaries equal one uninterrupted assignment, replay and retry equal; dropout masks follow position; other-role construction does not perturb a stream; legacy digest still pinned; full suite 412 passed. Multi-process confirmation waits for T0.8 |
 | ★T2.1 | Experiment: sequential vs same-base synchronous Backbone averaging | done | this commit | 3 seeds, paired, batch-v2, production recipe; all pairing checks pass (start, partitions, inputs, noise draws, LRs, steps, examples); averaging - sequential macro val accuracy -8.54 / -12.37 / -8.89 points (mean -9.93, stdev 2.12); fails the provisional 2-point gate; no concurrency, so no speedup |
-| ★T3.1 | Protobuf split-step contract and pinned stubs | todo | | |
+| ★T3.1 | Protobuf split-step contract and pinned stubs | done | this commit | `protos/coordinator/transport/split_step.proto` (`medweave.splitstep.v1`, Forward/Backward); stubs from pinned `grpcio-tools==1.81.2` import on `grpcio==1.85.4` / `protobuf==6.33.6`; regeneration reproduces the committed files byte for byte (a stale stub fails the test); forward and backward requests and replies round-trip with identity and tensor metadata; resend = same key and bytes, backward / reassigned attempt / other owner = different key; 12 tests; full suite 431 passed |
 | ★T3.2 | Peer server with checks, dedup cache and ack frontier | todo | | |
 | ★T3.3 | Owner client: persistent channel, deadlines, bounded retry | todo | | |
 | ★T3.4 | Per-site mTLS and identity bound to the assignment | todo | | |
@@ -95,6 +96,9 @@ final report. Broken into items when G3 is in progress.
 
 - SPEC §1.7 excludes complex fault tolerance and SPEC §3.5 needs all four members to agree on spec
   changes: the T0.5 proposal (`spec-phase4-proposal.md`, 9 approval items) is awaiting sign-off.
+- **T3.1 → T0.5 item 3:** the split-step contract is a proposal under item 3 (direct gRPC) and a new
+  shared interface (`shared_interfaces.md` §12); it needs the four-member approval before it replaces the
+  relay in the distributed path. The Flower path is unchanged.
 - **T2.1 → T0.5 item 6:** averaging costs about 10 points at equal work; the governing plan sets no
   threshold, the provisional 2-point gate (laptop plan D5) fails. Concurrent averaging as the phase 4 target
   needs a team decision; recommended: sequential training plus the concurrency demonstration.

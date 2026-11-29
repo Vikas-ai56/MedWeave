@@ -205,3 +205,20 @@ If a required interface is missing or ambiguous:
 3. Keep the implementation isolated until the change is agreed upon.
 
 Do not silently change shared contracts.
+
+## 12. Phase 4 split-step wire contract (proposed)
+
+Proposed with SPEC phase 4 item 3 (direct owner-provider gRPC, `docs/distributed/spec-phase4-proposal.md`);
+it needs the same four-member approval. It is the serialization §6 asks to agree before network
+integration, for the distributed path only: the Flower path keeps the relay payloads of §6.
+
+- Source: `protos/coordinator/transport/split_step.proto`, package `medweave.splitstep.v1`; generated
+  modules and builders in `coordinator/transport/`. Full rules: `protos/README.md`.
+- Per batch, two calls from data owner to compute provider: `Forward` (Head output → Backbone output) and
+  `Backward` (d loss / d Backbone output → d loss / d Head output). No end-of-turn message: the work budget
+  in the assignment says when the attempt is complete.
+- Step identity `(run_id, task_id, attempt, sequence, kind)`. `run_id/task_id/attempt` is the engine's
+  contribution id; `sequence` is the 0-based batch index within the attempt. `base_version` is checked
+  against the assignment, and `delivery` counts resends; neither is identity.
+- Tensors: `shape`, `FLOAT32`, `RAW_LE` (C-contiguous little-endian bytes), `data`, and `data_sha256` =
+  SHA-256 of the `data` bytes only; shape, dtype and codec are checked against the run manifest's schema.

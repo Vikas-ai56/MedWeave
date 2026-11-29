@@ -1,5 +1,6 @@
 # Tests on hosted runners. Dependencies follow the Dockerfile: CPU-only torch from the PyTorch index,
-# then requirements.txt; tests add pytest and scikit-learn (experiments). No cloud credentials are used.
+# then requirements.txt; tests add pytest and scikit-learn (experiments), and the Linux suite the pinned
+# Protobuf generator (protos/requirements.txt) for the stub drift check. No cloud credentials are used.
 name: CI
 
 on:
@@ -39,7 +40,7 @@ jobs:
       - name: Install CPU dependencies
         run: |
           python -m pip install torch==2.15.0 --index-url "$TORCH_INDEX"
-          python -m pip install -r requirements.txt $TEST_REQUIREMENTS
+          python -m pip install -r requirements.txt -r protos/requirements.txt $TEST_REQUIREMENTS
       - name: Tests
         run: python -m pytest tests -q
 

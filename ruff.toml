@@ -1,0 +1,2 @@
+# Default rules; generated Protobuf/gRPC modules are excluded (see protos/README.md).
+extend-exclude = ["coordinator/transport/*_pb2.py", "coordinator/transport/*_pb2.pyi", "coordinator/transport/*_pb2_grpc.py"]

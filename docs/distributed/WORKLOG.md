@@ -490,3 +490,59 @@ check` clean on the new files.
 **Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** T3.1 Protobuf split-step contract and pinned stubs.
+
+## 2026-11-29 — Split-step wire contract and pinned stubs (T3.1)
+
+**Done**
+- `protos/coordinator/transport/split_step.proto`, package `medweave.splitstep.v1`: service `SplitStep`
+  with `Forward` and `Backward` (`StepRequest -> StepReply`), `AttemptRef`, `StepKind`, `Tensor` (`shape`,
+  `DType.FLOAT32`, `Codec.RAW_LE`, `data`, `data_sha256`). It starts from the relay exchange in
+  `coordinator/flower_app/roles.py`: `activations -> backbone_output` becomes Forward, `gradient ->
+  input_gradient` becomes Backward, and `done` is dropped (the work budget ends the attempt).
+- Identity: key `(run_id, task_id, attempt, sequence, kind)`. The first three come from the T1.3
+  `Assignment` and join to its contribution id. `sequence` is the 0-based batch index within the attempt.
+  `base_version` is checked, not identity. `delivery` counts resends. Full rules, retry table and status
+  codes for T3.2/T3.3: `protos/README.md`.
+- `coordinator/transport/contract.py`: `attempt_ref`, `step_request`, `resend`, `step_reply`,
+  `operation_key`, `encode_tensor` / `decode_tensor` (float32 only; length and digest checked).
+- Generated `split_step_pb2.py`, `.pyi`, `split_step_pb2_grpc.py`. The generator is pinned in
+  `protos/requirements.txt`. One command regenerates, from the repository root:
+  `python -m grpc_tools.protoc -Iprotos --python_out=. --pyi_out=. --grpc_python_out=. protos/coordinator/transport/split_step.proto`.
+- `requirements.txt` pins `grpcio==1.85.4` and `protobuf==6.33.6`, the versions flwr already installed.
+  The CI Linux job installs `protos/requirements.txt`. `ruff.toml` excludes the three generated files
+  and otherwise keeps the default rules.
+- Docs: `shared_interfaces.md` §12 (proposed), CODEBASE rows, `coordinator/README.md`, DECISIONS.
+
+**Found**
+- From 1.82 on, grpcio-tools generates for protobuf 7, and flwr 1.43 requires protobuf < 7.
+  - 1.82.1 to 1.85.4 require protobuf ≥ 7.35.1.
+  - 1.82.0 declares ≥ 6.33.5 but emits gencode 7.35.0 (checked in an isolated install). It is yanked
+    on PyPI for that reason.
+  - Code from 1.85.4 would fail its runtime version check. The pin is 1.81.2, the newest release that
+    generates for protobuf 6 (gencode 6.33.5, grpc gencode 1.81.2).
+- Each cut tensor at batch 64 is 1,605,632 bytes (`[64, 32, 14, 14]` and `[64, 128, 7, 7]`). That is below
+  gRPC's 4 MiB default, so no limit override is needed for `path_cnn_v1`.
+- Wheels exist for the CI targets: grpcio 1.85.4 and grpcio-tools 1.81.2 for cp314 manylinux and cp313
+  win_amd64; protobuf 6.33.6 is a pure-Python wheel. `pip install -r requirements.txt --dry-run` installs
+  nothing new in the venv.
+- The system `python` (3.13.7) has protobuf 5.29.5 and grpcio 1.76.0, below the pins, so the stubs
+  import only in `venv/` or after `pip install -r requirements.txt`. All runs above used `venv/`.
+
+**Tests**
+- `tests/unit/transport/test_split_step_contract.py`, 12 passed:
+  - the stubs import on the pinned runtime, the service has the expected methods, and a stub builds on a
+    channel;
+  - regeneration with the pinned generator gives the committed files byte for byte. Checked against a
+    hand-edited stub: the test failed (`split_step_pb2_grpc.py is stale`), then passed after regenerating;
+  - forward and backward requests and replies round-trip through protobuf encoding with identity, base
+    version, delivery, shape, dtype, codec, digest and values intact;
+  - a resend has the same key and bytes; a backward for the same batch, a reassigned attempt and another
+    owner on the same base all have different keys;
+  - the digest covers exactly the little-endian data bytes (a one-bit flip is refused, a reshape is not
+    covered); malformed steps and tensors are refused;
+  - a production batch fits the default message limit.
+- Full suite: 431 passed. `ruff check` is clean on `coordinator/transport`, `protos` and the test.
+
+**Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** T3.2 peer server with checks, dedup cache and acknowledged frontier.
