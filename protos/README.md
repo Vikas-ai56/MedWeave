@@ -180,6 +180,30 @@ This writes `sites/<id>.crt` and `sites/<id>.key` next to `ca.crt`:
 | No client certificate, untrusted CA on either side, server certificate for another site | TLS handshake; the provider's application never sees the request | `UNAVAILABLE`, resent within the T3.3 budget (3 sends in the tests), then `StepFailed` |
 | Trusted site that is not the attempt's owner | after the handshake, first check in `SplitStepPeer.handle` | `PERMISSION_DENIED` after one send, `may_have_run` false |
 
+### Fault injection for tests (T3.6)
+
+`coordinator/transport/faults.py` provides `FaultInjector`, a gRPC server interceptor installed only
+by `start_server(..., faults=FaultInjector(plan))`. It acts on whole application messages after TLS and
+before the provider.
+
+| Direction | Actions | Meaning |
+|---|---|---|
+| request | `drop` | aborted with `UNAVAILABLE` before the provider runs anything |
+| request | `duplicate` | delivered twice back to back; the copy must get the same (cached) reply |
+| request | `delay` | delivered after a fixed time |
+| request | `hold` | delivered only after the provider has replied to a named later step (reordering within one batch in flight) |
+| reply | `drop` | the provider has run the step; the reply is replaced by `UNAVAILABLE` |
+| reply | `delay` | the reply leaves after a fixed time |
+
+**Selection.** Which fault a message gets is a pure function of the plan and the message identity:
+operation key, `delivery` and direction.
+- `SeededFaults(seed, rates)` draws it from `derive_seed(seed, key, delivery, direction)`.
+- `ScheduledFaults({(direction, kind, sequence, delivery): Fault})` names each fault explicitly.
+
+**Trace.** Every message is recorded in the order the injector saw it, with seed, key, delivery,
+direction, action and a note ("held", "released", "copy got the same reply", "rejected: …").
+`replay_schedule(events)` turns the faults that fired into a schedule that repeats them.
+
 ### Compatibility
 
 Field numbers are never reused. Adding fields or enum values is compatible. Changing a field's meaning

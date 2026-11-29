@@ -4,5 +4,6 @@
 edit them by hand (regeneration: `protos/README.md`). `contract` builds and reads the messages;
 `server` serves them on the compute provider (checks, deduplication, step order); `client` sends them
 from the data owner (one channel per provider, bounded resends of one built request); `tls` holds the
-per-site mutual TLS that binds both ends of a channel to the assignment.
+per-site mutual TLS that binds both ends of a channel to the assignment; `owner` runs the owner's turn
+over the client; `faults` is the opt-in, seeded fault injector for tests (`start_server(faults=...)`).
 """

@@ -808,3 +808,65 @@ suite 540 passed (535 + 4 parity + 1 layout). Ruff clean on all changed Python f
 multi-process Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** T3.6 message-level fault hook.
+
+## 2026-11-29 — Correction: T2.1 and the T3.5 layout change
+
+The T3.5 decision entry claimed the layout change "cannot move" the T2.1 result. That was not
+measured, so the claim has been withdrawn.
+- **The measured result stands as recorded.** The mean paired macro difference is −9.93 points
+  (stdev 2.12; seeds 0–2), measured at `523a251` with the harness committed in `dfbd183`.
+- **The effect of `6e77373` on it is unmeasured.** That commit computes received tensors contiguous
+  at the cut, and the experiment has not been rerun since.
+
+DECISIONS now says this in both the T2.1 entry (Revision) and the T3.5 entry (Risks).
+
+## 2026-11-29 — Seeded message-level fault injection (T3.6)
+
+**Done**
+- **`coordinator/transport/faults.py`.** `FaultInjector` is a gRPC server interceptor, opt-in through
+  `start_server(..., faults=)`.
+  - Faults: request drop, duplicate, delay and hold-until-a-later-reply; reply drop and delay.
+  - Plans: `SeededFaults(seed, drop, duplicate, delay)` selects each message's fault from
+    `derive_seed(seed, run, task, attempt, sequence, kind, delivery, direction)`.
+    `ScheduledFaults({(direction, kind, sequence, delivery): Fault})` names them.
+  - Trace: a `FaultEvent` for every message, in arrival order (index, seed, key, delivery,
+    direction, action, note). `replay_schedule(events)` rebuilds the fired faults as a schedule, and
+    `drain()` delivers anything still held.
+- **Harness.** `tests/unit/transport/turn_harness.py` is the T3.5 full-turn harness moved out of
+  `test_parity.py`. It adds a `faults` parameter (drained before the server stops) and an
+  `observer` on provider compute; `test_parity.py` now uses it. The T3.2 server and T3.3 client are
+  unchanged apart from the `faults` parameter.
+- **T2.1 wording corrected first** (separate entry above).
+
+**Seeds and observed outcomes**
+- Everything ran over loopback mTLS with the production `SplitStepClient.connect_tls` and
+  `SplitStepPeer`.
+- Rates were drop 0.1, duplicate 0.1 (requests) and delay 0.1 at 0.05 s, and the client policy was 3
+  sends with a 10 s RPC timeout.
+- Each seed's schedule was worked out from the seed alone before running, and the runs matched it.
+- In every run, "executed" is what the provider computed.
+
+| Run | Faults that fired | Outcome |
+|---|---|---|
+| seed 0 | B0 d1 reply drop; B0 d2 request duplicate (copy: same reply); B2 d1 request drop; F3 d1 reply delay; F4 d1 request duplicate (same reply); B4 d1 request delay | recovered; executed F0–B4 once each; exact parity |
+| seed 9 | F1 d1 request drop; F1 d2 reply drop; B1 d1 request duplicate + reply drop; B1 d2 request duplicate; F2 d1 request duplicate + reply drop; F2 d2 request delay; B2 d1 request delay + reply delay; B3 d1 request duplicate; F4 d1 reply delay | recovered; executed once each; exact parity; the recorded schedule (12 faults) replayed the same 31-event trace and the same state |
+| seed 21 | F0 d1 reply drop; B1 d1 request delay; F2 d1 request drop; F2 d2 request duplicate + reply drop; F2 d3 request duplicate; B2 d1 request delay + reply delay; B3 d1 request delay; F4 d1 reply drop; F4 d2 request drop; B4 d1 request duplicate + reply delay | recovered; executed once each; exact parity |
+| scheduled: F1 d1 request drop + B1 d1 reply drop | as named | F1 computed after its d2 request event (the dropped d1 never reached the provider); B1 computed after its d1 request event, before the reply drop; B1 d2 got the stored reply; exact parity |
+| seed 10 | B0 d1 request drop; F2 d1 request drop; F2 d2 reply drop; F2 d3 request drop | budget exhausted at F2: `StepFailed` UNAVAILABLE, 3 sends, `may_have_run` true; provider executed F0 B0 F1 B1 F2 (F2 once, via d2), frontier 5; no B2 or later message |
+| scheduled: every F2 request dropped | F2 d1–d3 request drop | `StepFailed` UNAVAILABLE, 3 sends, `may_have_run` true; provider executed F0 B0 F1 B1 only (F2 never ran), frontier 4; nothing later sent |
+| scheduled: every B2 reply dropped | B2 d1–d3 reply drop | `StepFailed` UNAVAILABLE, 3 sends, `may_have_run` true; provider executed F0–B2 (B2 once), frontier 6; nothing later sent |
+| scheduled: hold B1 d1 until F2's reply (1 s RPC timeout) | trace 6: B1 d1 held; 7–8: B1 d2 executed; 9–10: F2 executed; 11: B1 d1 released; 12: its reply (replayed from cache); 13: B2 | the original arrived after the next Forward; Backward 1 stepped once, for d2; exact parity; identical trace in 3 of 3 runs |
+
+Coverage counts only faults the trace shows firing. Each of seeds 0, 9 and 21 fired all five kinds
+(request drop, duplicate, delay; reply drop, delay), and the hold test fired the hold.
+
+**Tests** (`venv/`, exact tree of this commit)
+- `tests/unit/transport/test_faults.py`: 11 passed, and 5 consecutive repeats all passed.
+- Parity tests: 4 passed, on the shared harness.
+- Transport suite: 131 passed. Full suite: 551 passed.
+- Ruff: clean on all changed Python files.
+
+**Still pending:** G1 two-region smoke and the ten regional path measurements (AWS); T0.8
+multi-process Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** T3.7 bytes and step latency per link, relay vs direct on localhost.

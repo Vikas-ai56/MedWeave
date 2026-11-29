@@ -439,6 +439,9 @@ owners one after another, not concurrently).
 AdamW 1e-3 cosine, noise 0.15, batch-v2). The averaging arm gets 3 Backbone versions against 12, each from
 full-epoch local work co-adapted to private Heads; the gap narrows from round 1 to 3 (about -16 to -10
 points), so more rounds might reduce it. Validation split only; the test split stays reserved.
+**Revision:** measured at `523a251` with the harness committed in `dfbd183`. The later T3.5 change
+(`6e77373`, received tensors computed contiguous at the cut) alters in-process numerics; its effect on
+this result is unmeasured, because the experiment has not been rerun.
 
 ## [2026-11-29] Split-step wire contract: identity, digest and generator pin (T3.1)
 **Decision:** `medweave.splitstep.v1` has two unary calls per batch, `Forward` and `Backward`, both
@@ -646,8 +649,53 @@ received tensor before using it. Senders and the wire format are unchanged.
   divergence.
 
 **Risks / edge cases found:**
-- In-process and Flower runs now differ in the last bits from runs before this change. The T2.1
-  numbers were measured before it and were not rerun. A difference of about 1e-6 cannot move a
-  9.93-point result, but repeated runs are only bit-comparable on one side of this commit.
+- In-process and Flower runs now differ in the last bits from runs before this change, so runs are
+  only bit-comparable on the same side of it.
+- The T2.1 result (mean paired macro difference −9.93 points) was measured at `523a251` with the
+  harness committed in `dfbd183`. It predates this change and has not been rerun, so the effect of the
+  change on it is unmeasured.
 - The extra copy costs one activation-sized buffer per received tensor, and only when the input was
   not already contiguous.
+
+## [2026-11-29] Message faults: a server interceptor, chosen by message identity (T3.6)
+**Decision:**
+- **Placement.** Faults are injected by `FaultInjector`, a gRPC server interceptor between TLS and
+  the provider's servicer, installed only through `start_server(faults=)`.
+- **Actions.** Requests can be dropped (before the provider runs anything), duplicated, delayed or
+  held until a named later step has replied. Replies can be dropped (after the provider ran the
+  step) or delayed.
+- **Selection.** Each fault is a pure function of (seed or schedule, operation key, delivery,
+  direction).
+- **Trace.** Every message is recorded, and the faults that fired convert into an exact replay
+  schedule.
+
+**Why:**
+- *Why a server interceptor.* On the server side, the two drops the tests must tell apart can be
+  observed precisely: a request drop never reaches `SplitStepPeer`, while a reply drop happens after
+  it returned.
+- *Why the hook sees authenticated messages.* It sits after TLS, so it acts on real authenticated
+  messages, and production servers simply don't install it.
+- *Why selection uses message identity.* Keying on identity rather than a shared random stream makes
+  the selection independent of thread arrival order and wall-clock time. The delivery number is
+  itself deterministic, since the client raises it only after a failed send.
+- *Why reordering is a hold with a release step.* With one batch in flight, a held request can only
+  become late relative to later steps. So the hold waits for a named later reply, and the test does
+  not need to guess a delay.
+
+**Rejected alternatives:**
+- A client-side interceptor: it cannot see whether the provider ran the step.
+- A shared seeded RNG consumed per message: its draws depend on arrival order.
+- Network-level faults (`tc netem`): kept for the AWS and Linux fault harness (G4). They cannot
+  target one message.
+- Duplicating or reordering replies: a unary RPC carries exactly one reply.
+
+**Risks / edge cases found:**
+- **Delays and holds use real time.** In the seeded tests, delays (0.05 s) are kept far below the RPC
+  timeout (10 s), so they never change the delivery numbers. The hold test depends on a 1 s RPC
+  timeout expiring, which is deterministic in effect because the hold is released only by a later
+  reply.
+- **A released request races the owner's next step.** In 3 of 3 traced runs it was replayed from the
+  cache before B2 arrived. The test also accepts `FAILED_PRECONDITION` (reply evicted), and it
+  requires one execution either way.
+- **`may_have_run` cannot tell a dropped request from a dropped reply.** It is true in both cases;
+  only the trace tells them apart.

@@ -300,16 +300,19 @@ def start_server(
     max_workers: int = 4,
     max_message_bytes: int = MAX_MESSAGE_BYTES,
     tls: SiteTLS | None = None,
+    faults: grpc.ServerInterceptor | None = None,
 ) -> tuple[grpc.Server, int]:
     """Start serving `peer` and return the server and its port.
 
     With `tls`, the port requires a client certificate from the deployment CA and `peer` must be the
-    same site. Without it the port is plain gRPC, for local tests.
+    same site. Without it the port is plain gRPC, for local tests. `faults` (a `faults.FaultInjector`)
+    sits between the transport and the provider; it is for fault tests and is never set otherwise.
     """
     if tls is not None and peer.site_id != tls.site_id:
         raise ValueError(f"certificate is for {tls.site_id}, the provider is {peer.site_id}")
     limits = [("grpc.max_receive_message_length", max_message_bytes), ("grpc.max_send_message_length", max_message_bytes)]
-    server = grpc.server(futures.ThreadPoolExecutor(max_workers=max_workers), options=limits)
+    interceptors = [faults] if faults is not None else None
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=max_workers), options=limits, interceptors=interceptors)
     pb_grpc.add_SplitStepServicer_to_server(SplitStepService(peer), server)
     port = server.add_secure_port(address, tls.server_credentials()) if tls else server.add_insecure_port(address)
     server.start()
