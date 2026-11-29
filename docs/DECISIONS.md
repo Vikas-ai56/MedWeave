@@ -619,3 +619,35 @@ regenerating and re-checking that its protobuf and grpcio floors stay at or belo
 - Certificates last 365 days, with no renewal yet.
 - One `ca.key` issues everything, and it should stay on the coordinator.
 - AWS deployment (P4) will distribute each site's pair through its own secret store.
+
+## [2026-11-29] Tensors received at a cut are computed contiguous, the wire's layout (T3.5)
+**Decision:** `split_learning.forward.backbone_forward` and `tail_forward` call `.contiguous()` on the
+received tensor before using it. Senders and the wire format are unchanged.
+
+**Why:**
+- *What diverged.* The first T3.5 parity run diverged at batch 0, in the provider's Backbone
+  forward, by up to 4.05e-6, from equal weights and bit-identical activations.
+- *The cause.* The data loader turns NHWC images into NCHW with a permute, which leaves a
+  channels-last view, and the convolutions carry that layout through the Head. In process, the
+  Backbone therefore received channels-last activations with strides (6272, 1, 448, 32). Over the
+  split-step wire (RAW_LE, C-contiguous) it received NCHW, strides (6272, 196, 14, 1).
+- *Why that changes the numbers.* CPU kernels pick different algorithms per layout and round
+  differently. Both runs used 16 threads. The raw production Backbone alone shows a 4.17e-6
+  difference between the two layouts of the same values.
+- *Why fix it at the cut.* The cut is where a tensor would cross a network. Making the receiver
+  compute on the wire's layout makes in-process training, the Flower relay (whose `torch.save`
+  keeps strides) and direct gRPC compute the same bits. For the gRPC path the call is a no-op.
+
+**Rejected alternatives:**
+- Sending the memory format on the wire: it exposes an accident of the loader as protocol.
+- Making the loader's output contiguous (`institution_data`, Member 3): it leaves every later layout
+  change able to break parity.
+- Comparing with a tolerance: same-machine FP32 parity can be exact, and a tolerance would hide real
+  divergence.
+
+**Risks / edge cases found:**
+- In-process and Flower runs now differ in the last bits from runs before this change. The T2.1
+  numbers were measured before it and were not rerun. A difference of about 1e-6 cannot move a
+  9.93-point result, but repeated runs are only bit-comparable on one side of this commit.
+- The extra copy costs one activation-sized buffer per received tensor, and only when the input was
+  not already contiguous.

@@ -4,6 +4,12 @@ Each function returns a detached copy (what crosses the network) plus a pass
 object holding the local autograd graph, which the matching backward function
 in `split_learning.backward` consumes. Copying means that, even in one process,
 a receiver can never write into the sender's tensors.
+
+A received tensor is made contiguous before it is used: that is the layout the
+split-step wire carries (C-contiguous bytes). CPU kernels round differently per
+memory layout, and the data loader's NHWC-to-NCHW permute makes in-process
+activations channels-last, so without this an in-process turn and a networked
+one would differ in the last bits.
 """
 
 from collections.abc import Callable
@@ -43,7 +49,7 @@ def head_forward(head: Head, inputs: Tensor) -> tuple[Tensor, HeadPass]:
 
 
 def backbone_forward(backbone: Backbone, smashed: Tensor) -> tuple[Tensor, BackbonePass]:
-    received = smashed.detach().requires_grad_()
+    received = smashed.detach().contiguous().requires_grad_()
     output = backbone(received)
     return output.detach().clone(), BackbonePass(received, output)
 
@@ -54,6 +60,6 @@ def tail_forward(
     labels: Tensor,
     loss_fn: LossFn = F.cross_entropy,
 ) -> TailPass:
-    received = backbone_output.detach().requires_grad_()
+    received = backbone_output.detach().contiguous().requires_grad_()
     logits = tail(received)
     return TailPass(received, logits, loss_fn(logits, labels))

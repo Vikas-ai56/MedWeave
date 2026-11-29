@@ -745,3 +745,66 @@ ms. This is indicative only. T3.7 measures relay vs direct properly, and P5 the 
 **Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** T3.5 direct-transport parity with `train_batches`.
+
+## 2026-11-29 — Direct-transport parity with train_batches (T3.5)
+
+**Baseline first:** the full suite on the clean `dcb2e59` tree, with only the untracked `AGENTS.md`,
+gave 535 passed. This settles the T3.4 count, which was taken before its last two edits.
+
+**Done**
+- `coordinator/transport/owner.py` `run_owner_attempt`: the owner's turn over `AttemptClient`. It
+  follows `train_step`'s order: Head, noise (applied by the client, once), Forward, Tail, Backward,
+  Head.
+- `split_learning/forward.py`: received tensors are made contiguous at both cuts (see Found).
+- `tests/unit/transport/test_parity.py` (4 tests) and `tests/unit/split_learning/test_forward.py`
+  (the layout regression).
+
+**Setup**
+- **One assignment, two paths.** Owner inst-1, provider inst-2, base version 3, 5 batches from
+  cursor 3 (positions 3–7, across epochs 1–3), lr 1e-3, batch 4 from the shared test data.
+- **Settings.** AdamW, weight decay 1e-4, `randomness = batch-v2`, augmentation jitter 0.2, Tail
+  dropout via per-position generators, noise std 0.15.
+- **Independent state.** Each path builds its own `Institution`, `ComputePeer` and
+  `GaussianActivationNoise`, with the seed `derive_seed(0, inst-1, 1)`. The starting fingerprints are
+  equal.
+- **Reference:** `train_batches` over `owner_batches(site, settings, assignment.as_turn())`.
+- **Transport:** `SplitStepClient.connect_tls` to `SplitStepPeer(site_id=inst-2)` behind
+  `start_server(tls=...)`, on real loopback mutual TLS, driven by `run_owner_attempt` over the same
+  `owner_batches`.
+- **Snapshots.** The T1.2 fingerprints of Head, Tail, Head optimizer, Tail optimizer, Backbone and
+  Backbone optimizer are taken before every batch and after the last, on both sides.
+
+**Found**
+- **First divergence.** The first run failed at "state before batch 1 differs in all six
+  components". A throwaway diagnostic, not committed, compared batch 0 tensor by tensor:
+  - the inputs and the sent noisy activations were bit-identical;
+  - the Backbone output differed by up to 4.053e-6, and everything after inherited that.
+- **Cause.** At the Backbone's entry, the in-process input was channels-last (strides
+  (6272, 1, 448, 32); the loader's NHWC-to-NCHW permute carried through the Head), while the wire
+  delivered contiguous NCHW (6272, 196, 14, 1). Both used 16 threads. The raw production Backbone
+  shows 4.17e-6 between the two layouts of the same values.
+- **Fix.** It is in the engine's receive step, and both paths still go through it: `backbone_forward`
+  and `tail_forward` compute on `.contiguous()` received tensors. Afterwards every batch-0 tensor
+  matched exactly.
+- **The new layout test is meaningful.** It fails with `forward.py` stashed and passes with it.
+
+**Results** (exact equality, same machine, FP32)
+- **Uninterrupted turn.** All six component fingerprints match after every one of the 5 batches. The
+  Backbone update state dict fingerprint, its base version 3 and its 5 batches match. The `Summary`
+  matches bit for bit (loss, accuracy, 5 batches, 20 samples). Head backward ran for sequences
+  0–4 once each, and every component changed during the turn.
+- **Lost Backward reply** (batch 2's reply aborted with `UNAVAILABLE` after the provider applied
+  the optimizer step). The provider saw Backwards (0,1) (1,1) (2,1) (2,2) (3,1) (4,1): the client
+  resent once. The owner applied the replayed gradient once (Head backward sequences 0–4) and
+  finished the remaining batches. The final state, update and summary equal the uninterrupted
+  reference exactly.
+- **Scope.** This is loopback parity evidence for T3.5. It is not G1's two-region smoke or the
+  regional measurements, which need AWS.
+
+**Tests:** parity 4 passed; transport suite 120 passed; split_learning + transport 236 passed; full
+suite 540 passed (535 + 4 parity + 1 layout). Ruff clean on all changed Python files.
+
+**Still pending:** G1 two-region smoke and the ten regional path measurements (AWS); T0.8
+multi-process Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** T3.6 message-level fault hook.

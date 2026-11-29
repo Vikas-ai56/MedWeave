@@ -5,16 +5,15 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T3.5** — direct-transport parity: an owner turn and a peer turn over the split-step client and server
-(mTLS on loopback) reach the same training state as in-process `train_batches`, fingerprint-equal
-(`tests/unit/transport/`). T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+**T3.6** — message-level fault hook (`coordinator/transport/faults.py`): duplicate, reorder, drop and
+delay split-step requests and replies at the application layer, driven by a seed, for the fault tests. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
 | Gate | Exit evidence (from the training plan §6) | Status |
 |---|---|---|
 | G0 | Suite and short Flower smoke pass on this branch; baseline manifest and C1 reproduction recorded; regions, budget and witness-leadership choice confirmed | doing |
-| G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | todo |
+| G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | doing: loopback parity (T3.5) and duplicate / out-of-order evidence (T3.2, T3.3) done; two-region smoke and regional measurements pending (need AWS) |
 | G2 | Five-member local cluster runs a short session and survives leader death before and after commit; one model transition; no owner checkpoint ahead of the outcome; four sites + witness boot from repeatable deployment | todo |
 | G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | todo |
 | G4 | Partition, region loss, retry, replacement, catch-up evidence; adaptive budgets and drift/normalization measured; winning config frozen | todo |
@@ -48,7 +47,7 @@ Update the row (status, commit, evidence) in the same commit as the work.
 | ★T3.2 | Peer server with checks, dedup cache and ack frontier | done | this commit | `SplitStepPeer` + `start_server`; checks before torch also on cache hits; lost Backward reply over the generated stub returns the original reply bytes and the peer fingerprint equals a reference that ran Backward once; 4 simultaneous copies run the compute step once; conflict `ALREADY_EXISTS`, out of order / stale / evicted / restarted `FAILED_PRECONDITION`, never re-executed; mutation check: with dedup disabled both regressions fail; 75 tests (direct and real gRPC); transport 87, full suite 506 passed |
 | ★T3.3 | Owner client: persistent channel, deadlines, bounded retry | done | this commit | `SplitStepClient` / `AttemptClient` / `RetryPolicy` (4 sends, 30 s step deadline, 10 s send cap, full jitter 0.2-2 s); lost Backward reply (aborted after the step, or held past the 1 s timeout) through the real client, stub and server: resent automatically with delivery 2, cached reply, one compute call, fingerprint equal to one execution; resent Forward perturbed and built once; one channel and stub across two attempts, closed with the client; permanent statuses stop after one send and halt the attempt; send limit, deadline during backoff and capped timeouts on a fake clock; 18 tests; transport 105, full suite 524 passed |
 | ★T3.4 | Per-site mTLS and identity bound to the assignment | done | this commit | `make_certs.sh --site <id>` (CN and only SAN = site id, server+client auth; relay flow unchanged, both HTTPS relay tests pass on Windows); `tls.SiteTLS`, `caller_site`; owner verifies the assigned provider via target name, provider serves only the attempt's owner before any check or cache; loopback mTLS: assigned pair completes Forward/Backward; no client cert, untrusted CA either side, wrong provider fail the handshake (UNAVAILABLE, 3 sends, nothing reaches the provider); wrong owner PERMISSION_DENIED after 1 send; another trusted site replaying the owner's cached request gets no tensor, no compute; inst-2 provides then owns; 11 tests; transport 116, full suite 535 passed |
-| ★T3.5 | Direct-transport parity with `train_batches` | todo | | |
+| ★T3.5 | Direct-transport parity with `train_batches` | done | this commit | loopback evidence only: 5-batch batch-v2 turn (cursor 3, augmentation, dropout, noise 0.15) over `connect_tls` + `SplitStepPeer` equals `train_batches` exactly: Head, Tail, both owner optimizers, Backbone and its optimizer fingerprints after every batch, Backbone update, loss, accuracy, 5 batches / 20 samples; same with the Backward reply of batch 2 lost after the step (resent once, gradient applied once); first divergence before the fix: batch 0, Backbone forward, channels-last vs contiguous input (4e-6), fixed by computing received tensors contiguous at the cut; clean `dcb2e59` full suite 535 passed; now transport 120, full suite 540 passed |
 | ★T3.6 | Message-level fault hook (dup / reorder / drop / delay) | todo | | |
 | ★T3.7 | Bytes and step latency per link; relay vs direct | todo | | |
 
