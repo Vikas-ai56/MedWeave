@@ -313,3 +313,49 @@ All reverted.
   import re-sort that `ruff --fix` made in `roles.py` was reverted.
 
 **Next:** T1.6 deterministic RNG per role. Multi-process Flower smoke run still pending.
+
+## 2026-11-29 — CI workflow (T0.7)
+
+**Done**
+- Read the Dockerfile and dependency files first: the image is `python:3.14-slim` with `openssl`, installs
+  `torch==2.15.0` from the CPU-only index and then `requirements.txt`; tests add `pytest` and, for the
+  experiment tests, `scikit-learn` (`experiments/requirements.txt`). `httpx` (for FastAPI's TestClient)
+  and `matplotlib` arrive with `flwr` and `mlflow`. Tests run as `python -m pytest` from the repository
+  root (no pytest config; `-m` puts the root on `sys.path`).
+- `.github/workflows/ci.yml`: on pull requests into `integration/demo` and `main` and pushes to
+  `feature/distributed-training`; `permissions: contents: read`; checkout without a persisted token; no
+  secrets or cloud credentials. Test pins match the local venv (`pytest==9.2.0`, `scikit-learn==1.9.1`).
+  - `Linux full suite`: ubuntu-latest, Python 3.14, CPU torch, `python -m pytest tests -q`, 30-minute
+    timeout.
+  - `Windows coordinator`: windows-latest, Python 3.13, PowerShell, `python -m pytest tests/unit/coordinator
+    -q --junitxml=coordinator-junit.xml`, 25-minute timeout. The JUnit flag only adds a report; selection
+    and exit status are unchanged.
+- `.github/scripts/require_passed.py`: fails unless each named test is in the report without `skipped`,
+  `failure` or `error`. pytest exits 0 for skips and xfails, so the Windows job runs it for both HTTPS
+  relay tests after the test step.
+- Exit status: GitHub's bash runs steps with `-e -o pipefail` and its pwsh wrapper exits with
+  `$LASTEXITCODE`; no step pipes pytest, uses `continue-on-error`, or swallows a failure. The Windows install
+  step checks `$LASTEXITCODE` between its two pip calls.
+
+**Checks that ran locally**
+- Workflow structure (PyYAML, no network): triggers, branches, read-only permissions, job names, runners,
+  Python versions, timeouts, exact test commands, CPU torch index, pinned `actions/checkout@v5` and
+  `actions/setup-python@v6`, no secrets or AWS references, no failure-swallowing: 0 problems.
+- Step scripts: `bash -n` on the Linux steps; the PowerShell parser on the Windows steps: no errors.
+- Windows job commands from PowerShell with the Python 3.13 venv: coordinator tests 95 passed (exit 0);
+  checker confirms both HTTPS tests passed (exit 0).
+- Checker rejects real pytest reports in which one HTTPS test is skipped, xfailed, failing or missing (exit
+  1 each); in the skip, xfail and missing cases pytest itself exits 0.
+- Linux job's test command on Windows / Python 3.13 as a stand-in: 397 passed (exit 0).
+- Every direct pin has a Linux CPython 3.14 x86_64 wheel (`torch-2.15.0+cpu-cp314`, `numpy`, `scikit-learn`
+  compiled; the rest pure Python). A full cross-platform dry-run resolve is not possible from Windows: pip
+  evaluates `sys_platform` markers against the host and asks for `pywin32`.
+- `ruff check` clean on `require_passed.py`.
+
+**Still needs a hosted runner:** the Linux job end to end (Ubuntu, Python 3.14, transitive dependency
+resolution, the full suite there); the Windows job on `windows-latest` (Git for Windows' bash and openssl as
+installed on the image, pip cache); action-level validation (actionlint was not run: downloading its
+binary was not permitted here). The first hosted run happens after an authorized push.
+
+**Separate:** the multi-process Flower smoke (`run_local.sh --run-config "num-rounds=1"`) is tracked as T0.8
+and is not part of CI until the one-round command is reproducible.

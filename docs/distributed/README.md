@@ -21,5 +21,7 @@ Working area for the phase 4 distributed training track. Read in this order:
 - One work item at a time: test first, full suite green, then update PROGRESS and WORKLOG in the
   same commit as the change.
 - Conventional commits (`type(scope): summary`), no co-author trailers.
+- CI (`.github/workflows/ci.yml`) runs on PRs into `integration/demo` and `main` and on pushes to this
+  branch: `Linux full suite` and `Windows coordinator`. It needs no cloud credentials.
 - Nothing is provisioned on AWS without an explicit go-ahead; budget alerts and a teardown
   inventory come before the first apply.

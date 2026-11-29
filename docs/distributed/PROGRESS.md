@@ -30,6 +30,8 @@ uninterrupted work.
 | ★T0.4 | Reproduce C1 (owner Head/Tail saved before the Backbone commit) as an `xfail` test | done | `0d9db9a` | strict xfail fails on `inst-1.pt` existing |
 | ★T0.5 | SPEC phase 4 amendment proposal + DECISIONS entries (needs team consensus) | done (awaiting approval) | this commit | `spec-phase4-proposal.md`; 4 Proposed entries in DECISIONS |
 | T0.6 | Windows HTTPS relay test fixtures (portable `make_certs.sh`, Git for Windows bash) | done | `4865463` | both HTTPS tests reach their assertions from Git Bash and PowerShell; full suite on the exact tree 377 passed, 1 xfailed, 0 errors |
+| T0.7 | CI: `Linux full suite` (Ubuntu, Python 3.14, CPU torch, `python -m pytest tests -q`) and `Windows coordinator` (Windows, Python 3.13, coordinator tests; both HTTPS relay tests must pass, not skip or xfail) | done locally, hosted run pending | this commit | workflow structure checked; Windows commands run locally: 95 passed, both HTTPS tests passed; full suite 397 passed on Windows 3.13; Linux 3.14 job needs a hosted runner (first run after an authorized push) |
+| T0.8 | Multi-process Flower smoke: `coordinator/flower_app/run_local.sh --run-config "num-rounds=1"` ends `finished:completed`, reproducibly | pending | | not run: `run_local.sh` is zsh-only and the Docker engine is not running here; not part of CI until the one-round command is reproducible |
 
 ## G1 — Training plane, local
 
@@ -107,4 +109,5 @@ final report. Broken into items when G3 is in progress.
 - Confirm AWS account, enabled regions, budget, and whether an etcd-internal leader on the witness
   is acceptable (training plan §3).
 - Local Python is 3.13; the Docker image pins 3.14.
-- Real multi-process Flower smoke run still owed (needs macOS/Linux or a running Docker engine).
+- Real multi-process Flower smoke run still owed (needs macOS/Linux or a running Docker engine); tracked as T0.8,
+  separate from CI.
