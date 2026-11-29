@@ -5,16 +5,16 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T3.7** — bytes and step latency per link: measure actual payload bytes and p50/p95 Forward/Backward
-time for the relay and the direct split-step path on localhost (`experiments/distributed/`), as the local
-baseline for the regional measurements (P5). T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+**C1** — time-boxed spike: an etcd client from Python 3.13/3.14 (generated bindings from etcd's protos,
+the grpc-gateway JSON API, or a small Go adapter) that does lease + keepalive, transactional compare,
+election and watch; outcome as a DECISIONS entry. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
 | Gate | Exit evidence (from the training plan §6) | Status |
 |---|---|---|
 | G0 | Suite and short Flower smoke pass on this branch; baseline manifest and C1 reproduction recorded; regions, budget and witness-leadership choice confirmed | doing |
-| G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | doing: loopback parity (T3.5) and duplicate / out-of-order / drop / delay evidence (T3.2, T3.3, T3.6) done; two-region smoke and regional measurements pending (need AWS) |
+| G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | doing: loopback parity (T3.5), duplicate / out-of-order / drop / delay evidence (T3.2, T3.3, T3.6) and the localhost transport baseline (T3.7) done; two-region smoke and regional measurements pending (need AWS) |
 | G2 | Five-member local cluster runs a short session and survives leader death before and after commit; one model transition; no owner checkpoint ahead of the outcome; four sites + witness boot from repeatable deployment | todo |
 | G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | todo |
 | G4 | Partition, region loss, retry, replacement, catch-up evidence; adaptive budgets and drift/normalization measured; winning config frozen | todo |
@@ -50,7 +50,7 @@ baseline for the regional measurements (P5). T2.1 result (averaging -9.93 points
 | ★T3.4 | Per-site mTLS and identity bound to the assignment | done | this commit | `make_certs.sh --site <id>` (CN and only SAN = site id, server+client auth; relay flow unchanged, both HTTPS relay tests pass on Windows); `tls.SiteTLS`, `caller_site`; owner verifies the assigned provider via target name, provider serves only the attempt's owner before any check or cache; loopback mTLS: assigned pair completes Forward/Backward; no client cert, untrusted CA either side, wrong provider fail the handshake (UNAVAILABLE, 3 sends, nothing reaches the provider); wrong owner PERMISSION_DENIED after 1 send; another trusted site replaying the owner's cached request gets no tensor, no compute; inst-2 provides then owns; 11 tests; transport 116, full suite 535 passed |
 | ★T3.5 | Direct-transport parity with `train_batches` | done | this commit | loopback evidence only: 5-batch batch-v2 turn (cursor 3, augmentation, dropout, noise 0.15) over `connect_tls` + `SplitStepPeer` equals `train_batches` exactly: Head, Tail, both owner optimizers, Backbone and its optimizer fingerprints after every batch, Backbone update, loss, accuracy, 5 batches / 20 samples; same with the Backward reply of batch 2 lost after the step (resent once, gradient applied once); first divergence before the fix: batch 0, Backbone forward, channels-last vs contiguous input (4e-6), fixed by computing received tensors contiguous at the cut; clean `dcb2e59` full suite 535 passed; now transport 120, full suite 540 passed |
 | ★T3.6 | Message-level fault hook (dup / reorder / drop / delay) | done | this commit | opt-in `FaultInjector` (`start_server(faults=)`); fault = f(seed, key, delivery, direction); seeds 0, 9, 21 (drop 0.1, duplicate 0.1, delay 0.1 at 0.05 s) each fire all five request/reply fault kinds and end exactly in the fault-free state; seed 9's recorded schedule (12 faults) replays the same 31-event trace; request drop never reached the provider, reply drop after it ran; seed 10, all-F2-requests-dropped and all-B2-replies-dropped exhaust 3 sends: `UNAVAILABLE`, may_have_run true, nothing later sent, provider ran F0-F2 / F0-B1 / F0-B2; held B1 d1 released after F2's reply, replayed, Backward 1 stepped once; 11 fault tests (5 repeats stable); transport 131, full suite 551 passed |
-| ★T3.7 | Bytes and step latency per link; relay vs direct | todo | | |
+| ★T3.7 | Bytes and step latency per link; relay vs direct | done | this commit | localhost only: 6 alternating runs x 40 batches of 64, 5 warm-up, 8 torch threads, identical fingerprints on both paths; Forward p50/p95 relay 74.5/102.5 ms, gRPC 76.7/95.3 ms; Backward relay 75.5/109.3, gRPC 80.6/102.4 (210 samples each; per-run p50 ranges overlap); application bytes per batch: raw 6,422,528, gRPC 6,422,858, relay 12,861,042 (x2.0024: every payload crosses two legs, 8 TLS connections per batch); no retries or failures; 10 s RPC timeout stays provisional; full suite 555 passed |
 
 ## G2 — Durable coordination
 

@@ -870,3 +870,113 @@ Coverage counts only faults the trace shows firing. Each of seeds 0, 9 and 21 fi
 multi-process Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** T3.7 bytes and step latency per link, relay vs direct on localhost.
+
+## 2026-11-29 — Localhost benchmark: HTTPS relay vs direct mTLS gRPC (T3.7)
+
+**Done**
+- `experiments/distributed/transport_bench.py` runs the same owner turn over both production
+  transports:
+  - **Relay:** `run_owner_turn` / `run_peer_turn` over `RelayClient` and an HTTPS `RelayServer`.
+  - **Direct:** `run_owner_attempt` over `SplitStepClient` to a site-bound `SplitStepPeer` behind
+    `start_server(tls=)`.
+  - No faults are injected. The same model, starting state, owner batches, cursor, seeds, batch-v2,
+    batch size, noise seed and torch threads are used on both paths.
+  - Each run checks the final fingerprints of both paths before any timing is interpreted.
+- `tests/unit/experiments/test_transport_bench.py` (4 tests on the tiny shared data): parity,
+  alternation, sample counts and byte counters.
+- Raw results: `experiments/results/transport_bench/localhost.json`. It holds every latency sample,
+  every counted message, setup times, fingerprints, the config and the environment.
+
+**Method**
+- **Latency** is measured on the owner's monotonic clock (`time.perf_counter`), at the same
+  boundaries on both paths:
+  - Forward: from the moment the noise has been applied to the Head output until the owner enters
+    `tail_step` with the decoded Backbone output.
+  - Backward: from the moment `tail_step` returns the output gradient until the owner enters
+    `head_backward` with the decoded gradient.
+  - Both include encoding, transport, provider compute and decoding. Owner Head and Tail compute are
+    excluded.
+- **Connections** keep each transport's normal behaviour. The relay client opens a new HTTPS
+  connection per request, so every relay message pays TLS setup twice. The gRPC client keeps one
+  channel, whose handshake falls in batch 0, a warm-up batch.
+- **Setup** (servers and clients up, before batch 0) is timed separately. The first 5 batches of each
+  run are warm-up and are reported apart from the steady state. Runs alternate which path goes first.
+- **Bytes** are application bytes, not encrypted wire bytes:
+  - Raw tensor bytes: float32 × 4 of the four tensors crossing the cut.
+  - Relay: counted at the relay as plaintext HTTP/1.1 inside TLS (request or status line, headers,
+    body) for each payload-bearing leg: owner→relay POST and relay→recipient GET response, for each
+    of the 4 messages per batch. The `torch.save` body is also reported alone. POST 204 acks, GET
+    request lines and headers, and the DONE exchange are counted separately. No empty 204 polls
+    occurred. TLS records and handshakes, TCP and IP are not counted.
+  - gRPC: the `ByteSize` of each `StepRequest` and `StepReply`, from a client interceptor on the
+    channel `connect_tls` would open. The 5-byte gRPC prefix, HTTP/2 frames and HPACK headers, TLS and
+    TCP are not counted.
+- **Process layout.** Owner, relay or provider, and both servers share one process (threads), so they
+  share the GIL and the CPU. That is equal for both paths, but it is not the deployment layout.
+
+**Command and environment**
+- Certificates: `bash coordinator/flower_app/make_certs.sh .medweave_local/bench-certs --site inst-1 --site inst-2`
+- Benchmark: `venv/Scripts/python.exe -m experiments.distributed.transport_bench --data-dir .medweave_local/t21-data --certs .medweave_local/bench-certs --batches 40 --runs 6 --warmup 5 --threads 8`
+  It took 1 min 35 s, exit 0.
+- Revision: `0948c0f` with this commit's `transport_bench.py` (uncommitted when run; recorded in the
+  JSON).
+- Environment: Windows 11 (10.0.26300), Intel Family 6 Model 183, 24 logical CPUs, Python 3.13.7,
+  torch 2.15.0+cpu with 8 threads (seen in both owner and provider compute on both paths), grpcio
+  1.85.4, protobuf 6.33.6.
+- Data: `pathmnist.npz` MD5 `a8b06965200029087d5bd730944a56c1`, partition seed 0, owner inst-1,
+  provider inst-2, cursor 0, 40 batches of 64. Noise 0.15, AdamW lr 1e-3. Default `RetryPolicy`: 4
+  sends, 10 s RPC timeout (provisional).
+
+**Parity:** all 12 path runs ended with the same six component fingerprints, Backbone update and
+summary (loss 2.03137, accuracy 0.24023, 40 batches, 2,560 samples).
+
+**Latency** (steady state, nearest-rank percentiles, 6 runs × 35 batches = 210 samples per row)
+
+| Path, step | p50 ms | p95 ms | per-run p50 (min–max) | per-run p95 (min–max) | max |
+|---|---|---|---|---|---|
+| relay Forward | 74.5 | 102.5 | 63.3–79.5 | 92.3–136.0 | 174.5 |
+| gRPC Forward | 76.7 | 95.3 | 74.7–81.5 | 93.4–104.4 | 109.5 |
+| relay Backward | 75.5 | 109.3 | 59.8–83.6 | 82.4–112.3 | 136.7 |
+| gRPC Backward | 80.6 | 102.4 | 77.0–87.5 | 93.1–108.5 | 124.3 |
+
+- **Setup:** relay median 12.4 ms (8.8–19.3); gRPC 22.3 ms (17.0–26.2).
+- **Warm-up batches:** 42–98 ms. Every warm-up sample is in the JSON.
+- **Order effect:** the path that ran second was 2–4 ms slower at p50, for both paths. The
+  alternation balances it.
+- **Retries and failures:** none. Relay errors 0; gRPC deliveries above 1: 0; `StepFailed` 0.
+
+**Bytes per completed batch** (identical in every run)
+
+| | owner → provider side | provider → owner side | total |
+|---|---|---|---|
+| raw tensors | 3,211,264 | 3,211,264 | 6,422,528 |
+| gRPC messages (2 requests, 2 replies) | 3,211,431 | 3,211,427 | 6,422,858 |
+| relay, payload legs into the relay (2 POSTs each side) | owner→relay 3,215,076.5 | provider→relay 3,215,086.5 | |
+| relay, payload legs out of the relay (2 GET responses each side) | relay→provider 3,214,900.5 | relay→owner 3,214,910.5 | |
+| relay, all traffic through the relay (8 legs + 4 POST acks + 4 GET requests) | | | 12,861,042 |
+
+- **Encoding cost per message:** `torch.save` body 1,607,209 bytes, +1,577 over raw (+0.098%).
+  Protobuf adds +83.5 (request) / +81.5 (reply) bytes (+0.005%).
+- **Relay HTTP cost per leg:** +329 B per POST, +241 B per GET response, plus 119 B per POST ack and
+  148 B per GET request. Each relay request is its own TLS connection, so 8 per batch. The DONE
+  exchange costs 791 B per turn.
+- **Hop cost:** the relay moves 2.0024× the gRPC application bytes, because every payload crosses
+  the relay twice.
+
+**Reading**
+- **Latency.** On loopback the two paths cannot be told apart: each path's per-run medians fall
+  inside the other's range, and provider compute dominates.
+- **Bytes.** The relay's extra hop doubles the application bytes. Its per-request TLS connections
+  cost little at about 0 ms RTT, but they will cost a round trip or more each on a real link.
+- **Next step.** This is the local baseline for the regional comparison (P5): rerun the same command
+  per link.
+- **Timeout.** The 10 s RPC timeout is about 57× the worst steady-state step seen here. It stays
+  provisional until real-link data exists.
+
+**Tests:** benchmark harness 4 passed; transport + benchmark 135 passed; full suite 555 passed. Ruff
+clean on all changed Python files.
+
+**Still pending:** AWS runs (G1 two-region smoke, ten regional paths, P5 matrix); T0.8 multi-process
+Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** C1 etcd client spike (time-boxed).
