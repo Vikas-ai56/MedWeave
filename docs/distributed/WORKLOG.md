@@ -1079,3 +1079,102 @@ reviews.
 
 **Next:** C2, the local five-voter etcd harness (no Docker engine on this machine; choose the harness
 form first), then T4.1.
+
+## 2026-11-30 — Local five-voter etcd harness (C2)
+
+**Done**
+- `experiments/distributed/etcd_cluster/`:
+  - `cluster.py`: `five_voter_cluster` starts `hospital-a`, `hospital-b`, `hospital-c`,
+    `hospital-d` and `witness-w` as native etcd 3.6.17 processes on loopback. Each has a distinct
+    member name, client and peer port, data directory and log under one harness-created temporary
+    root. All share `--heartbeat-interval 100 --election-timeout 1000` (local test values), one
+    initial-cluster list and one token.
+  - Startup is bounded at 30 s: all five healthy, then the cluster version negotiated to 3.6.0.
+  - `stop` kills a voter and keeps its data dir and membership; `start` restarts it on the original
+    flags and data.
+  - `close` kills only the processes the harness spawned and removes only its root. It runs on every
+    exit, including a partial startup failure.
+  - `client.py`: per-member status, membership, create-if-absent markers, reads and leases, on the
+    C1 generated stubs.
+  - `quorum.py`: the acceptance scenario.
+  - `__main__.py`: the run plus layout, tuning, version and cleanup report, written to
+    `experiments/results/etcd_cluster/loopback.json`.
+- `experiments/distributed/etcd_probe/server.py`: `get_json` and `wait_healthy` are now public for
+  reuse.
+- `tests/unit/experiments/test_etcd_cluster.py`:
+  - 3 offline tests: the layout and uniform tuning, and two partial-startup cases with a fake etcd
+    (one voter exits; startup times out). Both check that all five spawned processes exited, that
+    only the harness root was removed, and that a bystander process survived.
+  - 1 live test, gated like C1's.
+- Decision: native processes; Docker Compose stays pending (DECISIONS, C2).
+
+**Commands**
+- `venv/Scripts/python.exe -m experiments.distributed.etcd_cluster --etcd
+  .medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe --stubs .medweave_local/c1/stubs/py`
+  (stubs from `python -m experiments.distributed.etcd_probe.protos .medweave_local/c1`).
+- Live verification: `MEDWEAVE_ETCD_BIN=$PWD/.medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe
+  MEDWEAVE_ETCD_STUBS=$PWD/.medweave_local/c1/stubs/py venv/Scripts/python.exe -m pytest tests -q`
+- Environment: Windows 11, Python 3.13.7, grpcio 1.85.4, protobuf 6.33.6, etcd 3.6.17
+  windows-amd64. Docker client present, engine not running.
+
+**Recorded run** (`loopback.json`)
+- **Members:** hospital-a `28e5c49a87242773`, hospital-b `713af88e472a8ca1`, hospital-c
+  `b609f623a60abb97`, hospital-d `14bc22bd65e08c74`, witness-w `e3f015f83c601f52`. Cluster
+  `504614f0f5eeef06`. Five voters, no learners.
+- **Leaders:** all five agreed on leader `28e5c49a87242773` (hospital-a, term 2), at cluster version
+  3.6.0, settled 3.24 s after healthy.
+- **Marker 1** committed at rev 2 and was read linearizably on all five.
+- **The stop:** hospital-a (the leader) and hospital-b were killed; hospital-c, hospital-d and
+  witness-w were running.
+- **New leader:** `14bc22bd65e08c74` (hospital-d) was observed with term 3 at 0.99 s. Marker 2 committed at rev 3, at
+  0.992 s, on the first attempt.
+- **While two were down:** both markers read linearizably on all three survivors. Membership still
+  listed the same five IDs. A 60 s lease granted before the stop reported 56 s left.
+- **Recovery:** hospital-a and hospital-b were restarted on their original data dirs. All five
+  converged at 1.16 s, with the same member IDs as before, one leader (`14bc22bd65e08c74`), term 3, applied
+  index 19 and revision 3. Both markers were read linearizably and locally on all five.
+- **Cleanup:** 7 processes spawned (5 plus 2 restarts), none left, root removed. The run's raw file
+  holds the exact leader and timings; repeat runs differ.
+
+**Spread over 6 runs** (the recorded run plus 5 repeats; 72 checks, 0 failed, cleanup complete
+every time)
+
+| | min | median | max |
+|---|---|---|---|
+| new leader observed after both stopped processes exited (s) | 0.99 | 1.29 | 1.61 |
+| marker 2 committed after the same moment (s) | 0.99 | 1.30 | 1.61 |
+| restart to all five converged (s) | 1.05 | 1.15 | 1.16 |
+| healthy to cluster version 3.6.0 at startup (s) | 3.12 | 3.31 | 3.75 |
+
+- **New leaders:** hospital-d once, hospital-c twice, witness-w three times. W leading etcd is
+  allowed by the plan; W never leads MedWeave.
+- **Stopped pairs:** hospital-a + hospital-b in 5 runs; hospital-c + hospital-a in 1, where etcd
+  had elected hospital-c first.
+
+**Found and fixed during the work**
+- A reachability probe placed inside the timed section produced a false "0.002 s" election, because
+  it waited out two 2 s deadlines. Recovery is now timed from the moment both processes exit, and
+  the probe runs afterwards.
+- `/version` reported cluster 3.0.0 when the scenario started straight after `/health`. Startup now
+  waits for the negotiated 3.6.0.
+
+**Tests**
+- C2 file: 3 offline passed. Live: C1 gRPC, C1 gateway and the C2 failover each passed.
+- Full suite with `MEDWEAVE_ETCD_BIN` and `MEDWEAVE_ETCD_STUBS` set: 566 passed, 0 skipped.
+- Without them the 3 live tests skip (the etcd files give 8 passed, 3 skipped; the full suite gives
+  563 passed, 3 skipped).
+- No orphaned interpreters after the fake-etcd tests. Ruff is clean.
+
+**Limits:**
+- loopback only: no latency and no partitions (2+W vs 2 is untested);
+- the Windows build only; Linux and Docker Compose have not run;
+- local test tuning, not WAN values;
+- etcd quorum only: MedWeave coordinator failover, the production epoch fence (T4.1 / C3,
+  learning-mode checkpoint) and model publication are separate gates.
+
+**Still pending:** AWS runs (G1 two-region smoke, ten regional paths, P1–P6); T0.8 multi-process
+Flower smoke; first hosted CI run (needs an authorized push); T0.5 approval; Member 1 and Member 3
+reviews; Docker Compose validation of the harness.
+
+**Next:** T4.1, the `ControlStore` contract with the in-memory store. The epoch fence is a
+learning-mode checkpoint. Then C3 on etcd, with the stubs namespaced.

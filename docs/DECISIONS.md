@@ -787,3 +787,61 @@ received tensor before using it. Senders and the wire format are unchanged.
 - **Compaction.** A watch resumed from below the compaction point gets no replay. The client must
   rebuild from a linearizable read and watch from that read's revision + 1, which is plan §3.1's
   "rebuild from authoritative records".
+
+## [2026-11-30] Local five-voter etcd harness: native loopback processes (C2)
+
+**Decision:**
+- **The harness.** It runs five native etcd 3.6.17 processes on loopback: `hospital-a` to
+  `hospital-d` and `witness-w` (`experiments/distributed/etcd_cluster/`). Each voter gets:
+  - its own member name, client port, peer port, data directory and log, under one temporary root
+    that the harness creates;
+  - the same `--heartbeat-interval 100 --election-timeout 1000`, plus one shared initial-cluster
+    list and token.
+- **The tuning values are local test values** (etcd's defaults). WAN tuning comes from the regional
+  measurements (P5), and will be applied uniformly across voters as plan §3.1 requires.
+- **Startup is bounded** (30 s). It ends once all five report healthy *and* agree on the negotiated
+  cluster version (3.6.0).
+- **Shutdown is bounded** (10 s per process wait). Cleanup goes only through the process handles the
+  harness spawned and the root it created. It runs after any exit: success, a failed check, or a
+  partial startup failure.
+- **Stopping a voter** kills its process and keeps its data directory and its membership. A restart
+  uses the original flags and data, so etcd rejoins with its original member ID.
+- **Docker Compose is not used here.** The plan names Compose, but this machine has a Docker client
+  and no running engine. Compose validation stays pending until it actually runs.
+
+**Why:**
+- **Native processes.** The C1 binary and stubs already run here, and native processes give exact
+  control over which member dies and which data directory comes back. On Linux the same harness
+  needs only a different binary path.
+- **Waiting for the cluster version.** At first the scenario started as soon as `/health` passed. At
+  that point `/version` still reported cluster 3.0.0 and storage 3.5.0, because etcd raises the
+  cluster version on a periodic check that needs every member reachable. The scenario also ended
+  before the check could run, since two members were down for part of it. Waiting for 3.6.0 (3.12–3.75 s
+  after healthy over 6 runs) means the scenario runs against a settled 3.6 cluster.
+- **Which voters to stop.** The scenario stops the current leader and the first other voter in A–W
+  order, so the pair depends on who leads. It was usually hospital-a and hospital-b; in one run
+  etcd elected hospital-c first, and the harness stopped hospital-c and hospital-a.
+
+**Rejected alternatives:**
+- **Docker Compose now:** there is no engine on this machine.
+- **Removing stopped members from membership:** C2 must show three of five *original* voters keep
+  quorum, and the plan keeps the voting set stable (§3.1).
+- **Killing etcd by image name during cleanup:** it could hit processes the harness did not start.
+
+**Risks / edge cases found:**
+- **Timing is distorted if slow probes run inside the timed section.** In the first measured run a
+  reachability probe of the stopped members waited out two 2 s deadlines before the leader poll
+  started, and recorded a "0.002 s" election. Recovery is now timed from the moment both processes
+  have exited, and the reachability probe runs after the timed steps.
+- **Retried writes.** Markers are written create-if-absent, and a retry confirms the stored value is
+  this run's. A write that times out after it has committed therefore cannot commit twice. No
+  retries were needed in 6 runs.
+- **Windows.** A venv's `python.exe` is a launcher that starts a child interpreter, so the fake-etcd
+  tests use the base interpreter: killing the launcher would orphan the child.
+- **Port allocation.** Ports are taken from probe sockets and released before etcd binds them, so
+  another process could grab one in between. A bind failure surfaces as a startup failure, which the
+  harness cleans up.
+- **What this proves.** etcd's own quorum behaviour on loopback, with no network latency and no
+  partitions (no 2+W vs 2 split). MedWeave coordinator failover (C3 / C5), the production epoch fence
+  (T4.1 / C3, a learning-mode checkpoint) and model publication (three artifact regions plus a
+  cohort) are separate gates.
