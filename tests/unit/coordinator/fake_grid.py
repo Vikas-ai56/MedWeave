@@ -22,6 +22,8 @@ HANDLERS = {
     protocol.TRAIN_AS_PEER: client_app.compute_for_peer,
     protocol.TRAIN_AS_OWNER: client_app.train_own_data,
     protocol.EVALUATE_HELD_OUT: client_app.evaluate_locally,
+    protocol.SETTLE: client_app.settle_pending,
+    protocol.LIST_PENDING: client_app.report_pending,
 }
 
 

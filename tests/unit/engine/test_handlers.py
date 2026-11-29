@@ -13,6 +13,7 @@ from coordinator.engine.handlers import (
     evaluate_held_out,
     train_as_owner,
 )
+from coordinator.engine.staging import InstitutionCheckpoints
 from coordinator.engine.turn import (
     MODEL_CONFIG,
     EvaluationRequest,
@@ -76,7 +77,9 @@ def test_owner_and_peer_complete_a_turn(sites, relay):
     assert set(report.as_metrics()) == {
         "loss", "accuracy", "num_batches", "num_samples", "noise_std", "activation_change_pct"
     }
-    assert sites[OWNER].checkpoint.is_file()
+    staged = InstitutionCheckpoints(sites[OWNER]).pending()
+    assert [pending.contribution_id for pending in staged] == [turn.staging_id]
+    assert not sites[OWNER].checkpoint.exists()  # promoted only once the coordinator commits
     assert not sites[PEER].checkpoint.exists()  # the peer never holds another institution's Head or Tail
 
 
@@ -84,6 +87,7 @@ def test_owner_writes_no_checkpoint_when_its_turn_fails(sites, relay):
     with pytest.raises(RelayTimeout):
         train_as_owner(sites[OWNER], assignment(timeout=0.2), SETTINGS, relay)  # no peer answers
     assert not sites[OWNER].checkpoint.exists()
+    assert InstitutionCheckpoints(sites[OWNER]).pending() == []  # nothing is staged either
 
 
 def test_owner_refuses_a_turn_meant_for_another_institution(sites, relay):

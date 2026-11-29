@@ -16,7 +16,8 @@ for each turn in the schedule:
   start      ─── train.owner ─────────────────>  data owner starts its batches
                relay  <── activations / gradients ──>  (per batch, via HTTP)
   Backbone vN+1 <── updated weights ──────────── compute peer
-  commit vN+1
+  commit vN+1 (records the owner's contribution id)
+  settle     ─── query.settle ────────────────>  data owner promotes its staged Head + Tail
 after each round:
   Backbone ───── evaluate.held_out ────────────>  every institution scores its own
                  <── loss / accuracy only ─────   Head + Tail on the public val split
@@ -29,6 +30,13 @@ after each round:
   decodes or logs a tensor.
 - Images and labels never leave the data owner. Head and Tail checkpoints stay
   on the institution's machine.
+- **A turn's Head and Tail are staged, not saved.** The owner keeps them as
+  pending until the coordinator tells it the turn was committed, so a turn that
+  fails leaves its last committed checkpoint as it was. A session starts by
+  asking every institution for its staged contributions and settling each one
+  against the commit record of its own base version + 1: committed work is
+  promoted, superseded work discarded, work with no outcome yet kept
+  (`coordinator/engine/staging.py`).
 
 ## Layout
 

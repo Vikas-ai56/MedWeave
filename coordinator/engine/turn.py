@@ -32,6 +32,18 @@ class TurnAssignment:
     timeout: float
     learning_rate: float = DEFAULT_LEARNING_RATE  # this turn's rate from the session's schedule, for owner and peer
     sampler_cursor: int | None = None  # first batch position in the owner's stream; None: the round-based one
+    contribution_id: str | None = None  # run/task/attempt; None: the baseline id from round, owner and base
+
+    @property
+    def staging_id(self) -> str:
+        """The id the owner stages this turn's Head and Tail under, and the coordinator commits it as.
+
+        The Flower baseline runs one turn at a time and commits each Backbone version at most once, so
+        owner, round and base version identify a baseline turn.
+        """
+        if self.contribution_id is not None:
+            return self.contribution_id
+        return f"baseline/{self.owner_id}-r{self.round_number}-v{self.backbone_version}/1"
 
     @property
     def first_batch(self) -> int:

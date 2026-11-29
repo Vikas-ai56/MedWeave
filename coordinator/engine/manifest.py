@@ -156,6 +156,7 @@ class Assignment:
             timeout=timeout,
             learning_rate=self.learning_rate,
             sampler_cursor=self.sampler_cursor,
+            contribution_id=self.contribution_id,
         )
 
     def to_dict(self) -> dict[str, Any]:

@@ -106,7 +106,7 @@ Good to know:
   | Folder | Contents |
   |---|---|
   | `coordinator/checkpoints/` | `backbone_v0.pt`, `backbone_v1.pt`, ... |
-  | `institutions/` | `inst-1.pt` ... each institution's own Head and Tail |
+  | `institutions/` | `inst-1.pt` ... each institution's own committed Head and Tail; `pending/` holds a turn's staged state until it is committed |
   | `logs/` | `superlink.log`, `inst-1.log` ... |
   | `certs/` | the deployment's CA and the coordinator's TLS certificate |
 
@@ -138,7 +138,8 @@ for each turn (e.g. inst-1 trains, inst-2 computes):
   inst-1 ── done ──> inst-2
 
   Backbone vN+1 <──── updated weights ─────────────── inst-2
-  save as vN+1, then next turn
+  save as vN+1 with inst-1's contribution id
+  query.settle ──> inst-1 promotes its staged Head and Tail, then next turn
 ```
 
 There are two kinds of traffic:

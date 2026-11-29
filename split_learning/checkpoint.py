@@ -63,8 +63,20 @@ def read_checkpoint(path: str | Path, required_keys: tuple[str, ...]) -> dict[st
     return checkpoint
 
 
-def save_backbone_checkpoint(path: str | Path, state_dict: Mapping[str, Tensor], version: str) -> None:
-    torch.save({"version": version, "state_dict": dict(state_dict)}, path)
+def save_backbone_checkpoint(
+    path: str | Path, state_dict: Mapping[str, Tensor], version: str, commit: Mapping[str, str] | None = None
+) -> None:
+    """`commit` names the work this version came from (e.g. contribution and owner ids), if any."""
+    checkpoint: dict[str, Any] = {"version": version, "state_dict": dict(state_dict)}
+    if commit is not None:
+        checkpoint["commit"] = dict(commit)
+    torch.save(checkpoint, path)
+
+
+def read_backbone_commit(path: str | Path) -> dict[str, str] | None:
+    """The commit record saved with a Backbone version, or None for versions saved without one."""
+    commit = read_checkpoint(path, ("version", "state_dict")).get("commit")
+    return None if commit is None else {str(key): str(value) for key, value in commit.items()}
 
 
 def read_backbone_checkpoint(path: str | Path) -> tuple[StateDict, str]:

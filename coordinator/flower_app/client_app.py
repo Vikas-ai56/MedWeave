@@ -33,8 +33,11 @@ from coordinator.engine.handlers import (
     Site,
     compute_as_peer,
     evaluate_held_out,
+    pending_contributions,
+    settle_contribution,
     train_as_owner,
 )
+from coordinator.engine.staging import ABORTED, OutcomeKind, committed
 from coordinator.engine.turn import EvaluationRequest, RunSettings
 from coordinator.flower_app import protocol
 from coordinator.flower_app.protocol import TurnInfo
@@ -94,6 +97,31 @@ def train_own_data(msg: Message, context: Context) -> Message:
     turn = TurnInfo.from_record(msg.content[protocol.TURN])
     report = train_as_owner(local_site(context), turn, RunSettings.from_mapping(context.run_config), relay_for(turn))
     return Message(RecordDict({protocol.METRICS: MetricRecord(report.as_metrics())}), reply_to=msg)
+
+
+@app.query("settle")
+def settle_pending(msg: Message, context: Context) -> Message:
+    """Promote (or discard) the staged Head and Tail of a contribution whose outcome the coordinator sends."""
+    record = msg.content[protocol.SETTLEMENT]
+    kind = OutcomeKind(str(record["outcome"]))
+    if kind is OutcomeKind.UNKNOWN:
+        raise ValueError("a settlement must carry a known outcome")
+    outcome = committed(int(record["version"])) if kind is OutcomeKind.COMMITTED else ABORTED
+    result = settle_contribution(local_site(context), str(record["contribution_id"]), outcome)
+    return Message(RecordDict({protocol.SETTLEMENT: ConfigRecord({"result": str(result)})}), reply_to=msg)
+
+
+@app.query("pending")
+def report_pending(msg: Message, context: Context) -> Message:
+    """List the staged contributions this institution has not settled, so the coordinator can settle them."""
+    staged = pending_contributions(local_site(context))
+    record = ConfigRecord(
+        {
+            "contribution_ids": [pending.contribution_id for pending in staged],
+            "base_versions": [pending.base_version for pending in staged],
+        }
+    )
+    return Message(RecordDict({protocol.PENDING: record}), reply_to=msg)
 
 
 @app.evaluate("held_out")

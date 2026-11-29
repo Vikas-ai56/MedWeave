@@ -4,9 +4,12 @@ import time
 
 import pytest
 import torch
-
 from fake_grid import IDS, FakeGrid
+
 from coordinator.checkpoint_manager.manager import CheckpointManager
+from coordinator.engine.fingerprint import fingerprint, institution_checkpoint_state
+from coordinator.engine.handlers import Site
+from coordinator.engine.staging import CommittedFrom, InstitutionCheckpoints
 from coordinator.flower_app import protocol
 from coordinator.flower_app.protocol import MODEL_CONFIG
 from coordinator.flower_app.session import (
@@ -189,11 +192,16 @@ def test_missing_reply_does_not_change_the_backbone(manager, relay_server):
     assert manager.latest_version == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="C1: the owner saves Head/Tail before the coordinator commits the Backbone (fixed by staged checkpoints)",
-)
+def owner_checkpoints(state_dir, institution_id="inst-1"):
+    return InstitutionCheckpoints(Site(institution_id, state_dir, state_dir / "data"))
+
+
+def committed_fingerprint(state_dir, institution_id="inst-1"):
+    return fingerprint(institution_checkpoint_state(state_dir / "institutions" / f"{institution_id}.pt"))
+
+
 def test_uncommitted_turn_leaves_the_owner_checkpoint_unchanged(manager, relay_server, state_dir):
+    """C1, first turn: the owner finished its batches, but nothing was committed, so nothing is promoted."""
     grid = FakeGrid(IDS)
     nodes, manager, relay, url = turn_args(grid, manager, relay_server)
     grid.silent = {"inst-2"}  # the peer trains, but its update never reaches the coordinator
@@ -202,6 +210,100 @@ def test_uncommitted_turn_leaves_the_owner_checkpoint_unchanged(manager, relay_s
         run_turn(grid, nodes, Turn(1, "inst-1", "inst-2"), manager, relay, url, 2, turn_timeout=2, log=quiet)
     assert manager.latest_version == 0
     assert not (state_dir / "institutions" / "inst-1.pt").exists()
+    assert [p.contribution_id for p in owner_checkpoints(state_dir).pending()] == ["baseline/inst-1-r1-v0/1"]
+
+
+def test_uncommitted_later_turn_keeps_the_previous_owner_checkpoint(manager, relay_server, state_dir):
+    """C1, later turn: the committed checkpoint from round 1 stays exactly as it was."""
+    grid = FakeGrid(IDS)
+    nodes, manager, relay, url = turn_args(grid, manager, relay_server)
+    run_turn(grid, nodes, Turn(1, "inst-1", "inst-2"), manager, relay, url, 2, turn_timeout=30, log=quiet)
+    before = committed_fingerprint(state_dir)
+
+    grid.silent = {"inst-2"}
+    with pytest.raises(SessionError, match="did not reply"):
+        run_turn(grid, nodes, Turn(2, "inst-1", "inst-2"), manager, relay, url, 2, turn_timeout=2, log=quiet)
+
+    assert manager.latest_version == 1
+    assert committed_fingerprint(state_dir) == before
+    assert owner_checkpoints(state_dir).committed_from() == CommittedFrom("baseline/inst-1-r1-v0/1", 1)
+
+
+def test_session_leaves_every_owner_promoted_and_nothing_pending(manager, relay_server, state_dir):
+    grid = FakeGrid(IDS)
+    nodes, manager, relay, url = turn_args(grid, manager, relay_server)
+    run_session(grid, nodes, build_schedule(IDS, 1), manager, relay, url, 1, 30, log=quiet)
+
+    for version, institution_id in enumerate(IDS, start=1):
+        checkpoints = owner_checkpoints(state_dir, institution_id)
+        assert checkpoints.pending() == []
+        assert checkpoints.committed_from() == CommittedFrom(f"baseline/{institution_id}-r1-v{version - 1}/1", version)
+        assert manager.commit_record(version)["owner_id"] == institution_id
+
+
+def test_lost_settlement_is_finished_when_the_session_restarts(manager, relay_server, state_dir):
+    grid = FakeGrid(IDS, failing={("inst-1", protocol.SETTLE)})
+    nodes, manager, relay, url = turn_args(grid, manager, relay_server)
+    two_turns = [Turn(1, "inst-1", "inst-2"), Turn(1, "inst-2", "inst-3")]
+    with pytest.raises(SessionError, match="v1 is committed, but inst-1 failed"):
+        run_session(grid, nodes, two_turns, manager, relay, url, 1, 30, log=quiet)
+
+    assert manager.latest_version == 1  # the session stopped: no later version while inst-1 is unsettled
+    assert not (state_dir / "institutions" / "inst-1.pt").exists()
+    (staged,) = owner_checkpoints(state_dir).pending()
+    staged_state = fingerprint(institution_checkpoint_state(staged.path))
+
+    grid.failing = set()
+    for _ in range(2):  # the restart settles it; doing it again changes nothing
+        run_session(grid, nodes, [], manager, relay, url, 1, 30, log=quiet)
+        assert committed_fingerprint(state_dir) == staged_state
+        assert owner_checkpoints(state_dir).pending() == []
+        assert owner_checkpoints(state_dir).committed_from() == CommittedFrom(staged.contribution_id, 1)
+
+
+def staged_states(state_dir, institution_id):
+    return {
+        pending.contribution_id: fingerprint(institution_checkpoint_state(pending.path))
+        for pending in owner_checkpoints(state_dir, institution_id).pending()
+    }
+
+
+def test_restart_settles_each_staged_checkpoint_against_its_own_next_version(manager, relay_server, state_dir):
+    """`run_turn` alone lets v2 commit while v1's owner is unsettled; a restart must still sort out each one."""
+    grid = FakeGrid(IDS)
+    nodes, manager, relay, url = turn_args(grid, manager, relay_server)
+
+    grid.silent = {"inst-3"}  # inst-2 trains from v0, but its update never arrives
+    with pytest.raises(SessionError, match="did not reply"):
+        run_turn(grid, nodes, Turn(1, "inst-2", "inst-3"), manager, relay, url, 1, turn_timeout=2, log=quiet)
+    grid.silent, grid.failing = set(), {("inst-1", protocol.SETTLE)}  # inst-1 wins v0 -> v1, never hears it
+    with pytest.raises(SessionError, match="v1 is committed, but inst-1 failed"):
+        run_turn(grid, nodes, Turn(1, "inst-1", "inst-2"), manager, relay, url, 1, turn_timeout=30, log=quiet)
+    grid.failing = set()
+    run_turn(grid, nodes, Turn(1, "inst-3", "inst-4"), manager, relay, url, 1, turn_timeout=30, log=quiet)
+    grid.silent = {"inst-3"}  # inst-2 trains again, from v2: no outcome yet
+    with pytest.raises(SessionError, match="did not reply"):
+        run_turn(grid, nodes, Turn(2, "inst-2", "inst-3"), manager, relay, url, 1, turn_timeout=2, log=quiet)
+    grid.silent = set()
+
+    winner, superseded, unknown = "baseline/inst-1-r1-v0/1", "baseline/inst-2-r1-v0/1", "baseline/inst-2-r2-v2/1"
+    assert manager.latest_version == 2 and manager.commit_record(1)["contribution_id"] == winner
+    winner_state = staged_states(state_dir, "inst-1")[winner]
+    inst2_before = staged_states(state_dir, "inst-2")
+    assert set(inst2_before) == {superseded, unknown}
+
+    restarted = CheckpointManager(manager.directory)  # a new coordinator process on the same store
+    for _ in range(2):  # reconciling twice changes nothing the second time
+        logs = []
+        run_session(grid, nodes, [], restarted, relay, url, 1, 30, log=logs.append)
+
+        assert owner_checkpoints(state_dir, "inst-1").committed_from() == CommittedFrom(winner, 1)
+        assert committed_fingerprint(state_dir, "inst-1") == winner_state  # promoted, although v2 is latest
+        assert owner_checkpoints(state_dir, "inst-1").pending() == []
+        assert staged_states(state_dir, "inst-2") == {unknown: inst2_before[unknown]}  # superseded one discarded
+        assert not (state_dir / "institutions" / "inst-2.pt").exists()  # inst-2 never had work committed
+        assert owner_checkpoints(state_dir, "inst-3").committed_from() == CommittedFrom("baseline/inst-3-r1-v1/1", 2)
+        assert any(unknown in line and "kept pending" in line for line in logs)
 
 
 def test_turn_with_unregistered_institution_is_rejected(manager, relay_server):

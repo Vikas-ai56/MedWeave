@@ -219,4 +219,5 @@ def test_assignment_drives_the_existing_turn_handlers(assignment):
         timeout=30.0,
         learning_rate=1e-3,
         sampler_cursor=0,
+        contribution_id="run-7/r1-inst-1/1",
     )

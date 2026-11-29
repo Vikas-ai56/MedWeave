@@ -245,3 +245,71 @@ split within a round (documented, left as is to keep the baseline's pixels).
   C1 reproduction), 0 errors. `ruff check` clean on `test_relay.py`.
 
 **Next:** commit T1.5 on a green suite.
+
+## 2026-11-29 — Staged institution checkpoints (T1.5)
+
+**Done**
+- Read the commit path: `CheckpointManager.commit` is a compare-and-swap on the latest version and wrote
+  only `{version, state_dict}`; the owner replied before the commit and never learned the outcome. No
+  evidence existed for an owner to settle anything after a restart.
+- Evidence: a commit now records `{contribution_id, owner_id, created_by}` inside `backbone_v{N}.pt`
+  (`split_learning.checkpoint.read_backbone_commit`, `CheckpointManager.commit_record`). An update from
+  version B can only become B + 1, so `v(B+1)` decides: names it → committed, names other work → aborted,
+  absent → unknown (a timeout alone stays unknown).
+- `coordinator/engine/staging.py`: `InstitutionCheckpoints` (`stage`, `settle`, `recover`,
+  `committed_from`), `Outcome`, `ManagerOutcomes`. Atomic writes; promotion refuses versions not newer than
+  the committed checkpoint; repeated settlement is a no-op.
+- `train_as_owner` stages under `TurnAssignment.staging_id` (assignment `run/task/attempt`, or
+  `baseline/<owner>-r<round>-v<base>/1` for Flower turns). New `settle_contribution` and
+  `pending_contributions` handlers.
+- Flower: `query.settle` (`settle_pending`) and `query.pending` (`report_pending`) ClientApp handlers. The
+  session records the contribution with each commit, settles the owner after the commit and stops if that
+  fails, and at session start reconciles every institution's staged contributions, each against its own
+  base + 1. Augmentation, sampling and training are unchanged.
+- Docs: DECISIONS entry, coordinator README and guide, CODEBASE rows. PROGRESS: T1.6 has two separate exit
+  checks (repeated sessions identical; split assignment reproduces augmented batches).
+
+**Recovery invariant checked before committing:** can a later Backbone version commit while an earlier
+owner still needs settlement? Within one `run_session`, no: a failed settlement stops the session (the
+lost-settlement test now schedules two turns and asserts `latest_version == 1`). But `run_turn` alone can
+commit v2 while v1's owner is unsettled, and the first version of this change only re-settled the *latest*
+commit at session start, skipping an absent owner, so older committed work could be left unpromoted.
+Replaced that with reconciliation of every staged contribution by its own base + 1. Regression
+`test_restart_settles_each_staged_checkpoint_against_its_own_next_version`: inst-2 stages from v0 (peer
+reply lost), inst-1 wins v0 → v1 but its settlement fails, inst-3 commits v2 anyway, inst-2 stages again
+from v2; a restarted coordinator (new `CheckpointManager` on the same store) promotes inst-1 at v1
+(fingerprint equal to its staged state) although v2 is latest, discards inst-2's superseded attempt, keeps
+inst-2's v2 attempt pending, and a second reconciliation changes nothing. With a latest-version rule
+instead of base + 1 the test fails (inst-1 not promoted).
+
+**Crash windows the tests cover** (simulated with exceptions and file copies, not process kills)
+- Owner fails mid-batches: nothing staged, committed untouched.
+- Owner staged, update never committed (peer reply lost): first turn and later turn; outcome unknown → kept;
+  superseded by other work → discarded.
+- Commit done, settlement never delivered: restart promotes, twice is a no-op (session and engine level),
+  also when later versions committed in between.
+- Crash while staging (replace fails): no pending, committed intact, temporary file cleaned on recovery.
+- Crash during promotion before the committed file is replaced: old checkpoint intact, recovery promotes.
+- Crash after the replace, before the pending file is removed: recovery reports already promoted.
+- Reassignment: aborted attempt discarded, committed attempt promoted; a late attempt staged after a newer
+  promotion, and a wrong or older committed claim, are refused (superseded).
+- Coordinator restart: outcomes read from a fresh `CheckpointManager` on the same directory.
+
+**Not covered:** real process kills and power loss (no `fsync`); a crash inside `CheckpointManager.commit`
+itself (its own atomic replace, unchanged); the multi-process Flower path (smoke run still pending);
+concurrent commits from one base (later policies); a lost reply *after* the owner promoted is covered only
+at engine level (repeat settle), because the fake grid cannot drop a single message type.
+
+**Mutation checks:** disabling the version guard fails the late-reply test; disabling the already-promoted
+check fails three recovery tests; deciding outcomes by the latest version fails the two-owner restart test.
+All reverted.
+
+**Tests (final tree)**
+- `tests/unit/engine/test_staging.py`: 15 passed. `tests/unit/coordinator/test_session.py`: 18 passed.
+- Full suite: 397 passed, 0 failed, 0 errors, 0 xfailed (the former C1 xfail is a regular test now; the
+  HTTPS relay tests pass since `4865463`).
+- `ruff check` on every changed and new Python file: one finding, `BLE001` in `tests/unit/coordinator/fake_grid.py`,
+  present at HEAD (the fake grid's deliberate catch-all that mimics Flower error replies). An unrelated
+  import re-sort that `ruff --fix` made in `roles.py` was reverted.
+
+**Next:** T1.6 deterministic RNG per role. Multi-process Flower smoke run still pending.

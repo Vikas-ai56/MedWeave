@@ -3,7 +3,10 @@
 - `compute_as_peer`: run the shared Backbone for another institution's turn and
   return the update.
 - `train_as_owner`: train on the local shard through the remote Backbone; Head
-  and Tail stay here and are saved to the institution checkpoint afterwards.
+  and Tail stay here and are staged under the turn's contribution id
+  (`coordinator.engine.staging`), leaving the committed checkpoint untouched.
+- `settle_contribution`: promote or discard a staged contribution once its
+  outcome is known; `pending_contributions` lists what is still staged.
 - `evaluate_held_out`: score the local Head and Tail with a given Backbone on a
   public split; only metrics come back.
 
@@ -28,6 +31,12 @@ from pathlib import Path
 
 from torch import Tensor
 
+from coordinator.engine.staging import (
+    InstitutionCheckpoints,
+    Outcome,
+    Pending,
+    Settlement,
+)
 from coordinator.engine.turn import (
     DEFAULT_LEARNING_RATE,
     MODEL_CONFIG,
@@ -44,10 +53,7 @@ from institution_data import (
 )
 from institution_data.augment import Augment, augmented_batches
 from privacy import GaussianActivationNoise, derive_seed
-from split_learning.checkpoint import (
-    load_institution_checkpoint,
-    save_institution_checkpoint,
-)
+from split_learning.checkpoint import load_institution_checkpoint
 from split_learning.compute_peer import BackboneUpdate, ComputePeer
 from split_learning.config import set_learning_rate
 from split_learning.institution import Institution
@@ -114,8 +120,7 @@ def train_as_owner(site: Site, turn: TurnAssignment, settings: RunSettings, tran
         perturb=noise,
     )
 
-    site.checkpoint.parent.mkdir(parents=True, exist_ok=True)
-    save_institution_checkpoint(site.checkpoint, institution)
+    InstitutionCheckpoints(site).stage(turn.staging_id, turn.backbone_version, institution)
     return OwnerReport(
         loss=summary.loss,
         accuracy=summary.accuracy,
@@ -124,6 +129,15 @@ def train_as_owner(site: Site, turn: TurnAssignment, settings: RunSettings, tran
         noise_std=noise.noise_std,
         activation_change_pct=noise.summary().relative_change_pct,
     )
+
+
+def settle_contribution(site: Site, contribution_id: str, outcome: Outcome) -> Settlement:
+    return InstitutionCheckpoints(site).settle(contribution_id, outcome)
+
+
+def pending_contributions(site: Site) -> list[Pending]:
+    """The contributions this institution has staged and not yet settled."""
+    return InstitutionCheckpoints(site).pending()
 
 
 def evaluate_held_out(
@@ -137,7 +151,7 @@ def evaluate_held_out(
 
 
 def load_institution(site: Site, settings: RunSettings, learning_rate: float) -> Institution:
-    """The institution's Head and Tail from its checkpoint, or fresh ones on its first turn."""
+    """The institution's Head and Tail from its committed checkpoint, or fresh ones before its first commit."""
     institution = Institution(site.institution_id, MODEL_CONFIG, settings.optimizer_at(learning_rate))
     if site.checkpoint.exists():
         load_institution_checkpoint(site.checkpoint, institution)

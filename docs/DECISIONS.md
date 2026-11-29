@@ -363,3 +363,34 @@ their seed and restore calls. Separate processes avoid the race but still leave 
 **Risks / edge cases found:** G1's same-step FP32 parity needs per-turn dropout seeding and thread-safe
 model construction (explicit generators or a lock). Until then exact parity tests must run one role per
 process with a fixed seed, or compare single turns. The T1.4 regression used a batch-level digest instead.
+
+## [2026-11-29] Staged institution checkpoints, settled from the commit record
+**Decision:** A finished owner turn stages its Head, Tail and optimizer state under the contribution id
+(`<state>/institutions/pending/<institution>/<run>/<task>/<attempt>.pt`) and leaves the committed
+checkpoint untouched. The outcome settles it: committed → promote (atomic replace; the committed file
+records the contribution and Backbone version), aborted → discard, unknown → keep. Evidence: each Backbone
+commit now records the contribution and owner inside `backbone_v{N}.pt`, written by the same atomic
+replace as the weights. Because a commit only succeeds on the latest version, a contribution trained from
+version B is committed iff `v(B+1)` names it, aborted if `v(B+1)` names other work, and unknown while
+`v(B+1)` does not exist (`ManagerOutcomes`). The Flower session sends `query.settle` after each commit and stops
+if the owner does not confirm. A session starts by asking every institution for its staged contributions
+(`query.pending`) and settling each against its own `v(B+1)`. Baseline turns use the contribution id
+`baseline/<owner>-r<round>-v<base>/1` (`TurnAssignment.staging_id`).
+**Why:** C1: the owner used to overwrite its checkpoint before the coordinator committed, so a failed turn
+left it one pass ahead of the Backbone. A timeout says nothing about the outcome, so only a durable commit
+record may promote or discard.
+**Rejected alternatives:** Inferring the outcome from a later turn's base version (another owner's commit
+also advances it). A separate commit-record file (a crash between the two writes would leave a version
+without its record and turn a committed contribution into an apparent abort). Promoting on the owner's own
+reply (the owner replies before the commit).
+**Risks / edge cases found:** Promotion refuses any version not newer than the committed checkpoint's, so a
+late outcome for an old attempt cannot overwrite newer state; a repeated settlement of the promoted
+contribution is a no-op, which makes recovery safe to repeat. A crash between replacing the committed file
+and removing the pending one is finished by recovery. No `fsync`: the atomic replace protects against
+process crashes, not power loss. A later version can commit while an earlier owner still needs settlement:
+the session prevents it within one session, but `run_turn` alone does not, and an owner may be absent
+when a restarted session begins. So reconciliation decides every staged contribution by its own base + 1,
+never by the latest version (a regression with two owners and a restart covers it; a latest-version rule
+fails it). Work with no outcome yet stays pending; a failed turn's pending file is discarded once a later
+commit shows it was superseded. The restarted baseline schedule reuses
+round numbers, but base versions differ after any commit, so ids do not collide with committed work.
