@@ -12,3 +12,7 @@ mlflow.db
 mlruns/
 mlartifacts/
 wandb/
+
+# TLS material from make_certs.sh: private keys never go in Git
+certs/
+*.key

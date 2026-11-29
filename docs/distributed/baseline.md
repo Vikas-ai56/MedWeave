@@ -37,7 +37,7 @@ executes `make_certs.sh` directly, which Windows cannot do (`WinError 193`). Run
 script still stops early because Git Bash rewrites `-subj /CN=…` into a Windows path; with
 `MSYS_NO_PATHCONV=1` it gets further and fails at a later step. This is a Windows environment
 gap, not a relay defect; the tests pass on the team's macOS/Linux machines and in Docker.
-Cross-platform certificate generation is part of T3.4 (per-site mTLS).
+Per-site certificates (`make_certs.sh --site`, T3.4) are generated the same way on every platform, through Git for Windows' bash on Windows.
 
 ## End-to-end Flower run
 

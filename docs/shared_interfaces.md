@@ -224,5 +224,9 @@ integration, for the distributed path only: the Flower path keeps the relay payl
   SHA-256 of the `data` bytes only; shape, dtype and codec are checked against the run manifest's schema.
 - The run manifest describes both cuts: `head_boundary` (sent on Forward, its gradient returned on
   Backward) and `backbone_boundary` (returned on Forward, its gradient sent on Backward).
+- Both ends authenticate with per-site certificates from the deployment CA (`make_certs.sh --site`).
+  The certificate names the site and the assignment gives its role. The owner verifies the assigned
+  provider in the handshake, and the provider serves only the attempt's owner (`PERMISSION_DENIED`
+  otherwise, before any cached reply).
 - The provider (`coordinator/transport/server.py`) replays an identical resend from its cache, never
   runs a completed step twice, and keeps that guarantee while the attempt is open in its process.

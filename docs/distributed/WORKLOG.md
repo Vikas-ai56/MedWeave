@@ -680,3 +680,68 @@ ms. This is indicative only. T3.7 measures relay vs direct properly, and P5 the 
 **Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** T3.4 per-site mutual TLS bound to the assignment.
+
+## 2026-11-29 — Per-site mutual TLS for the split-step channel (T3.4)
+
+**Done**
+- **`make_certs.sh <dir> [--site <id> ...] [extra-name ...]`:**
+  - The old form and outputs are unchanged.
+  - Each `--site` adds `sites/<id>.crt` and `sites/<id>.key`: RSA-2048, CN `<id>`, SAN `DNS:<id>`
+    only, server and client authentication, signed by the deployment CA, key mode 600.
+  - Re-runs keep existing files and add only missing sites. A new CA discards old site pairs.
+    Invalid IDs are refused (exit 2).
+- **`.gitignore`:** `certs/` and `*.key`. No key or certificate was tracked.
+- **`coordinator/transport/tls.py`:** `SiteTLS` (`from_dir`, server and channel credentials) and
+  `caller_site` (the single `peer_dns` name of the verified client certificate).
+- **Server:** `SplitStepPeer(site_id)` opens only attempts assigned to it. Its first check, under the
+  lock, is caller = the open attempt's owner, else `PERMISSION_DENIED`. `start_server(..., tls=)`
+  binds a mutual-TLS port and refuses a certificate for another site.
+- **Client:** `SplitStepClient.connect_tls(target, provider_id, tls)` sets the TLS target name to
+  `provider_id`. `attempt()` refuses an assignment for another pair before sending.
+- **Tests:** the bash lookup for `make_certs.sh` moved from `test_relay.py` into `tests/conftest.py`
+  (`make_certs` fixture), so the relay and mTLS tests share the Windows handling.
+- **Docs:** `protos/README.md` (identity section, failure table), `shared_interfaces.md` §12,
+  CODEBASE, `coordinator/README.md`, `baseline.md`, DECISIONS.
+
+**Found**
+- **What gRPC reports.** On loopback, the server's auth context gives `peer_dns = [b'inst-1']`,
+  `x509_common_name = [b'inst-1']`, `transport_security_type = [b'ssl']` and TLS 1.3. It gives
+  nothing without a certificate.
+- **Handshake failures.** The target-name override on a single-label name refuses another site's
+  certificate ("No match found for server name"). A missing client certificate fails with
+  `PEER_DID_NOT_RETURN_A_CERTIFICATE`, and a foreign CA with `CERTIFICATE_VERIFY_FAILED`. All of
+  these reach the owner as `UNAVAILABLE`.
+
+**Tests** (`venv/`)
+- `tests/unit/transport/test_mtls.py`, 11 passed, all on real loopback mTLS ports.
+  - **Assigned pair.** inst-1 to inst-2 completes 2 Forward/Backward pairs. Every request carried
+    caller `inst-1`, the replies equal a reference peer's, and the final fingerprint is equal.
+  - **Handshake failures** (no client certificate; owner trusts a rogue CA; owner's certificate from
+    a rogue CA; the dialled address serves inst-3's trusted certificate). Each gave `UNAVAILABLE` 3
+    times, then `StepFailed` "send limit reached" with `may_have_run` true. Nothing reached the
+    provider's application, and there was no compute.
+  - **Wrong owner** (inst-3 with a trusted certificate, believing it owns the attempt). The
+    handshake succeeded, the provider recorded caller `inst-3`, and the outcome was
+    `PERMISSION_DENIED` after 1 send (`may_have_run` false). No compute ran and no tensor was
+    decoded.
+  - **Cached request replay.** inst-1's Forward 0 is cached. inst-3 resends the identical bytes and
+    gets `PERMISSION_DENIED` naming inst-3, with no tensor. Compute stays `['forward']` and one
+    decode. inst-1's resend then gets the original reply bytes. Outcomes: OK, PERMISSION_DENIED, OK.
+  - **Role switch.** inst-2 provides for inst-1, then owns a later attempt with inst-3 as provider,
+    using the same certificate. Both complete.
+  - **Binding at both ends.** The client refuses another provider or owner, a provider refuses an
+    attempt assigned elsewhere, `start_server` refuses another site's certificate, and a site-bound
+    provider without TLS denies every caller.
+  - **`make_certs.sh`.** Four distinct keys. Each certificate has CN and only DNS SAN = its site,
+    no IP, server and client authentication, and is issued by the CA. A re-run with a new site keeps
+    the CA, `server.crt` and existing keys byte for byte, and a bad ID fails.
+- **Relay regressions:** `test_https_round_trip_with_the_deployment_ca` and
+  `test_https_relay_is_refused_without_the_ca_and_over_plain_http` passed on Windows through the
+  shared fixture.
+- **Suites:** transport 116 passed (11 mTLS, 18 client, 75 server, 12 contract); transport +
+  coordinator 213 passed; full suite 535 passed.
+- **Ruff:** clean on all changed Python files.
+
+**Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** T3.5 direct-transport parity with `train_batches`.

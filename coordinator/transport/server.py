@@ -2,10 +2,17 @@
 
 `SplitStepPeer` serves the one attempt opened on this provider, with a `ComputePeer` already loaded
 with the attempt's base Backbone. `SplitStepService` puts it behind the generated servicer, and
-`start_server` binds that to a local port (mTLS is T3.4; the owner's retry policy is T3.3).
+`start_server` binds that to a port, with per-site mutual TLS (`tls.SiteTLS`) or, for local tests,
+without TLS. The owner's retry policy is in `client.py`.
+
+A provider created with its `site_id` only opens attempts assigned to it and only serves the attempt's
+owner: the caller's site id comes from its verified client certificate (`tls.caller_site`), and any
+other caller, or one without a certificate, gets PERMISSION_DENIED. Without a `site_id` (local tests
+only) no caller identity is checked.
 
 Checks, in this order, for every request, including one that will be answered from the cache:
 
+0. Caller: an attempt is open, and the authenticated caller is its owner.
 1. Request: kind matches the method (so it is FORWARD or BACKWARD), an attempt is named, sequence is
    present, delivery >= 1.
 2. Attempt: it is the open attempt (run, task, attempt), the base version is the assignment's, the
@@ -28,7 +35,7 @@ at most `cache_size` (>= 1); the newest reply is not acknowledged until the next
 is always there for a resend. The signature of every completed step stays for the life of the attempt,
 so a delayed copy of an evicted step is still recognised and never runs again.
 
-Concurrency: one lock covers checks 2-4 and the compute step. Of several simultaneous copies, the first
+Concurrency: one lock covers every check and the compute step. Of several simultaneous copies, the first
 runs the step; the others then find it completed and get its stored reply.
 
 Lifetime: the guarantee lasts while the attempt is open in this process; all of it, the Backbone and
@@ -59,6 +66,7 @@ from coordinator.transport.contract import (
     operation_key,
     step_reply,
 )
+from coordinator.transport.tls import SiteTLS, caller_site
 from split_learning.compute_peer import BackboneUpdate, ComputePeer
 
 _FLOAT32_BYTES = 4
@@ -171,9 +179,14 @@ class _Attempt:
 
 
 class SplitStepPeer:
-    """Serves Forward and Backward for the attempt opened on this provider."""
+    """Serves Forward and Backward for the attempt opened on this provider.
 
-    def __init__(self) -> None:
+    `site_id` is this provider's site; with it, only the open attempt's owner is served. None is for
+    local tests without TLS, where no caller identity exists.
+    """
+
+    def __init__(self, site_id: str | None = None) -> None:
+        self.site_id = site_id
         self._lock = threading.Lock()
         self._attempt: _Attempt | None = None
         self._served: set[str] = set()
@@ -182,6 +195,8 @@ class SplitStepPeer:
         """Serve `assignment` from now on; any attempt open before it becomes stale."""
         if cache_size < 1:
             raise ValueError("cache_size must keep at least the newest reply")
+        if self.site_id is not None and assignment.provider_id != self.site_id:
+            raise ValueError(f"attempt {assignment.contribution_id} is assigned to {assignment.provider_id}, not {self.site_id}")
         if peer.version != assignment.base_version:
             raise ValueError(f"peer holds Backbone {peer.version!r}, the attempt trains from {assignment.base_version!r}")
         with self._lock:
@@ -202,10 +217,13 @@ class SplitStepPeer:
                 raise ValueError(f"{attempt.completed} of {attempt.total_steps} steps have run")
             return attempt.peer.backbone_update()
 
-    def handle(self, request: pb.StepRequest, method: int) -> pb.StepReply:
-        _check_request(request, method)
+    def handle(self, request: pb.StepRequest, method: int, caller: str | None = None) -> pb.StepReply:
+        """Answer one step; `caller` is the site id from the caller's verified certificate, if any."""
         with self._lock:
-            attempt = self._check_attempt(request)
+            attempt = self._require_open()
+            self._check_caller(attempt, caller)
+            _check_request(request, method)
+            self._check_attempt(attempt, request)
             _check_tensor(request.tensor, attempt.schema.request_shape(request.kind), attempt.schema.max_payload_bytes)
             position = step_position(request.sequence, request.kind)
             stored = decide(position, step_signature(request), attempt.completed, attempt.history)
@@ -235,8 +253,14 @@ class SplitStepPeer:
             attempt.history[attempt.cached.popleft()].reply = None  # older than `position`: acknowledged
         return reply
 
-    def _check_attempt(self, request: pb.StepRequest) -> _Attempt:
-        attempt = self._require_open()
+    def _check_caller(self, attempt: _Attempt, caller: str | None) -> None:
+        if self.site_id is None:
+            return
+        if caller != attempt.assignment.owner_id:
+            who = f"site {caller!r}" if caller else "a caller without a site certificate"
+            raise StepRejected(grpc.StatusCode.PERMISSION_DENIED, f"{who} does not own the open attempt")
+
+    def _check_attempt(self, attempt: _Attempt, request: pb.StepRequest) -> None:
         expected, ref = attempt.assignment, request.attempt
         if (ref.run_id, ref.task_id, ref.attempt) != (expected.run_id, expected.task_id, expected.attempt):
             raise _precondition(f"{ref.run_id}/{ref.task_id}/{ref.attempt} is not the open attempt {expected.contribution_id}")
@@ -246,7 +270,6 @@ class SplitStepPeer:
             raise _precondition(f"attempt {expected.contribution_id} has failed: {attempt.failure}")
         if request.sequence >= expected.work_budget:
             raise _invalid(f"sequence {request.sequence} is outside the work budget of {expected.work_budget}")
-        return attempt
 
     def _require_open(self) -> _Attempt:
         if self._attempt is None:
@@ -266,7 +289,7 @@ class SplitStepService(pb_grpc.SplitStepServicer):
 
     def _serve(self, request: pb.StepRequest, method: int, context: grpc.ServicerContext) -> pb.StepReply:
         try:
-            return self._peer.handle(request, method)
+            return self._peer.handle(request, method, caller_site(context))
         except StepRejected as rejection:
             context.abort(rejection.code, str(rejection))
 
@@ -276,12 +299,19 @@ def start_server(
     address: str = "127.0.0.1:0",
     max_workers: int = 4,
     max_message_bytes: int = MAX_MESSAGE_BYTES,
+    tls: SiteTLS | None = None,
 ) -> tuple[grpc.Server, int]:
-    """Start serving `peer` without TLS (local use until T3.4) and return the server and its port."""
+    """Start serving `peer` and return the server and its port.
+
+    With `tls`, the port requires a client certificate from the deployment CA and `peer` must be the
+    same site. Without it the port is plain gRPC, for local tests.
+    """
+    if tls is not None and peer.site_id != tls.site_id:
+        raise ValueError(f"certificate is for {tls.site_id}, the provider is {peer.site_id}")
     limits = [("grpc.max_receive_message_length", max_message_bytes), ("grpc.max_send_message_length", max_message_bytes)]
     server = grpc.server(futures.ThreadPoolExecutor(max_workers=max_workers), options=limits)
     pb_grpc.add_SplitStepServicer_to_server(SplitStepService(peer), server)
-    port = server.add_insecure_port(address)
+    port = server.add_secure_port(address, tls.server_credentials()) if tls else server.add_insecure_port(address)
     server.start()
     return server, port
 

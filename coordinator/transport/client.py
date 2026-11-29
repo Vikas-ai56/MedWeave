@@ -45,6 +45,7 @@ from coordinator.transport.contract import (
     resend,
     step_request,
 )
+from coordinator.transport.tls import TARGET_NAME_OPTION, SiteTLS
 
 RETRYABLE = frozenset({grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.DEADLINE_EXCEEDED})
 CHANNEL_OPTIONS = (
@@ -99,7 +100,12 @@ class StepFailed(Exception):
 
 
 class SplitStepClient:
-    """One channel and stub to one provider, shared by every step until `close`."""
+    """One channel and stub to one provider, shared by every step until `close`.
+
+    `owner_id` and `provider_id` are the two sites the channel was authenticated for (`connect_tls`);
+    an attempt for any other pair is refused before anything is sent. Both are None on a plain local
+    channel.
+    """
 
     def __init__(
         self,
@@ -108,6 +114,9 @@ class SplitStepClient:
         clock: Clock = time.monotonic,
         sleep: Sleep = time.sleep,
         jitter: Jitter | None = None,
+        *,
+        owner_id: str | None = None,
+        provider_id: str | None = None,
     ) -> None:
         self._channel = channel
         self._stub = pb_grpc.SplitStepStub(channel)
@@ -115,13 +124,32 @@ class SplitStepClient:
         self._clock = clock
         self._sleep = sleep
         self._jitter = jitter or _full_jitter()
+        self.owner_id = owner_id
+        self.provider_id = provider_id
 
     @classmethod
     def connect(cls, target: str, **kwargs) -> "SplitStepClient":
-        """A client on a new channel to `target`, without TLS (local use until T3.4)."""
+        """A client on a plain channel to `target`, for local tests without TLS."""
         return cls(grpc.insecure_channel(target, options=CHANNEL_OPTIONS), **kwargs)
 
+    @classmethod
+    def connect_tls(cls, target: str, provider_id: str, tls: SiteTLS, **kwargs) -> "SplitStepClient":
+        """A mutual-TLS client from site `tls.site_id` to `provider_id` at `target`.
+
+        The handshake checks the server's certificate against `provider_id`, not the address, so a step
+        is only ever sent to the assigned provider.
+        """
+        options = (*CHANNEL_OPTIONS, (TARGET_NAME_OPTION, provider_id))
+        channel = grpc.secure_channel(target, tls.channel_credentials(), options=options)
+        return cls(channel, owner_id=tls.site_id, provider_id=provider_id, **kwargs)
+
     def attempt(self, assignment: Assignment) -> "AttemptClient":
+        for role, expected, assigned in (
+            ("provider", self.provider_id, assignment.provider_id),
+            ("owner", self.owner_id, assignment.owner_id),
+        ):
+            if expected is not None and assigned != expected:
+                raise ValueError(f"attempt {assignment.contribution_id} assigns {role} {assigned}; this channel is for {expected}")
         return AttemptClient(self, assignment)
 
     def close(self) -> None:

@@ -48,7 +48,8 @@ after each round:
 | `relay/transport.py` | HTTP/HTTPS server (coordinator) and client (institutions), standard library only |
 | `engine/handlers.py`, `engine/turn.py` | What an institution does as data owner, compute peer and evaluator, and the plain turn types; no Flower imports |
 | `transport/contract.py`, `transport/split_step_pb2*.py` | Phase 4 direct owner-provider split-step messages (gRPC), generated from `protos/`; not used by the Flower path yet |
-| `transport/server.py` | Compute-provider side of those messages: checks before torch, deduplication, step order; local gRPC server (no TLS until T3.4) |
+| `transport/server.py` | Compute-provider side of those messages: checks before torch, deduplication, step order; gRPC server with per-site mutual TLS; only the attempt's owner is served |
+| `transport/tls.py` | Per-site certificates and the caller's site identity for the split-step channel |
 | `transport/client.py` | Data-owner side: one channel per provider, steps in order, bounded jittered resends of one built request; stops the attempt on failure |
 | `flower_app/protocol.py` | Message types and `TurnInfo` (a `TurnAssignment` as a Flower record) |
 | `flower_app/roles.py` | Data-owner and compute-peer logic for one turn, independent of Flower |
@@ -57,7 +58,7 @@ after each round:
 | `flower_app/server_app.py`, `client_app.py` | Flower entry points; `client_app.py` converts records and calls `engine/handlers.py` |
 | `flower_app/pyproject.toml` | Flower app definition and run settings |
 | `flower_app/run_local.sh` | Starts 1 SuperLink and 4 SuperNodes and runs a session on one machine, over TLS |
-| `flower_app/make_certs.sh` | Creates the deployment's CA and the coordinator's TLS certificate |
+| `flower_app/make_certs.sh` | Creates the deployment's CA and the coordinator's TLS certificate; `--site <id>` adds a per-site certificate for the split-step channel |
 
 ## Running a session locally
 

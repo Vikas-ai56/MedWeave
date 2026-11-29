@@ -2,7 +2,7 @@
 
 | Contract | Proto | Generated Python | Status |
 |---|---|---|---|
-| Split step, `medweave.splitstep.v1` | `coordinator/transport/split_step.proto` | `coordinator/transport/split_step_pb2{,_grpc}.py`, `.pyi` | proposed with SPEC phase 4 item 3 (T0.5); served by `coordinator/transport/server.py` (T3.2), without TLS until T3.4 |
+| Split step, `medweave.splitstep.v1` | `coordinator/transport/split_step.proto` | `coordinator/transport/split_step_pb2{,_grpc}.py`, `.pyi` | proposed with SPEC phase 4 item 3 (T0.5); served by `coordinator/transport/server.py` (T3.2) over per-site mutual TLS (T3.4) |
 
 The proto path mirrors the Python package so the generated modules import each other as
 `coordinator.transport.split_step_pb2`.
@@ -79,6 +79,7 @@ schema rather than through the digest. Two requests with the same key are the sa
 | Identical resend of a step whose reply is still cached | the original reply bytes, without stepping again | uses it |
 | Same key, different signature (whether or not its reply is cached) | `ALREADY_EXISTS` | stops the attempt |
 | Identical resend of a step whose reply was evicted | `FAILED_PRECONDITION`; the step does not run again | stops and asks the control plane |
+| Authenticated caller is not the open attempt's owner, or a site-bound provider sees no certificate | `PERMISSION_DENIED`, before any other check, cache lookup or compute | stops after one send |
 | Step out of order (e.g. Backward before its Forward), unknown or superseded attempt, wrong `base_version`, failed attempt, nothing open (restart) | `FAILED_PRECONDITION` | stops and asks the control plane |
 | Malformed: kind ≠ method, no attempt, no `sequence`, `delivery` 0, sequence beyond the budget, encoding, shape, size limit, byte length, digest | `INVALID_ARGUMENT` | stops the attempt |
 | The compute step itself failed | `INTERNAL`; the attempt is marked failed | stops and asks the control plane |
@@ -138,6 +139,46 @@ When a step fails, `StepFailed` carries the operation key, the last status, the 
 `may_have_run`. That flag becomes true once any send ended without an answer, or the answer was
 unusable. After a failure the attempt sends nothing more: the client does not advance to the next
 step and never opens a replacement attempt. The control plane settles whether the step ran.
+
+### Site identity and mutual TLS (T3.4)
+
+Each site has one certificate from the deployment CA. The certificate establishes which site is on the
+other end of a connection. The assignment decides which role that site may play for one attempt, since
+the same hospital owns one turn and provides compute for another. Issue the certificates with:
+
+```
+coordinator/flower_app/make_certs.sh <dir> --site inst-1 --site inst-2 --site inst-3 --site inst-4
+```
+
+This writes `sites/<id>.crt` and `sites/<id>.key` next to `ca.crt`:
+- **CN and SAN:** CN = `<id>`, and the only subject alternative name is `DNS:<id>`.
+- **Key usage:** both server and client authentication, so the one certificate serves either role.
+- **Re-running:** keeps existing files and only adds missing sites. The Flower relay's `server.crt`
+  flow is unchanged.
+- **Distribution:** each site receives its own key, its certificate and `ca.crt`. Keys are
+  git-ignored (`*.key`, `certs/`).
+
+**Owner.** `SplitStepClient.connect_tls(target, provider_id, SiteTLS.from_dir(dir, my_id))`:
+- **Before the handshake.** The client sets `grpc.ssl_target_name_override` to the assignment's
+  `provider_id`. The handshake then succeeds only if the server's certificate names that provider,
+  whatever address answered. No tensor is sent before then.
+- **Before sending.** `attempt()` refuses an assignment whose provider or owner differs from the
+  channel's pair.
+
+**Provider.** `start_server(SplitStepPeer(site_id=my_id), tls=SiteTLS.from_dir(dir, my_id))`:
+- **Client certificate.** The server requires one from the deployment CA. It reads the caller's site
+  ID from the verified certificate (`tls.caller_site`: the single DNS name).
+- **Owner check.** That ID must be the open attempt's `owner_id` before any other check, any cache
+  lookup or any compute. A different site, even one resending the owner's exact bytes, gets
+  `PERMISSION_DENIED` and no tensor.
+- **Attempt check.** The provider opens only attempts assigned to its own site.
+- **Local tests.** `SplitStepPeer()` without a `site_id`, and `start_server` without `tls`, remain
+  for local tests only. A site-bound provider behind a plain port denies every caller.
+
+| Failure | Where it stops | What the owner sees |
+|---|---|---|
+| No client certificate, untrusted CA on either side, server certificate for another site | TLS handshake; the provider's application never sees the request | `UNAVAILABLE`, resent within the T3.3 budget (3 sends in the tests), then `StepFailed` |
+| Trusted site that is not the attempt's owner | after the handshake, first check in `SplitStepPeer.handle` | `PERMISSION_DENIED` after one send, `may_have_run` false |
 
 ### Compatibility
 

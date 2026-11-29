@@ -5,9 +5,9 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T3.4** — per-site mutual TLS for the split-step channel: per-site certificates (extend
-`make_certs.sh`), the provider authenticates the owner named by the assignment and the owner the
-assigned provider; wrong CA, wrong site or wrong role refused before any step runs. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+**T3.5** — direct-transport parity: an owner turn and a peer turn over the split-step client and server
+(mTLS on loopback) reach the same training state as in-process `train_batches`, fingerprint-equal
+(`tests/unit/transport/`). T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
@@ -47,7 +47,7 @@ assigned provider; wrong CA, wrong site or wrong role refused before any step ru
 | ★T3.1 | Protobuf split-step contract and pinned stubs | done | this commit | `protos/coordinator/transport/split_step.proto` (`medweave.splitstep.v1`, Forward/Backward); stubs from pinned `grpcio-tools==1.81.2` import on `grpcio==1.85.4` / `protobuf==6.33.6`; regeneration reproduces the committed files byte for byte (a stale stub fails the test); forward and backward requests and replies round-trip with identity and tensor metadata; resend = same key and bytes, backward / reassigned attempt / other owner = different key; 12 tests; full suite 431 passed |
 | ★T3.2 | Peer server with checks, dedup cache and ack frontier | done | this commit | `SplitStepPeer` + `start_server`; checks before torch also on cache hits; lost Backward reply over the generated stub returns the original reply bytes and the peer fingerprint equals a reference that ran Backward once; 4 simultaneous copies run the compute step once; conflict `ALREADY_EXISTS`, out of order / stale / evicted / restarted `FAILED_PRECONDITION`, never re-executed; mutation check: with dedup disabled both regressions fail; 75 tests (direct and real gRPC); transport 87, full suite 506 passed |
 | ★T3.3 | Owner client: persistent channel, deadlines, bounded retry | done | this commit | `SplitStepClient` / `AttemptClient` / `RetryPolicy` (4 sends, 30 s step deadline, 10 s send cap, full jitter 0.2-2 s); lost Backward reply (aborted after the step, or held past the 1 s timeout) through the real client, stub and server: resent automatically with delivery 2, cached reply, one compute call, fingerprint equal to one execution; resent Forward perturbed and built once; one channel and stub across two attempts, closed with the client; permanent statuses stop after one send and halt the attempt; send limit, deadline during backoff and capped timeouts on a fake clock; 18 tests; transport 105, full suite 524 passed |
-| ★T3.4 | Per-site mTLS and identity bound to the assignment | todo | | |
+| ★T3.4 | Per-site mTLS and identity bound to the assignment | done | this commit | `make_certs.sh --site <id>` (CN and only SAN = site id, server+client auth; relay flow unchanged, both HTTPS relay tests pass on Windows); `tls.SiteTLS`, `caller_site`; owner verifies the assigned provider via target name, provider serves only the attempt's owner before any check or cache; loopback mTLS: assigned pair completes Forward/Backward; no client cert, untrusted CA either side, wrong provider fail the handshake (UNAVAILABLE, 3 sends, nothing reaches the provider); wrong owner PERMISSION_DENIED after 1 send; another trusted site replaying the owner's cached request gets no tensor, no compute; inst-2 provides then owns; 11 tests; transport 116, full suite 535 passed |
 | ★T3.5 | Direct-transport parity with `train_batches` | todo | | |
 | ★T3.6 | Message-level fault hook (dup / reorder / drop / delay) | todo | | |
 | ★T3.7 | Bytes and step latency per link; relay vs direct | todo | | |

@@ -571,3 +571,51 @@ regenerating and re-checking that its protobuf and grpcio floors stay at or belo
 - `UNAVAILABLE` can also mean the request never left the owner. It is still counted as "may have
   run", which errs towards asking the control plane.
 - The channel has no TLS until T3.4.
+
+## [2026-11-29] Per-site mutual TLS: the certificate names the site, the assignment gives the role (T3.4)
+**Decision:**
+- **One certificate per site.** `make_certs.sh --site <id>` issues one certificate per site from the
+  deployment CA. CN = `<id>`, and the only SAN is `DNS:<id>`. Its extended key usage covers both
+  server and client authentication.
+- **Owner check, in the handshake.** The owner dials with `grpc.ssl_target_name_override = provider_id`,
+  so the handshake only succeeds against the assigned provider's certificate.
+- **Provider check, before anything else.** The provider requires a client certificate from the same
+  CA. Its first check, under the lock and before request validation, any cache lookup or compute,
+  is: caller site (`peer_dns` of the verified certificate) = the open attempt's `owner_id`. Anything
+  else gets `PERMISSION_DENIED`.
+- **Binding at both ends.** A site-bound provider opens only attempts assigned to it, and the client
+  refuses attempts for another pair.
+- **Local tests.** Without a site ID, the insecure mode stays for local tests only.
+- **The relay is unchanged.** The coordinator's `server.crt` flow for the Flower relay stays as it
+  was.
+
+**Why:**
+- *Name-only SAN.* Hospitals change roles from one attempt to the next, so a certificate cannot carry
+  a role. It names the site, and the assignment decides what that site may do now.
+- *Checking a name, not an address.* With no IP or hostname in the SAN, a peer is checked by name,
+  so a misrouted address cannot impersonate the assigned provider.
+- *Identity before the cache.* Checking identity before the cache stops another trusted site from
+  receiving the owner's cached activations or gradients by replaying its bytes. That would be a
+  privacy leak even though no step would run.
+- *Handshake failures stay transport failures.* They surface as `UNAVAILABLE`, and the T3.3 budget
+  already bounds them. A wrong role, by contrast, is final (`PERMISSION_DENIED`, not resent).
+
+**Rejected alternatives:**
+- Role in the certificate (an owner certificate and a provider certificate): roles change per
+  attempt.
+- SPIFFE-style URI SANs: the owner would need a custom verifier, whereas a DNS name works with
+  gRPC's built-in target-name check.
+- Authorization in a gRPC interceptor: the check needs the open attempt under the same lock as the
+  cache.
+- Treating handshake failures as permanent: gRPC cannot tell them apart from a lost connection
+  reliably.
+- RSA-4096 site keys: 2048-bit keys are faster to issue per site and are sufficient for a 365-day
+  certificate.
+
+**Risks / edge cases found:**
+- `may_have_run` is true after handshake failures. That is conservative, because the client cannot
+  tell them from lost sends.
+- There is no revocation: a leaked site key is trusted until the CA is replaced.
+- Certificates last 365 days, with no renewal yet.
+- One `ca.key` issues everything, and it should stay on the coordinator.
+- AWS deployment (P4) will distribute each site's pair through its own secret store.
