@@ -5,10 +5,9 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T3.2** — peer server for `SplitStep` (`coordinator/transport/server.py`): schema, size, digest and
-sequence checks before any tensor reaches torch; key `(run, task, attempt, sequence, kind)` with a bounded
-cache that answers an identical resend with the stored reply; acknowledged frontier; status codes as in
-`protos/README.md`. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+**T3.3** — owner client (`coordinator/transport/client.py`): persistent channel, per-call deadlines,
+finite jittered resend of the stored request (same key, `delivery` + 1) on `UNAVAILABLE` /
+`DEADLINE_EXCEEDED` only; stop on every other status (`protos/README.md`). T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
@@ -46,7 +45,7 @@ cache that answers an identical resend with the stored reply; acknowledged front
 | ★T1.6 | Deterministic RNG per role (dropout seeding, thread-safe seeded construction) | done | this commit | `batch-v2` policy recorded in the manifest; (1) three repeated four-hospital sessions give identical fingerprints incl. optimizer state (legacy sessions differ); (2) actual augmented tensors of splits (1,4), (3,2), (2,1,2) across epoch boundaries equal one uninterrupted assignment, replay and retry equal; dropout masks follow position; other-role construction does not perturb a stream; legacy digest still pinned; full suite 412 passed. Multi-process confirmation waits for T0.8 |
 | ★T2.1 | Experiment: sequential vs same-base synchronous Backbone averaging | done | this commit | 3 seeds, paired, batch-v2, production recipe; all pairing checks pass (start, partitions, inputs, noise draws, LRs, steps, examples); averaging - sequential macro val accuracy -8.54 / -12.37 / -8.89 points (mean -9.93, stdev 2.12); fails the provisional 2-point gate; no concurrency, so no speedup |
 | ★T3.1 | Protobuf split-step contract and pinned stubs | done | this commit | `protos/coordinator/transport/split_step.proto` (`medweave.splitstep.v1`, Forward/Backward); stubs from pinned `grpcio-tools==1.81.2` import on `grpcio==1.85.4` / `protobuf==6.33.6`; regeneration reproduces the committed files byte for byte (a stale stub fails the test); forward and backward requests and replies round-trip with identity and tensor metadata; resend = same key and bytes, backward / reassigned attempt / other owner = different key; 12 tests; full suite 431 passed |
-| ★T3.2 | Peer server with checks, dedup cache and ack frontier | todo | | |
+| ★T3.2 | Peer server with checks, dedup cache and ack frontier | done | this commit | `SplitStepPeer` + `start_server`; checks before torch also on cache hits; lost Backward reply over the generated stub returns the original reply bytes and the peer fingerprint equals a reference that ran Backward once; 4 simultaneous copies run the compute step once; conflict `ALREADY_EXISTS`, out of order / stale / evicted / restarted `FAILED_PRECONDITION`, never re-executed; mutation check: with dedup disabled both regressions fail; 75 tests (direct and real gRPC); transport 87, full suite 506 passed |
 | ★T3.3 | Owner client: persistent channel, deadlines, bounded retry | todo | | |
 | ★T3.4 | Per-site mTLS and identity bound to the assignment | todo | | |
 | ★T3.5 | Direct-transport parity with `train_batches` | todo | | |

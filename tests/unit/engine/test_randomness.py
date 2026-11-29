@@ -87,7 +87,9 @@ def test_policy_comes_from_the_run_config_and_defaults_to_legacy():
 def test_run_manifest_identifies_the_policy():
     def manifest(settings):
         return RunManifest(
-            "run-1", "path_cnn_v1-group", "1", "data", "seed-0", (), TensorSpec("activations", (32, 14, 14), "torch.float32"),
+            "run-1", "path_cnn_v1-group", "1", "data", "seed-0", (),
+            TensorSpec("head_output", (32, 14, 14), "torch.float32"),
+            TensorSpec("backbone_output", (128, 7, 7), "torch.float32"),
             1, "institution-checkpoint-v1", "backbone", "sync-backbone-fedavg", OWNERS, settings, 0,
         )
 

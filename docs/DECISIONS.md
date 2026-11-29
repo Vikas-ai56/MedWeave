@@ -472,3 +472,60 @@ only in the distributed path. proto3 enums are open, so unknown dtype/codec/kind
 refused (the builders do; the server must too). A Windows checkout with CRLF conversion would make the
 stub drift test fail on line endings, so it compares LF-normalised bytes. Upgrading the generator means
 regenerating and re-checking that its protobuf and grpcio floors stay at or below the runtime pins.
+
+## [2026-11-29] Split-step peer server: deduplication rule and its lifetime (T3.2)
+**Decision:**
+- **Check order.** `SplitStepPeer` checks every request before it looks at any cache: first the
+  request itself, then the open attempt, then the tensor (dtype, codec, manifest shape, size limit,
+  exact byte length, digest). Only then does it decide.
+- **The `decide` rule.** Steps are numbered `2 × sequence` (+1 for Backward). A step at the frontier
+  runs. A step ahead of it gets `FAILED_PRECONDITION`. For a step behind it, the signature is compared
+  first: a different one gets `ALREADY_EXISTS`. An equal one whose reply was evicted gets
+  `FAILED_PRECONDITION`. Otherwise the stored reply bytes are returned.
+- **Retry equality.** A signature is the operation key, base version, tensor shape, dtype, codec and
+  `data_sha256`. `delivery` is not part of it.
+- **Frontier and cache.** Accepting step p acknowledges every earlier step. Acknowledged replies are
+  evicted oldest first, down to `cache_size` (default 2). Signatures stay for the life of the attempt.
+- **Concurrency and failure.** One lock covers the checks and the compute step. A failed compute step
+  marks the attempt failed.
+- **Lifetime.** The guarantee holds while the attempt is open in the provider process. After a
+  restart, every request for the old attempt gets `FAILED_PRECONDITION`.
+- **Manifest.** `RunManifest.boundary` is replaced by `head_boundary` and `backbone_boundary`.
+
+**Why:**
+- *Conflict before eviction.* A copy with a different signature means the owner's view of the step
+  disagrees with what already ran, for example activations recomputed with a new noise draw. The owner
+  has to stop either way. Checking the signature first means a conflict is reported as a conflict
+  whatever the cache size or timing, and never disguised as a benign "already ran" answer.
+- *Keeping signatures.* Because signatures outlive replies, a delayed copy of an evicted step is still
+  recognised and never runs again. The cost is 2 × work_budget records of about 100 bytes each.
+- *Why eviction is safe.* With one batch in flight, the next request is itself the acknowledgement,
+  so only replies the owner already holds are evicted.
+- *The lock.* It makes "only one copy reaches the compute step" true by construction. With one batch
+  in flight there is no parallel work for finer locking to gain.
+- *Lifetime.* The Backbone and optimizer being trained are in memory as well. Persisting the
+  deduplication state without them would protect nothing, so recovery is a new fenced attempt (and
+  later a paired checkpoint).
+- *Both boundaries.* A provider receives two layouts, the Head output on Forward and the
+  Backbone-output gradient on Backward, and the single `boundary` described only the first. Taking the
+  second from the model config would bypass the manifest, which is the contract every party trains
+  under. No manifest had been stored, so `RECORD_FORMAT` stays 1.
+
+**Rejected alternatives:**
+- An in-flight marker with futures so compute runs outside the lock: more code for no gain at one
+  batch in flight.
+- Evicting signatures together with replies: conflict detection would then depend on cache size.
+- A separate acknowledgement message: the next request already is one.
+- Relying on `ComputePeer`'s pending-batch check. A mutation run shows it refuses a second Backward,
+  but by failing the attempt with `INTERNAL` instead of returning the reply, and it does not stop
+  duplicate Forwards from both running.
+- Persisting the cache: see *Lifetime* above.
+
+**Risks / edge cases found:**
+- A hung compute step holds the lock, and every later call waits. The owner's deadlines are T3.3, and
+  fault injection is T3.6.
+- One attempt per provider at a time; T5.1 adds slots.
+- The port has no TLS until T3.4.
+- The set of attempts a process has served grows by one entry per attempt.
+- gRPC rejects messages over its configured limit with `RESOURCE_EXHAUSTED` before the provider's own
+  checks run.

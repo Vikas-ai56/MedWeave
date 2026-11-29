@@ -546,3 +546,73 @@ check` clean on the new files.
 **Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** T3.2 peer server with checks, dedup cache and acknowledged frontier.
+
+## 2026-11-29 — Split-step peer server (T3.2)
+
+**Done**
+- **`coordinator/transport/server.py`:**
+  - `SplitStepPeer` serves one open attempt with a `ComputePeer` that is already loaded.
+  - Checks run in order, all before any tensor is built: request (kind = method, attempt, sequence,
+    delivery ≥ 1), then attempt (open attempt, base version, not failed, sequence < budget), then
+    tensor (FLOAT32, RAW_LE, manifest shape at the batch size, size limit, exact byte length, digest).
+  - Only after those checks does `decide` run, the deduplication rule written by the user (learning
+    mode). Positions go F0 B0 F1 B1 …: run at the frontier; `FAILED_PRECONDITION` ahead of it; behind
+    it, the signature is compared first (`ALREADY_EXISTS`), then reply eviction (`FAILED_PRECONDITION`),
+    then the stored bytes are returned.
+  - `StepSignature` is the operation key, base version, shape, dtype, codec and digest; `delivery` is
+    left out.
+  - `Frontier(completed, acknowledged, cached)`; acknowledged replies are evicted down to `cache_size`
+    (default 2), and signatures are kept for the attempt.
+  - One lock covers the checks and the compute step.
+  - `SplitStepService` wraps it in the generated servicer, and `start_server` gives a local port with
+    no TLS (T3.4).
+- **Manifest:** `RunManifest.boundary` becomes `head_boundary` + `backbone_boundary`;
+  `StepSchema.from_manifest` reads both and the batch size.
+- **Docs:** retry, frontier and lifetime rules in `protos/README.md`, `shared_interfaces.md` §12,
+  CODEBASE, `coordinator/README.md`, DECISIONS.
+
+**Found**
+- The manifest described only the Head-output cut, but the provider also receives Backbone-output
+  gradients, so it now records both (no manifest had been stored).
+- **Mutation check:** with `decide` replaced by "always run" (a throwaway pytest plugin, not
+  committed), the lost-Backward regression fails. `ComputePeer` refuses the second Backward but fails
+  the attempt with `INTERNAL` ("no forward pass is pending"). The simultaneous-copies test fails too,
+  with `['forward', 'forward']`. So it is the deduplication that turns a lost reply into a successful
+  resend.
+
+**Tests** (`venv/`)
+- `tests/unit/transport/test_peer_server.py`, 75 passed. Each behaviour runs on `SplitStepPeer.handle`
+  directly and through `SplitStepStub` against a real local gRPC server.
+  - **Lost Backward reply** (decisive; passes through the generated stub):
+    - F0 runs, then B0 runs and its reply is treated as lost.
+    - The resend with `delivery` 2 returns bytes equal to the original reply.
+    - Compute calls are `['forward', 'backward']`.
+    - The peer's Backbone + AdamW fingerprint equals a reference `ComputePeer` that ran F0 and B0 once,
+      and differs from one that ran Backward twice.
+  - **Simultaneous copies:** four copies released at once, with Forward slowed by 50 ms, give one
+    compute call and four identical replies.
+  - **Conflict:** the same key with other content gets `ALREADY_EXISTS`, and the original still
+    replays.
+  - **Out of order:** Backward before Forward, F1 before F0, and F1 while B0 is owed all get
+    `FAILED_PRECONDITION`, with no compute.
+  - **Stale:** after a reassignment, the old attempt, another task and another base all get
+    `FAILED_PRECONDITION`, and reopening a served attempt raises.
+  - **Eviction:** after F0 B0 F1 B1, `Frontier(4, 3, (2, 3))`. Resent F0 and B0 get
+    `FAILED_PRECONDITION`, a conflicting F0 gets `ALREADY_EXISTS`, and B1 replays. There are no new
+    compute calls and the fingerprint is unchanged. With `cache_size` 1, the unacknowledged reply still
+    replays.
+  - **14 malformed variants**, each on the first send and on a resend after success: the documented
+    code, with no compute call and no tensor decoded.
+  - A failed compute step gets `INTERNAL`, then `FAILED_PRECONDITION`.
+  - A whole 3-batch attempt matches the in-process peer reply for reply and in its final fingerprint.
+  - **Restart:** a fresh server refuses the old attempt with `FAILED_PRECONDITION` ("no attempt is
+    open").
+  - The schema comes from the manifest; float16 and a too-small limit are refused.
+- **Transport suite:** 87 passed (75 + 12 contract). Manifest and randomness tests after the
+  manifest change: 37 passed.
+- **Full suite:** 506 passed.
+- **Ruff:** clean on all changed Python files.
+
+**Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** T3.3 owner client: persistent channel, deadlines, finite jittered resend.

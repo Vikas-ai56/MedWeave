@@ -222,3 +222,7 @@ integration, for the distributed path only: the Flower path keeps the relay payl
   against the assignment, and `delivery` counts resends; neither is identity.
 - Tensors: `shape`, `FLOAT32`, `RAW_LE` (C-contiguous little-endian bytes), `data`, and `data_sha256` =
   SHA-256 of the `data` bytes only; shape, dtype and codec are checked against the run manifest's schema.
+- The run manifest describes both cuts: `head_boundary` (sent on Forward, its gradient returned on
+  Backward) and `backbone_boundary` (returned on Forward, its gradient sent on Backward).
+- The provider (`coordinator/transport/server.py`) replays an identical resend from its cache, never
+  runs a completed step twice, and keeps that guarantee while the attempt is open in its process.

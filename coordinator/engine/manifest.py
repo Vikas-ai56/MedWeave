@@ -74,7 +74,8 @@ class RunManifest:
     dataset_id: str
     partition_id: str
     shared_tensors: tuple[TensorSpec, ...]  # the Backbone, as exchanged and committed
-    boundary: TensorSpec  # one sample's activations at the cut; gradients have the same layout
+    head_boundary: TensorSpec  # one sample's Head output: sent on Forward, its gradient returned on Backward
+    backbone_boundary: TensorSpec  # one sample's Backbone output: returned on Forward, its gradient sent on Backward
     serialization_version: int  # tensor payload encoding
     checkpoint_schema: str  # layout of the private institution checkpoint
     sharing_policy: str  # which parts leave the institution, e.g. "backbone"
@@ -103,7 +104,8 @@ class RunManifest:
     def from_dict(cls, data: Mapping[str, Any]) -> "RunManifest":
         fields = _read(data, cls)
         fields["shared_tensors"] = tuple(TensorSpec.from_dict(spec) for spec in fields["shared_tensors"])
-        fields["boundary"] = TensorSpec.from_dict(fields["boundary"])
+        for name in ("head_boundary", "backbone_boundary"):
+            fields[name] = TensorSpec.from_dict(fields[name])
         fields["participants"] = tuple(fields["participants"])
         fields["settings"] = RunSettings(**fields["settings"])
         return cls(**fields)
