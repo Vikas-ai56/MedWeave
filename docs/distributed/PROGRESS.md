@@ -5,9 +5,12 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**C1** — time-boxed spike: an etcd client from Python 3.13/3.14 (generated bindings from etcd's protos,
-the grpc-gateway JSON API, or a small Go adapter) that does lease + keepalive, transactional compare,
-election and watch; outcome as a DECISIONS entry. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+**C2** — local five-voter etcd harness: five members with uniform WAN-ish tuning, all healthy, still
+writable with two killed, plus the C1 lease scenario across an etcd leader change. The plan names
+Docker Compose; this machine has no running Docker engine, so C2 starts by choosing between five local
+etcd 3.6.17 processes and Compose on a machine with Docker (record it in DECISIONS). Then T4.1, the
+`ControlStore` contract with the in-memory store, where the production epoch fence is a learning-mode
+checkpoint. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
@@ -56,7 +59,7 @@ election and watch; outcome as a DECISIONS entry. T2.1 result (averaging -9.93 p
 
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
-| ★C1 | Spike: etcd client from Python (generated bindings / gateway / Go adapter) | todo | | |
+| ★C1 | Spike: etcd client from Python (generated bindings / gateway / Go adapter) | done | this commit | selected: stubs generated from etcd v3.6.17 protos on the existing grpcio 1.85.4 / protobuf 6.33.6 pins (DECISIONS); disposable single-member etcd 3.6.17 windows-amd64; stale-coordinator rejection (record and Election API) and watch resume passed on generated gRPC and gateway JSON under Python 3.13.7 and 3.14.6: stale fence `succeeded=false`, protected value and store revision unchanged, B's write lands; resume from last revision + 1 delivered exactly the missed changes; compacted resume canceled with `compact_revision`; 5 runs, 250 checks, 0 failed; etcd3 0.12.0 fails to import on protobuf 6; etcd3gw 2.8.0 drops compaction cancels; Go adapter assessed, not exercised (no toolchain); Linux and five voters not yet run; full suite 560 passed, 2 skipped |
 | ★C2 | Local five-voter etcd harness | todo | | |
 | ★T4.1 | `ControlStore` protocol, in-memory store, shared contract tests | todo | | |
 | C3 | `EtcdControlStore` passing the contract tests | todo | | |

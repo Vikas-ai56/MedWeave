@@ -980,3 +980,102 @@ clean on all changed Python files.
 Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** C1 etcd client spike (time-boxed).
+
+## 2026-11-29 — etcd client spike (C1)
+
+**Time box:** 3 hours from 17:17 UTC; done by 17:50 UTC.
+
+**Question:** which client lets a replacement hospital coordinator take over safely. The deciding
+test is stale-coordinator rejection, plus watch resume.
+
+**Done**
+- `experiments/distributed/etcd_probe/`:
+  - `protos.py`: fetches etcd's `rpc`, `kv`, `auth` and `v3election` protos at v3.6.17, checks
+    their pinned SHA-256s, strips the Go-only options (gogoproto, HTTP rules, OpenAPI, version
+    markers) and generates stubs with `grpcio-tools==1.81.2`.
+  - `server.py`: a disposable etcd with a temporary data dir and free loopback ports, killed on exit.
+  - `grpc_route.py` and `gateway_route.py`: the generated stubs, and the grpc-gateway JSON over a
+    persistent `http.client` connection. Both implement the surface in `routes.py`.
+  - `scenarios.py`: stale-coordinator rejection in two election shapes (`record`: one fixed key
+    created only if absent; `campaign`: etcd's Election API), and watch resume including the
+    compaction case.
+  - `__main__.py`: one fresh etcd per route, results to JSON, exit 1 on any failed check.
+- `tests/unit/experiments/test_etcd_probe.py`: 5 offline tests (option stripping plus compile, digest
+  refusal, the gateway's omitted zero fields, `prefix_end`) and 2 live tests, gated on
+  `MEDWEAVE_ETCD_BIN` and `MEDWEAVE_ETCD_STUBS`.
+- Raw results: `experiments/results/etcd_probe/py3.13.json` and `py3.14.json`.
+
+**Commands**
+- etcd: `etcd-v3.6.17-windows-amd64.zip` from the GitHub release, SHA-256
+  `5058585ef84ce6171d0cda77293f7c54978c4083e8cc8551d85312257e5dba17`, checked against the release
+  `SHA256SUMS`. Version 3.6.17, git `0689586`, go1.26.11.
+- Stubs: `venv/Scripts/python.exe -m experiments.distributed.etcd_probe.protos .medweave_local/c1`
+- Probe on 3.13: `venv/Scripts/python.exe -m experiments.distributed.etcd_probe --etcd
+  .medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe --stubs .medweave_local/c1/stubs/py`
+- Probe on 3.14: the same command with `.medweave_local/c1/py314/Scripts/python.exe`. That venv was
+  made with `uv venv --python 3.14.6` and has only `grpcio==1.85.4` and `protobuf==6.33.6`.
+- Live tests: `MEDWEAVE_ETCD_BIN=<etcd.exe> MEDWEAVE_ETCD_STUBS=.medweave_local/c1/stubs/py
+  venv/Scripts/python.exe -m pytest tests/unit/experiments/test_etcd_probe.py -q` gave 7 passed.
+
+**Runtime combinations actually exercised** (all with etcd 3.6.17 windows-amd64, single member,
+plaintext loopback, Windows 11)
+
+| Route | Python 3.13.7 | Python 3.14.6 |
+|---|---|---|
+| generated stubs (grpcio 1.85.4, protobuf 6.33.6, gencode 1.81.2) | passed (4 runs) | passed (1 run) |
+| gateway JSON (stdlib `http.client`) | passed (4 runs) | passed (1 run) |
+| `etcd3` 0.12.0 + protobuf 6.33.6 | import fails | not tried |
+| `etcd3gw` 2.8.0 | imports; compacted watch blocks silently | not tried |
+
+**Not exercised:**
+- the Go adapter (no toolchain);
+- Linux etcd;
+- more than one member;
+- TLS between client and etcd;
+- free-threaded Python.
+
+**Stale-coordinator rejection** (identical revisions on every route and runtime; TTL 3 s, keepalive
+every 1 s)
+
+| Step | record mode | campaign mode |
+|---|---|---|
+| A acquires (creation revision) | 2 | 8 |
+| A holds past TTL: seconds held at the write, TTL left | 6.0 s, 2 s | 6.0 s, 2 s |
+| A's fenced write | ok, rev 3 | ok, rev 9 |
+| Keepalive stopped; lease gone and key gone (observed at rev) | 4 | 10 |
+| A's refresh after expiry | TTL 0 | TTL 0 |
+| B acquires (creation revision) | 5 | 11 |
+| A's still-connected client writes with its old fence | `succeeded=false`, header rev 5 | `succeeded=false`, header rev 11 |
+| Protected value after the stale write (value, mod rev, store rev) | `a-1`, 3, 5 | `a-1`, 9, 11 |
+| B's fenced write | ok, rev 6 | ok, rev 12 |
+
+- Expiry came 2.14–2.55 s after the keepalive stopped (20 observations over 5 runs).
+- Ownership was always established from transaction results and linearizable reads; B's lease was
+  confirmed as the holder.
+
+**Watch resume:**
+- Put at 14, then watch from 15; it saw `v1` at 15. Disconnected.
+- Puts at 16 and 17 while disconnected. The resume from 16 delivered exactly 16 and 17. A read
+  confirmed `v3` at 17.
+- Put at 18 and compacted to 18. A resume from 16 was canceled with `compact_revision=18` and no
+  events. Rebuilt from a read (rev 18), watched from 19, and saw `v5` at 19.
+
+**Gateway wire encoding** (recorded in the JSON):
+- A failed transaction returns only `header`; there is no `succeeded` key.
+- A dead lease's keepalive returns `ID` and `header`, with no `TTL`.
+- Revisions arrive as strings.
+
+**Totals:** 5 probe runs (2 recorded and 3 repeats on 3.13), 250 checks, 0 failed.
+
+**Decision:** stubs generated from etcd's own protos on the existing pins (DECISIONS, C1). The
+production epoch fence stays a learning-mode checkpoint for T4.1 / C3.
+
+**Tests:** etcd probe 5 passed and 2 skipped offline, 7 passed live. Full suite: 560 passed, 2 skipped (the live tests). Ruff is
+clean on the new files.
+
+**Still pending:** AWS runs (G1 two-region smoke, ten regional paths, P1–P6); T0.8 multi-process
+Flower smoke; first hosted CI run (needs an authorized push); T0.5 approval; Member 1 and Member 3
+reviews.
+
+**Next:** C2, the local five-voter etcd harness (no Docker engine on this machine; choose the harness
+form first), then T4.1.

@@ -699,3 +699,91 @@ received tensor before using it. Senders and the wire format are unchanged.
   requires one execution either way.
 - **`may_have_run` cannot tell a dropped request from a dropped reply.** It is true in both cases;
   only the trace tells them apart.
+
+## [2026-11-29] etcd client: Python stubs generated from etcd's own protos, on the existing pins (C1)
+
+**Decision:**
+- **The client.** The hospital coordinator reaches etcd through Python gRPC stubs generated from etcd
+  v3.6.17's own protos: `rpc`, `kv`, `auth` and `v3election`, with Go-only options stripped.
+  - They are built with the T3.1 generator pin (`grpcio-tools==1.81.2`) and run on the existing
+    runtime pins (`grpcio==1.85.4`, `protobuf==6.33.6`). No runtime dependency is added.
+  - Lease keepalive and watch each use one long-lived bidirectional stream.
+- **For C3.** The stripped protos and stubs are committed the way the split-step stubs are: pinned
+  source digests and one regeneration command, under a MedWeave-owned package name (see risks). The
+  spike keeps them in `.medweave_local/c1/stubs`.
+
+**Why:**
+- **The deciding test passed on every route and runtime.** It ran on the generated stubs and on the
+  grpc-gateway JSON route, on Python 3.13.7 and 3.14.6, against a disposable single-member etcd
+  3.6.17. Revisions were identical everywhere:
+  - In the record mode, A acquired the record at creation revision 2 and kept it alive for 6.0 s on a
+    3 s TTL; it had 2 s left at the write. A's fenced write landed at rev 3.
+  - Keepalive was stopped. The lease was gone 2.14–2.55 s later. A refresh after that returned TTL 0.
+  - B acquired the same key at creation revision 5.
+  - A's still-connected client then sent the old fence: `succeeded = false`, header revision 5. The
+    protected value was still `a-1` at mod revision 3, and the store revision had not moved. B's fenced
+    write landed at rev 6.
+  - The `campaign` mode (etcd's Election API: A rev 8, B rev 11) behaved the same way.
+  - Watch resume worked: last observed revision 15, then a disconnect, puts at 16 and 17, and a resume
+    from 16 that delivered exactly 16 and 17. A resume from below a compaction (compacted at 18) was
+    canceled with `compact_revision = 18` and no events. Rebuilding from a linearizable read (rev 18)
+    and watching from 19 resumed cleanly.
+- **The choice therefore rests on the client side.** Rejection of the stale writer is enforced by
+  etcd's comparison, whichever route carries it. The generated stubs win on four points:
+  - *Typed results.* `TxnResponse.succeeded` is an explicit bool, and revisions are int64. The
+    gateway follows protobuf JSON rules, measured on the wire: a failed comparison returns only
+    `header`, with no `succeeded` key. A dead lease's refresh returns no `TTL`. Revisions arrive as
+    strings. A fence check written against that JSON is one wrong default away from reading a
+    rejected write as accepted.
+  - *Streams.* Keepalive and watch are gRPC streams with explicit cancel and a status on failure. The
+    gateway equivalent is a chunked HTTP/1.1 body of `{"result": ...}` lines on its own connection.
+    Its end looks the same whether the server failed or the client closed it.
+  - *Pins.* The stubs use the pins T3.1 already carries, and they work unchanged on 3.13 and 3.14.
+  - *Election.* `v3election` (Campaign, Leader, Resign) comes typed, the same service etcd's Go
+    `concurrency` package wraps.
+- **The PyPI clients don't fit.**
+  - `etcd3` 0.12.0 does not import with `protobuf==6.33.6`: its gencode predates protobuf 3.20
+    ("Descriptors cannot be created directly").
+  - `etcd3gw` 2.8.0 (gateway) imports, but its watch loop ignores `canceled` and `compact_revision`.
+    A watch from a compacted revision blocked with no event and no error (measured, 3 s), so a
+    coordinator would never learn that it must rebuild. It also reads a dead lease's refresh as −1
+    (TTL key absent) where gRPC says 0, and it has no election API.
+
+**Rejected alternatives:**
+- **The gateway JSON route, raw or through `etcd3gw`.** It works, but it is untyped where the fence is
+  decided, and streams cost a connection each. It stays useful for `curl` diagnosis.
+- **`etcd3` 0.12.0.** It is incompatible with the protobuf pin and unmaintained.
+- **A small Go adapter (clientv3 + `concurrency`).** It was assessed, not exercised: no Go toolchain is
+  installed here, and none was installed within the time box.
+  - It would pass the same server-side test.
+  - It would add a toolchain and a binary to every hospital image, plus a process boundary with its
+    own protocol. That protocol would have to carry transaction outcomes, revisions, lease loss and
+    watch cancellation: the surface the stubs already give directly.
+  - `concurrency.Session` renews leases inside the adapter, so a lost lease would have to be surfaced
+    deliberately.
+  - Nothing in the decision depends on a Go-only capability.
+
+**Risks / edge cases found:**
+- **Platform coverage.**
+  - Only the windows-amd64 release build was run. Production voters run Linux (C2 / P4), where these
+    scenarios have not run yet.
+  - Only one member was run. Lease behaviour across an etcd leader change, where etcd extends
+    remaining TTLs, belongs to the five-voter harness (C2).
+- **Expiry is a timer, the fence is the guard.** The lease ended about TTL after the last refresh
+  (2.14–2.55 s after the stop, with refreshes every 1 s). Until a deposed coordinator next reads or
+  refreshes, nothing tells it that it is deposed. A refresh of a dead lease returns TTL 0, so the
+  client must treat TTL ≤ 0 as loss.
+- **The two election shapes fail for different reasons.**
+  - In `record` mode, A's comparison fails against B's newer creation revision of the same key.
+  - In `campaign` mode, it fails because A's own per-lease key is gone (`create_revision` reads 0).
+  - Which shape production uses, and whether its transactions also compare an epoch value or a cluster
+    generation, is the epoch-fence decision for T4.1 / C3. That decision is a learning-mode
+    checkpoint: the probe's `CREATE(key) == rev` exists only to exercise the clients.
+- **Package name.** The generated modules are a top-level package `etcd`, the same name the
+  `python-etcd` (v2) package installs. C3 generates them under a MedWeave package path instead.
+- **Option stripping is textual.**
+  - It is covered by a unit test that also compiles the result, and the source digests are pinned.
+  - A new etcd tag reruns `protos.py`, and a new option form would fail there, not at runtime.
+- **Compaction.** A watch resumed from below the compaction point gets no replay. The client must
+  rebuild from a linearizable read and watch from that read's revision + 1, which is plan §3.1's
+  "rebuild from authoritative records".
