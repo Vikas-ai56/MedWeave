@@ -222,3 +222,26 @@ split within a round (documented, left as is to keep the baseline's pixels).
   `ruff check` clean.
 
 **Next:** T1.5 staged institution checkpoints, then T1.6 deterministic RNG per role.
+
+## 2026-11-29 — Windows HTTPS relay test fixtures (T0.6)
+
+**Done**
+- Cause of the two errors since the baseline: the `certs` fixture executed `make_certs.sh` directly
+  (`WinError 193`: Windows cannot run a script), and under Git Bash the script failed twice more:
+  `-subj "/CN=…"` was rewritten as a Windows path, and `-extfile <(printf …)` became `/dev/fd/63`, which
+  the native Windows openssl cannot open.
+- `make_certs.sh`: exports `MSYS_NO_PATHCONV=1` and `MSYS2_ARG_CONV_EXCL='*'` (no effect outside MSYS) and
+  writes the extensions to a temporary `server.ext` that it removes. Same certificates as before: CA with
+  key identifiers, server certificate for `DNS:localhost, IP:127.0.0.1`, `openssl verify` OK.
+- Fixture runs the script with bash explicitly. On Windows it uses the bash that ships with Git for
+  Windows, found next to `git`: from PowerShell `shutil.which("bash")` returns `System32\bash.exe`
+  (WSL), which cannot see these paths. Elsewhere it uses `bash` from PATH.
+- Certificate validation stays on: without the deployment CA the client fails with
+  `CERTIFICATE_VERIFY_FAILED`; plain HTTP to the TLS port is reset; with the CA the round trip succeeds.
+
+**Tests**
+- Both HTTPS relay tests pass from Git Bash and from PowerShell.
+- This commit's exact tree, checked out in a separate worktree: full suite 377 passed, 1 xfailed (the
+  C1 reproduction), 0 errors. `ruff check` clean on `test_relay.py`.
+
+**Next:** commit T1.5 on a green suite.

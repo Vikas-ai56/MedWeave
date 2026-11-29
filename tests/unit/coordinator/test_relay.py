@@ -1,4 +1,6 @@
+import shutil
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
@@ -170,10 +172,25 @@ def test_http_server_writes_no_logs(server, capfd):
 MAKE_CERTS = Path(__file__).parents[3] / "coordinator" / "flower_app" / "make_certs.sh"
 
 
+def bash() -> str:
+    """The bash to run make_certs.sh with.
+
+    On Windows a script cannot be executed directly, and `bash` on PATH may be WSL's, which cannot see
+    these paths, so use the bash that ships with Git for Windows.
+    """
+    if sys.platform == "win32" and (git := shutil.which("git")):
+        for parent in Path(git).parents:
+            if (candidate := parent / "bin" / "bash.exe").is_file():
+                return str(candidate)
+    if (found := shutil.which("bash")) is None:
+        pytest.fail("make_certs.sh needs bash")
+    return found
+
+
 @pytest.fixture(scope="module")
 def certs(tmp_path_factory):
     directory = tmp_path_factory.mktemp("certs")
-    subprocess.run([str(MAKE_CERTS), str(directory)], check=True, capture_output=True)
+    subprocess.run([bash(), str(MAKE_CERTS), str(directory)], check=True, capture_output=True)
     return directory
 
 

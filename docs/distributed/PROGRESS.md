@@ -30,6 +30,7 @@ seeded model construction thread-safe, so in-process sessions are bit-reproducib
 | ★T0.3 | Baseline: requirements, full suite, Flower smoke, `baseline.md` | done (smoke owed) | this commit | 304 passed, 2 Windows-only TLS errors; Flower smoke needs macOS/Linux or Docker |
 | ★T0.4 | Reproduce C1 (owner Head/Tail saved before the Backbone commit) as an `xfail` test | done | `0d9db9a` | strict xfail fails on `inst-1.pt` existing |
 | ★T0.5 | SPEC phase 4 amendment proposal + DECISIONS entries (needs team consensus) | done (awaiting approval) | this commit | `spec-phase4-proposal.md`; 4 Proposed entries in DECISIONS |
+| T0.6 | Windows HTTPS relay test fixtures (portable `make_certs.sh`, Git for Windows bash) | done | this commit | both HTTPS tests reach their assertions from Git Bash and PowerShell; full suite on the exact tree 377 passed, 1 xfailed, 0 errors |
 
 ## G1 — Training plane, local
 
@@ -104,6 +105,4 @@ final report. Broken into items when G3 is in progress.
 - Confirm AWS account, enabled regions, budget, and whether an etcd-internal leader on the witness
   is acceptable (training plan §3).
 - Local Python is 3.13; the Docker image pins 3.14.
-- Windows: `make_certs.sh` cannot be executed by the TLS relay test fixture and fails under Git Bash
-  path conversion. Fold cross-platform certificate generation into T3.4.
 - Real multi-process Flower smoke run still owed (needs macOS/Linux or a running Docker engine).
