@@ -414,3 +414,79 @@ there, but end-to-end equality is not yet shown. Cross-platform bit-equality (Wi
 is not claimed.
 
 **Next:** T2.1 sequential vs same-base synchronous averaging experiment.
+
+## 2026-11-29 — Sequential vs same-base Backbone averaging (T2.1)
+
+**Acceptance criterion, flagged first:** the governing training plan (§D, "First concurrent mode") gives
+no numeric threshold: "Compare equal work and per-site validation quality against sequential and in-process
+controls." The only number is laptop-plan D5, "within 2 points of sequential at equal epochs", also in the
+T0.5 proposal (not approved). Applied provisionally as: mean over seeds of the paired difference in macro
+per-site validation accuracy ≥ -2.0 points; worst-site and per-seed results reported alongside.
+
+**Setup** (`experiments/distributed/sync_backbone_avg.py`, at `523a251` plus this change)
+- Data: `pathmnist.npz` MD5 `a8b06965200029087d5bd730944a56c1`, provisioned to `.medweave_local/t21-data`
+  for partition seeds 0, 1, 2 (`python -m institution_data prepare --data-dir .medweave_local/t21-data
+  --seed S`), 22,499 training samples per hospital, validation split 10,004 samples.
+- Recipe (Flower `pyproject.toml`): 4 hospitals, 3 rounds, 351 batches per turn (one epoch), batch size
+  64, AdamW lr 1e-3 with weight decay 1e-4, cosine schedule with 5% warm-up over the 12 turns, augmentation
+  with jitter 0.2, activation noise std 0.15, `randomness-policy = batch-v2` set explicitly in both arms (the
+  Flower default stays `round-v1`).
+- Seed s sets model initialisation (`SplitModelConfig.seed`), partition, sample order, batch-v2
+  augmentation and dropout (partition seed) and noise (noise seed). Seeds 0, 1, 2.
+- Sequential arm: ring turns, each from the previous turn's Backbone (12 versions). Averaging arm: every
+  owner in round r starts from the same base; new Backbone = base + sum_i w_i (theta_i - base), w_i = samples
+  share (0.25 each), sorted owner order, float64 accumulation (3 versions). Per-owner LR is the production
+  schedule's value for that owner's turn, the same in both arms. Backbone optimizer: a fresh AdamW per turn
+  in both arms, discarded afterwards; no server optimizer. Private Head, Tail and their optimizers stay with
+  each owner in both arms and are never averaged.
+- Commands: preflight `python -m experiments.distributed.sync_backbone_avg --data-dir
+  .medweave_local/t21-data --seeds 0 1 2 --preflight` (2 rounds x 3 batches, pairing only; 44 s), then the
+  full run without `--preflight` (9 min 32 s, 16 torch threads, owners one after another).
+
+**Noise check before the full run:** the noise is `randn(shape, generator)` with one generator per (noise
+seed, owner, round), so a draw depends only on the generator state and the batch shape. Both arms give each
+owner one turn per round over the same positions, so the layout already matches. Verified by recording the
+generator state before every draw: identical in both arms for every seed (preflight and full run). No
+noise-off control needed; production noise unchanged.
+
+**Pairing checks (all three seeds, full run):** identical starting fingerprints (Backbone and every
+Head/Tail), shard hashes, digests of the exact augmented input tensors per owner and position, noise
+generator states, per-owner learning rates, optimizer steps (1,053 per Head and Tail = 3 x 351) and examples
+(67,392 per owner). Averaging arm: every owner started each round from the same Backbone, weights 0.25 each,
+no private state changed outside its owner's turn and averaging touched the Backbone only.
+
+**Results** (final validation accuracy after round 3; difference = averaging - sequential, points)
+
+| Seed | Hospital | Sequential | Averaging | Difference |
+|---|---|---|---|---|
+| 0 | inst-1 | 78.55 | 70.03 | -8.52 |
+| 0 | inst-2 | 79.45 | 72.15 | -7.30 |
+| 0 | inst-3 | 80.92 | 72.55 | -8.37 |
+| 0 | inst-4 | 81.00 | 71.02 | -9.98 |
+| 1 | inst-1 | 80.21 | 68.67 | -11.54 |
+| 1 | inst-2 | 80.35 | 66.73 | -13.61 |
+| 1 | inst-3 | 81.49 | 70.34 | -11.15 |
+| 1 | inst-4 | 81.03 | 67.84 | -13.18 |
+| 2 | inst-1 | 81.83 | 72.03 | -9.80 |
+| 2 | inst-2 | 81.38 | 74.03 | -7.35 |
+| 2 | inst-3 | 82.58 | 73.86 | -8.72 |
+| 2 | inst-4 | 82.38 | 72.69 | -9.69 |
+
+Macro per seed: 79.98 → 71.44 (-8.54), 80.77 → 68.40 (-12.37), 82.04 → 73.15 (-8.89). Worst site per seed:
+-9.98, -13.61, -9.80. Mean paired macro difference -9.93 points, stdev 2.12, range -12.37 to -8.54. Per-round
+macro (sequential / averaging): seed 0 65.39/50.94, 73.04/67.25, 79.98/71.44; seed 1 67.68/52.98,
+76.33/66.05, 80.77/68.40; seed 2 71.36/47.85, 77.09/69.93, 82.04/73.15. Raw records:
+`experiments/results/sync_backbone_avg/seed{0,1,2}_{sequential,averaging}.json`, `summary.json`.
+
+**Conclusion:** fails the provisional 2-point gate on every seed and every hospital; the gap is large
+against its spread. The governing criterion is open, so this is reported, not decided: recommended for T0.5
+item 6 is sequential training as the phase 4 mode plus the concurrency demonstration. No wall-clock speedup
+is reported: the averaging arm did not execute owners concurrently.
+
+**Tests:** `tests/unit/experiments/test_sync_backbone_avg.py` 7 passed (averaging rule, pairing, private
+state, determinism, mismatch detection, summary). Engine + harness 90 passed. Full suite 419 passed. `ruff
+check` clean on the new files.
+
+**Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** T3.1 Protobuf split-step contract and pinned stubs.

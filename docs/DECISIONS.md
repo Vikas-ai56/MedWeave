@@ -419,3 +419,23 @@ decision (Member 3). Under `round-v1`, dropout still draws from the process-wide
 thread drawing during another thread's model construction can still perturb that construction; under
 `batch-v2` nothing on the training path draws from it. Positions are batches of the run's batch size, so a
 different batch size is a different run. Bit-equality is claimed within one platform and torch build only.
+
+## [2026-11-29] T2.1 result: same-base Backbone averaging costs about 10 points
+**Decision:** Not a decision on scope, a measured input to one. In process, at equal work, same-base
+synchronous averaging of Backbone deltas (equal sample weights, private Head/Tail kept) ended 9.93 points
+below sequential Backbone handoff in macro per-site validation accuracy (mean of three seeds; stdev 2.12;
+range -12.37 to -8.54; all 12 hospital pairs negative). Recommendation: keep sequential handoff as the
+phase 4 training mode, as T0.5 item 6 and laptop-plan D5 prescribe for a cost above about 2 points, and
+treat four-way averaging as a reported negative result plus a concurrency demonstration, until a policy
+that closes the gap is shown (shorter local budgets, more rounds, FedProx; none tested here).
+**Why:** The governing training plan (§D, "First concurrent mode") asks to "compare equal work and per-site
+validation quality" but sets no threshold, so its criterion is open. The only numeric gate is laptop-plan
+D5, "within 2 points of sequential at equal epochs", repeated in the T0.5 proposal, which is not yet
+approved. Under that provisional gate the result fails by a wide margin on every seed.
+**Rejected alternatives:** Interpreting the gap as noise (it is about 4.7 standard deviations of the
+paired differences from zero, and every hospital pair is negative). Reporting a speedup (the experiment ran
+owners one after another, not concurrently).
+**Risks / edge cases found:** One configuration only (production recipe: 3 rounds, 351 batches per turn,
+AdamW 1e-3 cosine, noise 0.15, batch-v2). The averaging arm gets 3 Backbone versions against 12, each from
+full-epoch local work co-adapted to private Heads; the gap narrows from round 1 to 3 (about -16 to -10
+points), so more rounds might reduce it. Validation split only; the test split stays reserved.

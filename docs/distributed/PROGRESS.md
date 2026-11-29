@@ -5,9 +5,9 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T2.1** — experiment: sequential vs same-base synchronous Backbone averaging at equal work, 3 seeds
-(`experiments/distributed/`), run under `randomness-policy = batch-v2` so repeated runs are comparable.
-Pre-T1.6 reference: `0ce3783`, 397 local passes (`baseline.md`).
+**T3.1** — Protobuf split-step contract (run, task, attempt, sequence, kind, base version, tensor schema,
+codec, digest) and pinned generated stubs (`protos/`, `coordinator/transport/`).
+T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
@@ -43,7 +43,7 @@ Pre-T1.6 reference: `0ce3783`, 397 local passes (`baseline.md`).
 | ★T1.4 | Durable per-owner sampler cursor | done | this commit | cursor = next full-batch position; recorded pre-change indices reproduced; split budgets across epoch boundaries equal one turn; replay equal; Flower owner-batch digest over 4 owners × 3 rounds × 2 budgets identical to HEAD (`c159b6a4…`); full suite 375 passed, 1 xfailed, 2 Windows-only TLS errors |
 | ★T1.5 | Staged institution checkpoints (pending → promote / discard) | done | this commit | C1 xfail now passes (first and later turn); promotion verified by fingerprint; lost settlement finished on restart, repeatable; restart reconciles two owners by each one's base + 1 (winner promoted, superseded discarded, unknown kept); late old attempt refused; crash before replace, after replace, during staging; staging 15 passed, session 18 passed, full suite 397 passed, 0 errors |
 | ★T1.6 | Deterministic RNG per role (dropout seeding, thread-safe seeded construction) | done | this commit | `batch-v2` policy recorded in the manifest; (1) three repeated four-hospital sessions give identical fingerprints incl. optimizer state (legacy sessions differ); (2) actual augmented tensors of splits (1,4), (3,2), (2,1,2) across epoch boundaries equal one uninterrupted assignment, replay and retry equal; dropout masks follow position; other-role construction does not perturb a stream; legacy digest still pinned; full suite 412 passed. Multi-process confirmation waits for T0.8 |
-| ★T2.1 | Experiment: sequential vs same-base synchronous Backbone averaging | todo | | |
+| ★T2.1 | Experiment: sequential vs same-base synchronous Backbone averaging | done | this commit | 3 seeds, paired, batch-v2, production recipe; all pairing checks pass (start, partitions, inputs, noise draws, LRs, steps, examples); averaging - sequential macro val accuracy -8.54 / -12.37 / -8.89 points (mean -9.93, stdev 2.12); fails the provisional 2-point gate; no concurrency, so no speedup |
 | ★T3.1 | Protobuf split-step contract and pinned stubs | todo | | |
 | ★T3.2 | Peer server with checks, dedup cache and ack frontier | todo | | |
 | ★T3.3 | Owner client: persistent channel, deadlines, bounded retry | todo | | |
@@ -95,6 +95,9 @@ final report. Broken into items when G3 is in progress.
 
 - SPEC §1.7 excludes complex fault tolerance and SPEC §3.5 needs all four members to agree on spec
   changes: the T0.5 proposal (`spec-phase4-proposal.md`, 9 approval items) is awaiting sign-off.
+- **T2.1 → T0.5 item 6:** averaging costs about 10 points at equal work; the governing plan sets no
+  threshold, the provisional 2-point gate (laptop plan D5) fails. Concurrent averaging as the phase 4 target
+  needs a team decision; recommended: sequential training plus the concurrency demonstration.
 - **Green-suite rule:** commits `8f239eb`, `c1da996`, `f3759ac` and `5fc1655` were made with the two
   Windows-only HTTPS relay fixture errors present, which the rule does not allow. Fixed by `4865463`
   (T0.6); every commit from there on has a green suite.
