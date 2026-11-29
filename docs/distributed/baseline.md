@@ -20,6 +20,13 @@ The reference every distributed measurement is compared against. Recorded 2026-1
 | Python | 3.13.7 in `venv/` (the Docker image uses 3.14) |
 | Packages | torch 2.15.0+cpu, flwr 1.43.0, mlflow 3.18.0, grpcio 1.85.4 (via flwr), fastapi 0.138.2, pytest, ruff |
 
+## Reference before T1.6
+
+`0ce3783` (T1.5, staged institution checkpoints) is the reference for everything T1.6 changes: full suite
+**397 passed, 0 errors, 0 xfailed** locally (Windows, Python 3.13.7), also on that commit's exact tree in a
+separate worktree. Randomness there is the legacy `round-v1` behavior; its Flower owner batches have the
+pinned digest `c159b6a4…802446e` (`tests/unit/engine/test_randomness.py`). Hosted CI had not run yet.
+
 ## Test suite
 
 `python -m pytest tests -q` on this branch: **304 passed, 2 errors** (65 s), plus the C1

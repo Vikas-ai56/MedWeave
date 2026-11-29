@@ -5,9 +5,9 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T1.6** — deterministic RNG per role, with two separate exit checks: (1) repeated in-process sessions reach
-identical training-state fingerprints; (2) splitting an assignment reproduces the same augmented batches as
-uninterrupted work.
+**T2.1** — experiment: sequential vs same-base synchronous Backbone averaging at equal work, 3 seeds
+(`experiments/distributed/`), run under `randomness-policy = batch-v2` so repeated runs are comparable.
+Pre-T1.6 reference: `0ce3783`, 397 local passes (`baseline.md`).
 
 ## Gates
 
@@ -42,7 +42,7 @@ uninterrupted work.
 | ★T1.3 | Run manifest, assignment and contribution types | done | this commit | 24 tests: lost-ack resend keeps the contribution id under a new delivery id; same-base owners, reassigned attempts, second tasks and other runs stay distinct; conflicting payloads detected; JSON round trips keep both ids and the manifest address; full suite 353 passed, 1 xfailed, 2 Windows-only TLS errors |
 | ★T1.4 | Durable per-owner sampler cursor | done | this commit | cursor = next full-batch position; recorded pre-change indices reproduced; split budgets across epoch boundaries equal one turn; replay equal; Flower owner-batch digest over 4 owners × 3 rounds × 2 budgets identical to HEAD (`c159b6a4…`); full suite 375 passed, 1 xfailed, 2 Windows-only TLS errors |
 | ★T1.5 | Staged institution checkpoints (pending → promote / discard) | done | this commit | C1 xfail now passes (first and later turn); promotion verified by fingerprint; lost settlement finished on restart, repeatable; restart reconciles two owners by each one's base + 1 (winner promoted, superseded discarded, unknown kept); late old attempt refused; crash before replace, after replace, during staging; staging 15 passed, session 18 passed, full suite 397 passed, 0 errors |
-| ★T1.6 | Deterministic RNG per role (dropout seeding, thread-safe seeded construction) | todo | | exit checks, separately: (1) repeated in-process sessions reach identical training-state fingerprints; (2) splitting an assignment reproduces the same *augmented* batches as uninterrupted work (needs per-position augmentation seeds, not only dropout seeding) |
+| ★T1.6 | Deterministic RNG per role (dropout seeding, thread-safe seeded construction) | done | this commit | `batch-v2` policy recorded in the manifest; (1) three repeated four-hospital sessions give identical fingerprints incl. optimizer state (legacy sessions differ); (2) actual augmented tensors of splits (1,4), (3,2), (2,1,2) across epoch boundaries equal one uninterrupted assignment, replay and retry equal; dropout masks follow position; other-role construction does not perturb a stream; legacy digest still pinned; full suite 412 passed. Multi-process confirmation waits for T0.8 |
 | ★T2.1 | Experiment: sequential vs same-base synchronous Backbone averaging | todo | | |
 | ★T3.1 | Protobuf split-step contract and pinned stubs | todo | | |
 | ★T3.2 | Peer server with checks, dedup cache and ack frontier | todo | | |
@@ -98,8 +98,10 @@ final report. Broken into items when G3 is in progress.
 - **Green-suite rule:** commits `8f239eb`, `c1da996`, `f3759ac` and `5fc1655` were made with the two
   Windows-only HTTPS relay fixture errors present, which the rule does not allow. Fixed by `4865463`
   (T0.6); every commit from there on has a green suite.
-- In-process sessions are not bit-reproducible (unseeded Tail dropout on the global generator; `seeded()`
-  races between owner and peer threads). Tracked as T1.6; blocks exact G1 parity.
+- Under `randomness-policy = round-v1` (the Flower default) in-process sessions are still not
+  bit-reproducible: legacy dropout draws from the process-wide generator. `batch-v2` (T1.6) is
+  reproducible; switching the Flower default is a team decision, since it changes the baseline's
+  augmentation and dropout.
 - T1.4 added `training_loader_at` / `round_cursor` to Member 3's `institution_data` (additive; `training_loader`
   unchanged in behaviour). Member 3 to review.
 - The T1.3 records are a cross-member contract; add them to `docs/shared_interfaces.md` once T0.5 is

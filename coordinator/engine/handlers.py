@@ -31,6 +31,7 @@ from pathlib import Path
 
 from torch import Tensor
 
+from coordinator.engine.randomness import BATCH_V2, augment_by_position, batch_generator
 from coordinator.engine.staging import (
     InstitutionCheckpoints,
     Outcome,
@@ -112,7 +113,7 @@ def train_as_owner(site: Site, turn: TurnAssignment, settings: RunSettings, tran
     noise = GaussianActivationNoise(settings.noise_std, derive_seed(settings.noise_seed, me, turn.round_number))
     summary = run_owner_turn(
         institution,
-        turn_batches(site, settings, turn),
+        owner_batches(site, settings, turn, institution),
         transport,
         turn.peer_id,
         turn.backbone_version,
@@ -161,13 +162,29 @@ def load_institution(site: Site, settings: RunSettings, learning_rate: float) ->
 
 
 def turn_batches(site: Site, settings: RunSettings, turn: TurnAssignment) -> Iterator[Batch]:
-    local_data = open_institution_training(site.data_dir, settings.partition_seed, site.institution_id)
+    """The owner's training batches for this turn, augmented under the run's randomness policy."""
+    me = site.institution_id
+    local_data = open_institution_training(site.data_dir, settings.partition_seed, me)
     batches = training_loader_at(
         local_data, settings.batch_size, settings.partition_seed, turn.first_batch, turn.num_batches
     )
     if settings.augment:
         augment = Augment(settings.augment_jitter)
-        batches = augmented_batches(
-            batches, augment, derive_seed(settings.partition_seed, "augment", site.institution_id, turn.round_number)
-        )
+        if settings.randomness == BATCH_V2:
+            batches = augment_by_position(batches, augment, settings.partition_seed, me, turn.first_batch)
+        else:
+            batches = augmented_batches(
+                batches, augment, derive_seed(settings.partition_seed, "augment", me, turn.round_number)
+            )
     yield from batches
+
+
+def owner_batches(
+    site: Site, settings: RunSettings, turn: TurnAssignment, institution: Institution
+) -> Iterator[Batch]:
+    """`turn_batches`, with each batch's dropout generator set just before the batch is trained (batch-v2)."""
+    for position, batch in enumerate(turn_batches(site, settings, turn), start=turn.first_batch):
+        if settings.randomness == BATCH_V2:
+            generator = batch_generator("dropout", settings.partition_seed, site.institution_id, position)
+            institution.use_dropout_generator(generator)
+        yield batch

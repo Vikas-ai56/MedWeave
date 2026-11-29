@@ -7,6 +7,7 @@ transport can carry the same fields.
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from coordinator.engine.randomness import ROUND_V1, check_policy
 from institution_data import round_cursor
 from split_learning.config import OptimizerFactory, optimizer_factory
 from split_learning.path_cnn import path_cnn_v1_config
@@ -65,6 +66,10 @@ class RunSettings:
     augment_jitter: float
     noise_std: float
     noise_seed: int
+    randomness: str = ROUND_V1  # coordinator.engine.randomness policy; the legacy one unless a run asks
+
+    def __post_init__(self) -> None:
+        check_policy(self.randomness)
 
     @classmethod
     def from_mapping(cls, settings: Mapping[str, Setting]) -> "RunSettings":
@@ -78,6 +83,7 @@ class RunSettings:
             augment_jitter=float(settings["augment-jitter"]),
             noise_std=float(settings["noise-std"]),
             noise_seed=int(settings["noise-seed"]),
+            randomness=str(settings.get("randomness-policy", ROUND_V1)),
         )
 
     def optimizer_at(self, learning_rate: float) -> OptimizerFactory:

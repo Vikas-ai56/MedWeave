@@ -394,3 +394,28 @@ never by the latest version (a regression with two owners and a restart covers i
 fails it). Work with no outcome yet stays pending; a failed turn's pending file is discarded once a later
 commit shows it was superseded. The restarted baseline schedule reuses
 round numbers, but base versions differ after any commit, so ids do not collide with committed work.
+
+## [2026-11-29] Randomness policy batch-v2: per-batch-position augmentation and dropout
+**Decision:** Training randomness is chosen by a named, versioned policy recorded in `RunSettings.randomness`
+(run config `randomness-policy`), so it is part of the run manifest and its id. `round-v1` is the legacy
+behavior and stays the Flower default (`pyproject.toml` declares it): one augmentation generator per turn
+seeded by (partition seed, "augment", owner, round), dropout from torch's process-wide generator.
+`batch-v2` (approved 2026-11-29) gives every batch its own generators, derived with `derive_seed` from the
+run seed (the partition seed), the policy name, the purpose ("augment" or "dropout"), the owner and the
+batch's absolute position in the owner's stream. The Tail's dropout is now a `Dropout` module that takes an
+optional generator (unset: exactly `nn.Dropout`; no parameters, so checkpoints are unchanged). Model
+construction (`seeded`) holds a process-wide lock around `fork_rng` + `manual_seed`.
+**Why:** T1.4 found that in-process sessions were not reproducible and that splitting a round's work
+changed the augmentation. Exact parity runs (G1) and recovery need the same owner and batch position to get
+the same transforms and the same dropout mask after a retry, a replay or a change in assignment
+boundaries.
+**Rejected alternatives:** Seeding dropout per turn only (a split assignment would still get different
+masks). Changing `round-v1` in place (would silently change the baseline and its pinned batch digest).
+Re-initialising parameters from explicit generators instead of locking (would change every model's initial
+weights).
+**Risks / edge cases found:** Activation noise keeps its per-turn generator under both policies, so a split
+assignment reproduces augmentation and dropout but not the noise draws; changing that is a privacy-module
+decision (Member 3). Under `round-v1`, dropout still draws from the process-wide generator, so a legacy
+thread drawing during another thread's model construction can still perturb that construction; under
+`batch-v2` nothing on the training path draws from it. Positions are batches of the run's batch size, so a
+different batch size is a different run. Bit-equality is claimed within one platform and torch build only.

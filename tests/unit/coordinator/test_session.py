@@ -7,7 +7,11 @@ import torch
 from fake_grid import IDS, FakeGrid
 
 from coordinator.checkpoint_manager.manager import CheckpointManager
-from coordinator.engine.fingerprint import fingerprint, institution_checkpoint_state
+from coordinator.engine.fingerprint import (
+    fingerprint,
+    institution_checkpoint_state,
+    training_fingerprint,
+)
 from coordinator.engine.handlers import Site
 from coordinator.engine.staging import CommittedFrom, InstitutionCheckpoints
 from coordinator.flower_app import protocol
@@ -333,3 +337,40 @@ def test_owner_without_its_data_fails_the_turn_without_waiting_for_the_timeout(m
         run_turn(grid, nodes, Turn(1, "inst-1", "inst-2"), manager, relay, url, 2, turn_timeout=20, log=quiet)
     assert time.monotonic() - started < 10
     assert manager.latest_version == 0
+
+
+def fingerprinted_session(state_dir, monkeypatch, name, policy):
+    """A full four-hospital, two-round session in its own state directory; its final training state."""
+    run_dir = state_dir / name
+    monkeypatch.setenv("MEDWEAVE_STATE_DIR", str(run_dir))
+    grid = FakeGrid(IDS)
+    for context in grid.contexts.values():
+        context.run_config["randomness-policy"] = policy
+    manager = CheckpointManager(run_dir / "coordinator" / "checkpoints")
+    manager.initialize(build_backbone(MODEL_CONFIG).state_dict())
+    with RelayServer(Relay(), port=0) as server:
+        nodes = register_institutions(grid, len(IDS), timeout=5, log=quiet)
+        run_session(grid, nodes, build_schedule(IDS, 2), manager, server.relay, server.url, 2, 30, log=quiet)
+    state, _ = manager.latest()
+    parts = {"backbone": state}
+    for institution_id in IDS:
+        parts[institution_id] = institution_checkpoint_state(run_dir / "institutions" / f"{institution_id}.pt")
+    return training_fingerprint(parts), parts
+
+
+def test_repeated_sessions_under_batch_v2_reach_identical_training_state(state_dir, monkeypatch):
+    runs = [fingerprinted_session(state_dir, monkeypatch, f"run-{index}", "batch-v2") for index in range(3)]
+
+    first, parts = runs[0]
+    assert all(run == first for run, _ in runs[1:])
+    assert set(first.parts) == {"backbone", *IDS}
+    for institution_id in IDS:  # the compared state includes trained optimizer state, not just weights
+        optimizer_state = parts[institution_id]["tail_optimizer"]["state"]
+        assert optimizer_state and all(int(entry["step"]) == 4 for entry in optimizer_state.values())
+
+
+def test_repeated_legacy_sessions_do_not_reach_identical_training_state(state_dir, monkeypatch):
+    """Contrast: round-v1 draws dropout from the process-wide generator, so two runs differ."""
+    first, _ = fingerprinted_session(state_dir, monkeypatch, "legacy-0", "round-v1")
+    second, _ = fingerprinted_session(state_dir, monkeypatch, "legacy-1", "round-v1")
+    assert first.digest != second.digest

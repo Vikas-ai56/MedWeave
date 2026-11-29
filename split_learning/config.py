@@ -1,3 +1,4 @@
+import threading
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -113,9 +114,16 @@ def conv_blocks_output_shape(input_shape: Shape, channels: tuple[int, ...], pool
     return (channels[-1], height, width)
 
 
+_CONSTRUCTION = threading.RLock()
+
+
 @contextmanager
 def seeded(seed: int) -> Iterator[None]:
-    """Seed module construction without disturbing the global RNG state."""
-    with torch.random.fork_rng():
+    """Seed module construction without disturbing the global RNG state.
+
+    `fork_rng` saves and restores the process-wide generator, so two threads building models at once
+    would interleave their seed and restore calls; the lock makes each construction atomic.
+    """
+    with _CONSTRUCTION, torch.random.fork_rng():
         torch.manual_seed(seed)
         yield

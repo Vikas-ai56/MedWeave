@@ -359,3 +359,58 @@ binary was not permitted here). The first hosted run happens after an authorized
 
 **Separate:** the multi-process Flower smoke (`run_local.sh --run-config "num-rounds=1"`) is tracked as T0.8
 and is not part of CI until the one-round command is reproducible.
+
+## 2026-11-29 — Randomness policy batch-v2 (T1.6)
+
+**Reference before the change:** `0ce3783`, full suite 397 passed, 0 errors, 0 xfailed locally (Windows,
+Python 3.13.7); recorded in `baseline.md`. CI (`9c9b053`) is committed but has not run on a hosted runner.
+
+**Done**
+- Pinned the legacy Flower batch digest `c159b6a4…802446e` as a test first (it was only a T1.4 probe) and
+  confirmed it passes on the unchanged code.
+- `coordinator/engine/randomness.py`: policies `round-v1` (legacy) and `batch-v2`, `batch_generator(purpose,
+  run seed, owner, position)`, `augment_by_position`. `RunSettings.randomness` (run config
+  `randomness-policy`, default `round-v1`, validated), so the manifest and its id record the policy; the
+  Flower `pyproject.toml` declares `round-v1` explicitly.
+- `turn_batches`: under `batch-v2` each batch is augmented with the generator of its absolute position;
+  under `round-v1` the legacy per-turn stream is unchanged. `owner_batches` sets the Institution's dropout
+  generator for each batch just before it is trained (`batch-v2` only).
+- `split_learning`: the Tail's `nn.Dropout` became `Dropout`, which takes an optional generator (unset it
+  is `nn.Dropout`; checkpoint keys unchanged); `Institution.use_dropout_generator`; `seeded()` holds a
+  process-wide lock around `fork_rng` + `manual_seed`.
+- Docs: DECISIONS entry, coordinator guide and README settings, CODEBASE row, baseline reference.
+
+**Exit check 1 (repeated sessions):** three full four-hospital, two-round sessions under `batch-v2`, each in
+its own state directory with its own coordinator store, give identical T1.2 training fingerprints over the
+final Backbone and every institution's Head, Tail and both optimizers (each Tail optimizer at step 4).
+Contrast: two `round-v1` sessions differ. Five consecutive fresh-process runs of these tests passed.
+
+**Exit check 2 (split assignments):** the actual augmented tensors of one uninterrupted assignment (cursor 1,
+5 batches, spanning epochs 0–2) equal those of the unequal splits (1, 4), (3, 2) and (2, 1, 2), each piece a
+separate assignment with its own round number; checked that the tensors really are augmented. Replay from a
+saved cursor after unrelated work, and a retry under another round number, give the same tensors. Under
+`round-v1` the same split does not reproduce (the reason for the new policy). Labels and batch order are
+the same under both policies. Dropout masks under `batch-v2` follow the position: equal for split and
+uninterrupted work, a different mask per batch.
+
+**Isolation:** building ComputePeers and Institutions and drawing from the process-wide generator in two
+other threads does not change a `batch-v2` owner's augmented batches or dropout outputs. Eight threads
+constructing models at once build identical models.
+
+**Mutation checks (all reverted):** no per-batch dropout generator → the dropout, isolation and repeated-
+session tests fail; per-round augmentation under `batch-v2` → all split, replay and retry tests fail;
+construction lock removed → the concurrent-construction test fails in 5 of 5 runs.
+
+**Tests**
+- `tests/unit/engine/test_randomness.py`: 13 passed; two new session tests passed.
+- Full suite: 412 passed, 0 errors, 0 xfailed. `ruff check` on changed files: one finding, `RUF007` on the
+  Tail's `zip(widths, widths[1:])`, present at HEAD.
+
+**Verified in-process only; waits for the multi-process Flower smoke (T0.8):** that SuperNodes in separate
+processes receive `randomness-policy` through `flwr run --run-config`, that repeated real Flower runs reach
+identical fingerprints over the HTTPS relay, and that the policy appears in the tracked run parameters.
+Separate processes no longer share a process-wide generator, so the in-process thread race does not apply
+there, but end-to-end equality is not yet shown. Cross-platform bit-equality (Windows vs the Linux CI job)
+is not claimed.
+
+**Next:** T2.1 sequential vs same-base synchronous averaging experiment.

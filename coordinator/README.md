@@ -80,7 +80,7 @@ Settings live in `[tool.flwr.app.config]` in `flower_app/pyproject.toml`:
 `num-institutions`, `num-rounds`, `batches-per-turn`, `turn-timeout`,
 `registration-timeout`, `relay-host`, `relay-port`, `relay-url`,
 `partition-seed`, `batch-size`, `augment`, `augment-jitter`, `noise-std`,
-`noise-seed`, `optimizer`, `learning-rate`, `weight-decay`, `lr-schedule`,
+`noise-seed`, `randomness-policy`, `optimizer`, `learning-rate`, `weight-decay`, `lr-schedule`,
 `lr-warmup`, `evaluation-split`, `evaluation-batch-size`,
 `final-evaluation-split`, `tracking`. They are explained in
 [`docs/coordinator_guide.md`](../docs/coordinator_guide.md), section 6.

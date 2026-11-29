@@ -9,8 +9,13 @@ from split_learning.backward import head_backward, tail_backward
 from split_learning.config import OptimizerFactory, SplitModelConfig, default_optimizer
 from split_learning.forward import HeadPass, LossFn, head_forward, tail_forward
 from split_learning.head import build_head
-from split_learning.tail import build_tail
-from split_learning.validation import PendingBatch, check_batch, check_exact, check_labels
+from split_learning.tail import Dropout, build_tail
+from split_learning.validation import (
+    PendingBatch,
+    check_batch,
+    check_exact,
+    check_labels,
+)
 
 
 @dataclass(frozen=True)
@@ -89,6 +94,12 @@ class Institution:
 
     def discard_pending(self) -> None:
         self._pending.clear()
+
+    def use_dropout_generator(self, generator: torch.Generator | None) -> None:
+        """Draw the Head's and Tail's dropout masks from `generator` (None: the process-wide generator)."""
+        for module in [*self.head.modules(), *self.tail.modules()]:
+            if isinstance(module, Dropout):
+                module.generator = generator
 
     def train(self, mode: bool = True) -> "Institution":
         self.head.train(mode)

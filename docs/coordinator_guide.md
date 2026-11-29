@@ -275,6 +275,7 @@ Settings are in `[tool.flwr.app.config]` in
 | `augment-jitter` | 0.2 | Colour jitter strength (0 = orientation only) |
 | `noise-std` | 0.15 | Gaussian noise std on Head activations (0 = no noise); chosen from the noise sweep |
 | `noise-seed` | 0 | Base seed for the noise |
+| `randomness-policy` | `round-v1` | How training randomness is drawn (`coordinator/engine/randomness.py`). `round-v1`: the legacy augmentation stream per turn, dropout from the process-wide generator. `batch-v2`: augmentation and dropout seeded by run seed, owner and batch position, so runs repeat exactly and split work reproduces the same transforms |
 | `optimizer` | `adamw` | Optimizer for Head, Tail and Backbone (`adamw`, `adam` or `sgd`) |
 | `learning-rate` | 0.001 | Base learning rate |
 | `weight-decay` | 0.0001 | Weight decay for that optimizer |
