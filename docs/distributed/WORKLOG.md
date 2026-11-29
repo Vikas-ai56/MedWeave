@@ -1178,3 +1178,81 @@ reviews; Docker Compose validation of the harness.
 
 **Next:** T4.1, the `ControlStore` contract with the in-memory store. The epoch fence is a
 learning-mode checkpoint. Then C3 on etcd, with the stubs namespaced.
+
+## 2026-11-30 — Control-store contract and in-memory store (T4.1)
+
+**Done**
+- `coordinator/control/`:
+  - `fence.py`: `Fence` (holder, generation, epoch, election revision), `FenceCheck`, and
+    `check_fence`, written by the project owner at the learning-mode checkpoint. Order: no leader,
+    then generation, then exact match.
+  - `records.py`: `ArtifactManifest` evidence, `Publication` (its content is its identity),
+    `VersionRecord`, `AttemptState`, `Verdict` / `Result`, `StaleLeader` / `NotEligible` /
+    `LeadershipHeld`.
+  - `rules.py`: pure checks for open_run, assign, abort, admit and publish, plus `outcome_of`.
+  - `store.py`: the `ControlStore` protocol.
+  - `memory.py`: `MemoryCluster` (shared state) and `InMemoryControlStore` (one client handle). The
+    fence check and the change run under one lock, and the revision rises once per applied write.
+- Reused: `RunManifest`, `Assignment`, `Contribution` (`contribution_id`, `content_digest`,
+  `next_cursor`) and `staging.Outcome`. `ControlStore.outcome` is a `staging.OutcomeSource`.
+- `tests/unit/control/contract.py`: `ControlStoreContract`, 40 backend-independent tests.
+  `test_memory_store.py` binds it to `MemoryCluster`, and C3 binds it to etcd unchanged (`contract.py`
+  SHA-256 `2cceff4e3714634a9f23063419338e52747fd51862e1f5c44b8c77c41176f012` as committed, from
+  `git show HEAD:tests/unit/control/contract.py | sha256sum`).
+- `tests/unit/control/test_fence.py`: 11 presented / current cases.
+- DECISIONS (T4.1), CODEBASE row, shared_interfaces §13.
+
+**Evidence (in memory; C3 must show the same against etcd)**
+- **Atomic publication.** One publish from v0 consumed hospital-a's and hospital-c's contributions
+  and recorded, as version 1:
+  - parent 0 and the publication id;
+  - the accepted attempts and consumed ids;
+  - the artifact manifest;
+  - cursors hospital-a 4 and hospital-c 4 (b and d stayed at 0).
+  The store revision rose by exactly 1.
+- **Race.** Two client handles published different contributions against the same parent behind a
+  barrier, over 5 rounds. Each round gave exactly one `RECORDED` and one `PARENT_MOVED`. The loser was
+  told the winning version, its owner's cursor did not move, and its contribution's outcome read
+  `aborted`. Versions 1–5 form one chain.
+- **Lost acknowledgement.** Retrying the committed request returned `ALREADY` with the original
+  version 1. The snapshot was identical (no version 2, cursor still 4, revision unchanged). It was still
+  `ALREADY` after another version had been published on top.
+- **Former leader.** hospital-a's lease was expired and hospital-c took over. hospital-a's still-open
+  handle was then refused with `SUPERSEDED` on open_run, assign, abort, admit, publish and resign, with
+  the snapshot unchanged each time. hospital-c then aborted, reassigned, admitted and published, and
+  hospital-a's handle read the new head.
+- **Other refusals,** each with the snapshot unchanged:
+  - no live leader gives `NO_LEADER`; a foreign generation gives `WRONG_GENERATION`; a re-elected
+    hospital's old fence gives `SUPERSEDED`;
+  - the witness is not eligible to lead;
+  - conflicting assignments and contributions give `CONFLICT`; superseded or aborted attempts give
+    `SUPERSEDED`;
+  - wrong epoch, base, cursor, manifest or attempt number give `REJECTED`, as do non-durable evidence
+    (two regions, a witness region, a repeated region, the wrong digest) and broken publications
+    (skipped version, accepted ≠ consumed, wrong or extra cursor, unadmitted, repeated contribution,
+    two contributions from one owner).
+- **Mutation check** (temporary stand-in, outside the repo). The suite caught each deliberately broken
+  behaviour with the intended tests: a fence that always holds (4 failures), a publish without
+  idempotency (1), and a publish that ignores the parent (2).
+
+**Tests**
+- Control: 51 passed (40 contract + 11 fence).
+- Full suite with `MEDWEAVE_ETCD_BIN` and `MEDWEAVE_ETCD_STUBS` set: 617 passed, 0 skipped. The three
+  live etcd tests ran and passed: C1 gRPC, C1 gateway and the C2 failover.
+- Ruff is clean on `coordinator/control` and `tests/unit/control`.
+
+**Invariant for C3:** compare the live leadership fence inside the same etcd transaction as the
+protected write, together with the mod revisions the rules read. A separate read leaves a window for
+leadership to change before the write lands.
+
+**Open points**
+- Same-base policy only (FedBuff needs its own base rule).
+- Whether a new leader may publish contributions admitted under an earlier epoch is left to C5.
+- The cohort floor belongs to T5.2.
+
+**Still pending:** AWS runs (G1 two-region smoke, ten regional paths, P1–P6); T0.8 multi-process
+Flower smoke; first hosted CI run (needs an authorized push); T0.5 approval; Member 1 and Member 3
+reviews; Docker Compose validation of the C2 harness.
+
+**Next:** C3, `EtcdControlStore` passing the same 40 contract tests on the C2 harness, with namespaced
+stubs.

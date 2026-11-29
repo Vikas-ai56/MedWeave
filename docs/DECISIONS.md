@@ -845,3 +845,90 @@ received tensor before using it. Senders and the wire format are unchanged.
   partitions (no 2+W vs 2 split). MedWeave coordinator failover (C3 / C5), the production epoch fence
   (T4.1 / C3, a learning-mode checkpoint) and model publication (three artifact regions plus a
   cohort) are separate gates.
+
+## [2026-11-30] Control-store contract: one fenced history, shared rules, one contract suite (T4.1)
+
+**Decision:**
+- **One history per run.** `ControlStore` (`coordinator/control/`) keeps one authoritative history per
+  run:
+  - `open_run` records version 0, with every participant's cursor at 0.
+  - Each `publish` adds one `VersionRecord`. That record holds the expected parent, the new version,
+    the accepted attempts, the consumed contribution ids, the artifact manifest and the affected owners'
+    cursors after it. All of it is written in one atomic step (one store revision).
+- **Every write is fenced.** The writes are `open_run`, `assign`, `abort`, `admit`, `publish` and
+  `resign`. Each presents the caller's `Fence` (holder, generation, epoch, election revision), which
+  `check_fence` compares with the live leader record in the same atomic step as the change. A stale
+  fence raises `StaleLeader` and writes nothing.
+- **Leadership.** Only hospitals are eligible. Each new leader record gets the next epoch and the
+  current store revision. Leases stay inside the backend.
+- **Results.** Writes return a `Result`, and only `RECORDED` changed anything.
+  - `ALREADY` is an identical retry, returning the recorded outcome. A publication's content is its
+    identity, so a retry after a lost acknowledgement finds the recorded version, even after the head
+    has moved on.
+  - `CONFLICT`, `SUPERSEDED`, `UNKNOWN`, `REJECTED` and `PARENT_MOVED` change nothing.
+- **Shared rules.** The decisions are pure functions over one run's state (`rules.py`). The in-memory
+  store applies them under one lock with the fence check. C3's etcd store will apply the same
+  functions to state read linearizably, then write in one transaction comparing the leader record and
+  the mod revisions it read.
+- **Contract suite.** One backend-independent suite (`tests/unit/control/contract.py`, 40 tests) is
+  bound to the in-memory backend now and to etcd in C3. A backend supplies only `connect()` (a client
+  handle) and `expire_leader()`.
+- **Bindings.** An admitted contribution must carry exactly the `Assignment` recorded for its task and
+  attempt. An assignment must carry the leader's epoch as its `lease_epoch`, the head as its base, and
+  the owner's committed cursor.
+- **Publication rules.** A publication may consume only admitted contributions trained from its
+  parent, at most one per owner, and must set each affected owner's cursor to that contribution's
+  `next_cursor`. Artifact evidence must name three distinct hospital regions (fixtures here; real
+  verification is C4).
+- **Outcomes.** `ControlStore.outcome` is a `staging.OutcomeSource`, so an owner settles its staged
+  Head and Tail from the authoritative record.
+
+**Why:**
+- **Atomicity.** Plan §3.1 has every assignment, abort, admission and commit compare the active
+  leader record in its transaction, and §3.2 commits parent, attempts, updates, manifest and cursors
+  together. A single atomic step per write is the only shape that survives a leader change between
+  check and write.
+- **Identity.** Making the publication's content its identity turns the lost-acknowledgement retry
+  into a lookup, not a second transition.
+- **Reads.** Reads are unfenced, so a deposed leader learns from the record what happened to its last
+  request. Its writes are refused.
+- **Pure rules.** These keep the two backends from drifting. The contract suite then checks the parts
+  the rules cannot: atomicity, fencing and races.
+
+**Rejected alternatives:**
+- **Checking the fence with a separate read before writing.** Leadership can change between the two.
+- **A new version for every publish call.** A retried request would create a second version and
+  advance a cursor twice.
+- **Raising on every refusal.** Refusals are normal outcomes for a coordinator: a moved parent or a
+  superseded attempt. Only a stale fence raises, because a deposed leader must stop.
+- **Separate per-backend test suites.** These drift. One suite subclassed per backend does not.
+
+**Risks / edge cases found:**
+- **Policy.** The rules assume same-base publication (sequential and synchronous averaging). FedBuff's
+  bounded staleness will need its own `base` rule.
+- **Earlier-epoch contributions.** A new leader may publish contributions admitted under an earlier
+  leader's epoch. Whether recovery should instead abort or re-admit such contributions is C5's
+  decision.
+- **Losing racer.** The losing publisher of a race leaves its attempt `admitted`, and its outcome reads
+  `aborted` (its base has passed). The attempt record is not rewritten.
+- **Cohort.** There is no cohort rule yet (provisional floor of two distinct owners for a degraded
+  window). It belongs to the policy layer (T5.2).
+- **Contract verification.** The suite was first run with a temporary fence stand-in outside the
+  repository. Three deliberately broken behaviours were each caught by the intended tests: a fence that
+  always holds (4 failures), a publish without idempotency (1), and a publish that ignores the parent
+  (2).
+
+**The epoch fence (written by the project owner):** `check_fence` returns `NO_LEADER` when no live
+record exists, then `WRONG_GENERATION` when the generations differ, then `SUPERSEDED` unless the
+presented fence equals the live record in all four fields, and otherwise `HOLDS`. It is an exact match,
+not "newer wins": a fence from the future is refused, and a re-elected hospital's old fence fails even
+though its holder matches. The 11 cases in `tests/unit/control/test_fence.py` fix this order.
+
+**Invariant carried into C3:** etcd must compare the live leadership fence *inside the same
+transaction* as the protected write. That means the leader record's key, its creation revision and
+its value (holder, generation, epoch), together with the mod revisions of every record the rules read.
+A separate read before the write would leave a window in which leadership changes before the write
+lands.
+
+**Scope of the evidence:** T4.1 is in-memory contract evidence. C3 must demonstrate the same
+behaviour against etcd by passing the same 40 contract tests unchanged.

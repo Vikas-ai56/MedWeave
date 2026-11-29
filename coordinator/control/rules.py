@@ -1,0 +1,213 @@
+"""The decisions behind every control write, as pure functions of one run's state.
+
+Each `check_*` returns a `Result` when the request must not change anything (a rejection, or the
+recorded outcome of an identical earlier request) and None when it may proceed. A backend reads the
+state, calls the check and applies the change in one atomic step together with the fence check: the
+in-memory store under its lock, the etcd store (C3) as one transaction comparing what it read.
+
+Policy assumed here (same-base publication, as in sequential and synchronous averaging): work is
+assigned from the head version, and a publication consumes only contributions trained from its
+parent. Bounded staleness (FedBuff) will relax `base == parent` in its own policy.
+"""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+
+from coordinator.control.fence import Fence
+from coordinator.control.records import (
+    MIN_ARTIFACT_REGIONS,
+    SETTLED,
+    AdmittedContribution,
+    ArtifactManifest,
+    AttemptRef,
+    AttemptState,
+    AttemptStatus,
+    Publication,
+    Result,
+    Verdict,
+    VersionRecord,
+)
+from coordinator.engine.manifest import Assignment, Contribution, RunManifest
+from coordinator.engine.staging import ABORTED, UNKNOWN, Outcome, committed
+
+
+@dataclass(frozen=True)
+class RunState:
+    manifest: RunManifest
+    versions: Mapping[int, VersionRecord]
+    attempts: Mapping[str, Mapping[int, AttemptState]]  # task id -> attempt -> state
+    contributions: Mapping[str, AdmittedContribution]  # contribution id -> admitted contribution
+    cursors: Mapping[str, int]  # owner -> committed sampler cursor
+
+    @property
+    def head(self) -> VersionRecord:
+        return self.versions[max(self.versions)]
+
+    def latest(self, task_id: str) -> AttemptState | None:
+        attempts = self.attempts.get(task_id, {})
+        return attempts[max(attempts)] if attempts else None
+
+
+def _no(verdict: Verdict, reason: str, **fields) -> Result:
+    return Result(verdict, reason, **fields)
+
+
+def durability_problem(artifact: ArtifactManifest, hospitals: Iterable[str]) -> str | None:
+    """Why `artifact` is not durable evidence: too few distinct hospital regions, or missing names."""
+    if not artifact.digest or not artifact.uri:
+        return "artifact needs a digest and a manifest name"
+    regions = set(artifact.regions)
+    if not regions <= set(hospitals):
+        return f"copies outside hospital regions: {sorted(regions - set(hospitals))}"
+    if len(regions) < MIN_ARTIFACT_REGIONS or len(regions) != len(artifact.regions):
+        return f"needs {MIN_ARTIFACT_REGIONS} distinct hospital regions, got {list(artifact.regions)}"
+    return None
+
+
+def check_open_run(existing: RunState | None, manifest: RunManifest, artifact: ArtifactManifest, hospitals: Iterable[str]) -> Result | None:
+    if existing is not None:
+        genesis = existing.versions[0]
+        if existing.manifest == manifest and genesis.artifact == artifact:
+            return _no(Verdict.ALREADY, "run already open", version=genesis)
+        return _no(Verdict.CONFLICT, "run id already open with a different manifest or initial artifact")
+    if not set(manifest.participants) <= set(hospitals):
+        return _no(Verdict.REJECTED, f"participants must be hospitals: {sorted(set(manifest.participants) - set(hospitals))}")
+    if problem := durability_problem(artifact, hospitals):
+        return _no(Verdict.REJECTED, problem)
+    return None
+
+
+def check_assign(state: RunState | None, fence: Fence, assignment: Assignment) -> Result | None:
+    if state is None:
+        return _no(Verdict.UNKNOWN, f"run {assignment.run_id} is not open")
+    recorded = state.attempts.get(assignment.task_id, {}).get(assignment.attempt)
+    if recorded is not None:
+        if recorded.assignment == assignment:
+            return _no(Verdict.ALREADY, "attempt already assigned", attempt=recorded)
+        return _no(Verdict.CONFLICT, "attempt already assigned with different content", attempt=recorded)
+    latest = state.latest(assignment.task_id)
+    if latest is not None and assignment.attempt < latest.assignment.attempt:
+        return _no(Verdict.SUPERSEDED, f"attempt {latest.assignment.attempt} is newer", attempt=latest)
+    if latest is not None and latest.status is AttemptStatus.COMMITTED:
+        return _no(Verdict.REJECTED, "task already committed", attempt=latest)
+    expected_attempt = 1 if latest is None else latest.assignment.attempt + 1
+    problems = [
+        (assignment.attempt != expected_attempt, f"attempt must be {expected_attempt}"),
+        (assignment.manifest_id != state.manifest.manifest_id, "manifest id does not match the run"),
+        (assignment.owner_id not in state.manifest.participants, "owner is not a participant"),
+        (assignment.provider_id not in state.manifest.participants, "provider is not a participant"),
+        (assignment.lease_epoch != fence.epoch, f"lease epoch must be the leader's epoch {fence.epoch}"),
+        (assignment.base_version != str(state.head.version), f"base must be the head version {state.head.version}"),
+        (assignment.sampler_cursor != state.cursors[assignment.owner_id], f"cursor must be the owner's committed {state.cursors[assignment.owner_id]}"),
+    ]  # fmt: skip
+    for failed, reason in problems:
+        if failed:
+            return _no(Verdict.REJECTED, reason)
+    return None
+
+
+def check_abort(state: RunState | None, ref: AttemptRef) -> Result | None:
+    recorded = None if state is None else state.attempts.get(ref.task_id, {}).get(ref.attempt)
+    if recorded is None:
+        return _no(Verdict.UNKNOWN, f"no attempt {ref}")
+    if recorded.status is AttemptStatus.ABORTED:
+        return _no(Verdict.ALREADY, "attempt already aborted", attempt=recorded)
+    if recorded.status is AttemptStatus.SUPERSEDED:
+        return _no(Verdict.SUPERSEDED, "a newer attempt was assigned", attempt=recorded)
+    if recorded.status is AttemptStatus.COMMITTED:
+        return _no(Verdict.REJECTED, "attempt already committed", attempt=recorded)
+    return None
+
+
+def check_admit(state: RunState | None, contribution: Contribution, evidence: ArtifactManifest, hospitals: Iterable[str]) -> Result | None:
+    assignment = contribution.assignment
+    if state is None:
+        return _no(Verdict.UNKNOWN, f"run {assignment.run_id} is not open")
+    admitted = state.contributions.get(contribution.contribution_id)
+    if admitted is not None:
+        recorded = state.attempts[assignment.task_id][assignment.attempt]
+        if admitted.contribution == contribution and admitted.evidence == evidence:
+            return _no(Verdict.ALREADY, "contribution already admitted", attempt=recorded, outcome=outcome_of(state, contribution.contribution_id))
+        return _no(Verdict.CONFLICT, "contribution id already admitted with different content", attempt=recorded)
+    recorded = state.attempts.get(assignment.task_id, {}).get(assignment.attempt)
+    latest = state.latest(assignment.task_id)
+    if recorded is None:
+        if latest is not None and assignment.attempt < latest.assignment.attempt:
+            return _no(Verdict.SUPERSEDED, f"attempt {latest.assignment.attempt} is newer", attempt=latest)
+        return _no(Verdict.UNKNOWN, f"no authorized attempt {assignment.task_id}/{assignment.attempt}")
+    if recorded.assignment != assignment:
+        return _no(Verdict.CONFLICT, "contribution is not bound to the authorized assignment", attempt=recorded)
+    if recorded.status in SETTLED:
+        return _no(Verdict.SUPERSEDED, f"attempt is {recorded.status}", attempt=recorded)
+    if assignment.base_version != str(state.head.version):
+        return _no(Verdict.SUPERSEDED, f"trained from {assignment.base_version}, head is {state.head.version}", attempt=recorded)
+    if not 0 < contribution.steps <= assignment.work_budget:
+        return _no(Verdict.REJECTED, f"steps {contribution.steps} outside 1..{assignment.work_budget}")
+    if evidence.digest != contribution.shared_digest:
+        return _no(Verdict.REJECTED, "evidence is not for this contribution's shared update")
+    if problem := durability_problem(evidence, hospitals):
+        return _no(Verdict.REJECTED, problem)
+    return None
+
+
+def check_publish(state: RunState | None, publication: Publication, hospitals: Iterable[str]) -> Result | None:
+    if state is None:
+        return _no(Verdict.UNKNOWN, f"run {publication.run_id} is not open")
+    for record in state.versions.values():
+        if record.publication_id == publication.publication_id:
+            return _no(Verdict.ALREADY, "publication already committed", version=record)
+    head = state.head.version
+    if publication.parent_version != head:
+        return _no(Verdict.PARENT_MOVED, f"expected parent {publication.parent_version}, head is {head}", version=state.head)
+    if publication.new_version != head + 1:
+        return _no(Verdict.REJECTED, f"new version must be {head + 1}")
+    if not publication.consumed or len(set(publication.consumed)) != len(publication.consumed):
+        return _no(Verdict.REJECTED, "consumed contributions must be non-empty and distinct")
+    used = []
+    for contribution_id in publication.consumed:
+        admitted = state.contributions.get(contribution_id)
+        if admitted is None:
+            return _no(Verdict.REJECTED, f"{contribution_id} is not admitted")
+        assignment = admitted.contribution.assignment
+        if state.attempts[assignment.task_id][assignment.attempt].status is not AttemptStatus.ADMITTED:
+            return _no(Verdict.REJECTED, f"{contribution_id} is no longer waiting for publication")
+        if assignment.base_version != str(head):
+            return _no(Verdict.REJECTED, f"{contribution_id} was trained from {assignment.base_version}, not the parent")
+        used.append(admitted.contribution)
+    if sorted(publication.accepted) != sorted(AttemptRef(c.assignment.task_id, c.assignment.attempt) for c in used):
+        return _no(Verdict.REJECTED, "accepted attempts must be exactly the consumed contributions' attempts")
+    owners = [c.assignment.owner_id for c in used]
+    if len(set(owners)) != len(owners):
+        return _no(Verdict.REJECTED, "one contribution per owner per version")
+    expected = {c.assignment.owner_id: c.next_cursor for c in used}
+    if dict(publication.cursors) != expected or len(publication.cursors) != len(expected):
+        return _no(Verdict.REJECTED, f"cursors must be {sorted(expected.items())}")
+    for c in used:
+        if state.cursors[c.assignment.owner_id] != c.assignment.sampler_cursor:
+            return _no(Verdict.REJECTED, f"{c.assignment.owner_id}'s cursor moved since its assignment")
+    if problem := durability_problem(publication.artifact, hospitals):
+        return _no(Verdict.REJECTED, problem)
+    return None
+
+
+def outcome_of(state: RunState | None, contribution_id: str, base_version: str | None = None) -> Outcome:
+    """The authoritative outcome of a contribution, as `staging` settles it.
+
+    Committed once a published version consumed it. Aborted if its attempt was aborted or
+    superseded, or if the head has moved past its base without it (same-base publication can no
+    longer accept it). Unknown otherwise.
+    """
+    if state is None:
+        return UNKNOWN
+    for record in state.versions.values():
+        if contribution_id in record.consumed:
+            return committed(record.version)
+    _, task_id, attempt = contribution_id.rsplit("/", 2)
+    recorded = state.attempts.get(task_id, {}).get(int(attempt))
+    if recorded is not None:
+        if recorded.status in (AttemptStatus.ABORTED, AttemptStatus.SUPERSEDED):
+            return ABORTED
+        base_version = recorded.assignment.base_version
+    if base_version is not None and state.head.version > int(base_version):
+        return ABORTED
+    return UNKNOWN

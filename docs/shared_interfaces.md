@@ -230,3 +230,22 @@ integration, for the distributed path only: the Flower path keeps the relay payl
   otherwise, before any cached reply).
 - The provider (`coordinator/transport/server.py`) replays an identical resend from its cache, never
   runs a completed step twice, and keeps that guarantee while the attempt is open in its process.
+
+## 13. Control-store contract (distributed path)
+
+Member 2's coordination track (T4.1), behind the Phase 4 proposal; the Flower path does not use it.
+
+- One authoritative history per run: version 0 from `open_run`, then one `VersionRecord` per
+  publication naming its parent, the accepted attempts, the consumed contribution ids
+  (`run/task/attempt`), the artifact manifest and the affected owners' cursors after it, written in
+  one atomic step.
+- Only hospitals may hold MedWeave leadership. Every write presents the leader's `Fence` and is
+  checked against the live leader record in the same atomic step; a stale fence raises `StaleLeader`
+  and writes nothing.
+- Writes return a `Result`; only `RECORDED` changed state. An identical retry returns `ALREADY` with
+  the recorded outcome; conflicting content, a superseded attempt or a moved parent change nothing.
+- A contribution is admitted only for the exact `Assignment` recorded for its task and attempt, with
+  evidence of its shared update in three distinct hospital regions (verified by C4).
+- `ControlStore.outcome(contribution_id, base_version)` is a `staging.OutcomeSource`: owners settle
+  staged private checkpoints from it.
+- Source: `coordinator/control/`; contract tests: `tests/unit/control/contract.py`.

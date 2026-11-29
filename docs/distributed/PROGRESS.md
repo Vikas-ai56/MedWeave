@@ -5,12 +5,16 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T4.1** — `ControlStore` protocol, `InMemoryControlStore` and shared contract tests: leader record
-and epoch fence, assignment, admission, atomic commit of parent / attempts / updates / manifest /
-cursors, and outcomes. The production epoch fence (what every transaction compares) is a learning-mode
-checkpoint: scaffold it and ask for the lines. C3 then runs the same contract on etcd through the C1
-stubs, regenerated under a MedWeave package path (top-level `etcd` collides with `python-etcd`) and
-committed like the split-step stubs, against the C2 five-voter harness. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+**C3** — `EtcdControlStore` passing the T4.1 contract suite (`tests/unit/control/contract.py`, 40
+tests) unchanged, against the C2 five-voter harness:
+- lease-bound leader record, epoch from a durable counter, election revision = creation revision;
+- the same `rules.py` checks over linearizable reads.
+- **Invariant:** every protected write is one etcd transaction that compares the live leadership fence
+  (the leader key's creation revision and its holder / generation / epoch value) *and* the mod revisions
+  of the records the rules read. A separate read before the write would leave a window for leadership to
+  change.
+- C1 stubs regenerated under a MedWeave package path (top-level `etcd` collides with `python-etcd`) and
+  committed like the split-step stubs, with pinned digests and one regeneration command. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
@@ -61,7 +65,7 @@ committed like the split-step stubs, against the C2 five-voter harness. T2.1 res
 |---|---|---|---|---|
 | ★C1 | Spike: etcd client from Python (generated bindings / gateway / Go adapter) | done | this commit | selected: stubs generated from etcd v3.6.17 protos on the existing grpcio 1.85.4 / protobuf 6.33.6 pins (DECISIONS); disposable single-member etcd 3.6.17 windows-amd64; stale-coordinator rejection (record and Election API) and watch resume passed on generated gRPC and gateway JSON under Python 3.13.7 and 3.14.6: stale fence `succeeded=false`, protected value and store revision unchanged, B's write lands; resume from last revision + 1 delivered exactly the missed changes; compacted resume canceled with `compact_revision`; 5 runs, 250 checks, 0 failed; etcd3 0.12.0 fails to import on protobuf 6; etcd3gw 2.8.0 drops compaction cancels; Go adapter assessed, not exercised (no toolchain); Linux and five voters not yet run; full suite 560 passed, 2 skipped |
 | ★C2 | Local five-voter etcd harness | done | this commit | native loopback processes (Docker Compose pending: no engine here); 5 distinct voting members, one cluster ID, all agree on the leader; marker 1 committed; current leader + one other killed with membership kept; with exactly 3 alive a new leader (term 3) was observed 0.99–1.61 s after both exited and marker 2 committed 1–7 ms later; both markers linearizable on the survivors; the 2 restarted on their original data dirs and member IDs and all 5 converged 1.05–1.16 s after the restart; 6 runs, 72 checks, 0 failed; startup failure and timeout clean up only harness processes and dirs (offline tests); loopback only, local test tuning (heartbeat 100 ms, election 1000 ms); full suite with live etcd tests 566 passed, 0 skipped (563 passed, 3 skipped without the env vars) |
-| ★T4.1 | `ControlStore` protocol, in-memory store, shared contract tests | todo | | |
+| ★T4.1 | `ControlStore` protocol, in-memory store, shared contract tests | done | this commit | in-memory contract evidence only (C3 must show the same on etcd): one fenced history per run; a publication records parent, version, accepted attempts, consumed contributions, artifact manifest and cursors in one write (+1 revision); two publishers racing on one parent: exactly one transition in each of 5 rounds, the loser advanced nothing; a retry after a lost ack returned the original version with an identical snapshot (no second version or cursor advance), also after the head moved on; a former leader that stays connected is refused on all 6 writes with state unchanged while the successor writes; only hospitals lead; check_fence written by the project owner (11 cases); 40 shared contract tests + 11 fence tests = 51 passed; mutation check: 3 deliberately broken behaviours each caught; full suite with live etcd 617 passed, 0 skipped (3 live tests ran) |
 | C3 | `EtcdControlStore` passing the contract tests | todo | | |
 | C4 | Content-addressed artifact store (local, then S3) | todo | | |
 | T4.2 | Cursor-driven session driver | todo | | |

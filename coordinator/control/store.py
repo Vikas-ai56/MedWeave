@@ -1,0 +1,65 @@
+"""The control-store contract both backends implement: in memory (T4.1) and etcd (C3).
+
+Writes take the caller's `Fence` and check it against the live leader record in the same atomic step
+as the change; a stale fence raises `StaleLeader` and writes nothing. Domain outcomes come back as a
+`Result`: only `Verdict.RECORDED` changed anything. Every other verdict, including an identical
+retry (`ALREADY`, which returns the recorded outcome), leaves the store exactly as it was.
+
+Reads are authoritative (linearizable in etcd) and unfenced, so a former leader can still learn what
+happened to its last request. `outcome` has the `staging.OutcomeSource` signature, so an owner settles
+its staged private checkpoint directly from the store.
+
+Leases are a backend concern: the etcd store keeps its leader lease alive; the contract only sees a
+leader record that exists or does not.
+"""
+
+from typing import Any, Protocol
+
+from coordinator.control.fence import Fence
+from coordinator.control.records import (
+    ArtifactManifest,
+    AttemptRef,
+    AttemptState,
+    Publication,
+    Result,
+    VersionRecord,
+)
+from coordinator.engine.manifest import Assignment, Contribution, RunManifest
+from coordinator.engine.staging import Outcome
+
+
+class ControlStore(Protocol):
+    # leadership
+    def acquire_leadership(self, candidate_id: str) -> Fence: ...  # NotEligible, LeadershipHeld
+
+    def resign(self, fence: Fence) -> None: ...  # StaleLeader
+
+    def leader(self) -> Fence | None: ...
+
+    # fenced writes
+    def open_run(self, fence: Fence, manifest: RunManifest, artifact: ArtifactManifest) -> Result: ...
+
+    def assign(self, fence: Fence, assignment: Assignment) -> Result: ...
+
+    def abort(self, fence: Fence, run_id: str, attempt: AttemptRef) -> Result: ...
+
+    def admit(self, fence: Fence, contribution: Contribution, evidence: ArtifactManifest) -> Result: ...
+
+    def publish(self, fence: Fence, publication: Publication) -> Result: ...
+
+    # authoritative reads
+    def run(self, run_id: str) -> RunManifest | None: ...
+
+    def head(self, run_id: str) -> VersionRecord | None: ...
+
+    def version(self, run_id: str, version: int) -> VersionRecord | None: ...
+
+    def cursor(self, run_id: str, owner_id: str) -> int | None: ...
+
+    def attempt(self, run_id: str, attempt: AttemptRef) -> AttemptState | None: ...
+
+    def outcome(self, contribution_id: str, base_version: str) -> Outcome: ...
+
+    def snapshot(self) -> dict[str, Any]:
+        """Every authoritative record and the store revision, for "nothing changed" comparisons."""
+        ...
