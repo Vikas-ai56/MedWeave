@@ -27,6 +27,9 @@ from coordinator.engine.manifest import ID_SEPARATOR, Assignment
 from coordinator.transport import split_step_pb2 as pb
 
 PROTOCOL = pb.DESCRIPTOR.package
+DEFAULT_MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
+MESSAGE_OVERHEAD_BYTES = 64 * 1024  # identity and framing around the payload
+MAX_MESSAGE_BYTES = DEFAULT_MAX_PAYLOAD_BYTES + MESSAGE_OVERHEAD_BYTES  # gRPC limit on both ends
 _WIRE_FLOAT32 = np.dtype("<f4")
 
 

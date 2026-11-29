@@ -616,3 +616,67 @@ check` clean on the new files.
 **Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
 
 **Next:** T3.3 owner client: persistent channel, deadlines, finite jittered resend.
+
+## 2026-11-29 — Owner-side split-step client (T3.3)
+
+**Done**
+- **`coordinator/transport/client.py`:**
+  - `SplitStepClient` holds one channel and one generated stub per provider, shared by every step and
+    attempt. `connect(target)` opens it without TLS (T3.4), and `close` or the context manager closes
+    it.
+  - `attempt(assignment)` gives an `AttemptClient`. It sends F0 B0 F1 B1 … in order, applies
+    `perturb` once, builds each `StepRequest` once and decodes the reply.
+  - `send` runs the retry loop. `RetryPolicy` defaults: `max_sends` 4, `step_deadline` 30 s,
+    `rpc_timeout` 10 s, `initial_backoff` 0.2 s, `multiplier` 2, `max_backoff` 2 s, full jitter.
+  - Only `UNAVAILABLE` and `DEADLINE_EXCEEDED` are resent. Each send's timeout and each pause are cut
+    to the remaining budget, and gRPC transparent retries are off.
+  - `StepFailed` carries the key, last status, sends and `may_have_run`. After it, the attempt sends
+    nothing more.
+  - The clock, sleep and jitter source can be injected.
+- **Contract:** the message-size constants moved from `server.py` to `contract.py` so both ends share
+  them without the owner importing the server.
+- **Docs:** retry limits in `protos/README.md`, CODEBASE, `coordinator/README.md`, DECISIONS.
+
+**Measured** (loopback, `venv/`, 16 torch threads, B = 64, 35 steps after 5 warm-up, real client and
+server): Forward p50 37.4 ms, p95 55.9 ms, max 86.7 ms; Backward p50 36.1 ms, p95 64.7 ms, max 68.3
+ms. This is indicative only. T3.7 measures relay vs direct properly, and P5 the WAN links.
+
+**Tests** (`tests/unit/transport/test_owner_client.py`, 18 passed)
+- **Lost Backward reply**, real `SplitStepClient` + generated stub + local gRPC server. A lossy
+  servicer runs the step on the T3.2 provider, then loses the reply. Two variants:
+  - aborted with `UNAVAILABLE`;
+  - held for 1.5 s, past the 1 s RPC timeout, giving `DEADLINE_EXCEEDED`.
+
+  In both, the client resent automatically: the server saw Backward deliveries `[1, 2]`, identical
+  apart from `delivery`. Compute calls were `['forward', 'backward']`. The returned gradient equals a
+  reference peer's, and the peer's Backbone + AdamW fingerprint equals one execution.
+- **Resent Forward:** after a lost reply, `perturb` ran once (a fresh random draw each call) and the
+  request was built once. Both sends carried the same tensor message.
+- **Channel reuse:** one `insecure_channel` and one `SplitStepStub` for four steps of attempt 1 and a
+  step of reassigned attempt 2. After `close`, a call fails with "closed channel".
+- **Fake clock and jitter:**
+  - Six permanent statuses stop after one send, with no sleep, `may_have_run` false, and a halted
+    attempt that sends nothing more.
+  - A refusal after a lost send reports `may_have_run` true.
+  - Four `UNAVAILABLE` stop at the send limit: deliveries 1–4, one logical request, sleeps 0.05 /
+    0.1 / 0.15 (half of the caps 0.1 / 0.2 / 0.3), and the failure names run-1/r1-inst-1/1 sequence
+    0 FORWARD.
+  - Transient errors then an answer complete the step, and the attempt moves on.
+  - The deadline runs out during backoff: one send at 0.6 s, a 1.0 s pause cut to 0.4 s, then
+    `StepFailed` "step deadline passed" with `DEADLINE_EXCEEDED`.
+  - Send timeouts are capped by the remaining budget: 0.6 / 0.45 / 0.05.
+  - A reply for another step is refused.
+  - Out-of-order calls are refused without sending.
+  - The policy is validated.
+- **Mutation checks** (throwaway pytest plugins, not committed):
+  - With nothing resendable, the lost-reply and resent-Forward tests fail ("refused … last status
+    UNAVAILABLE / DEADLINE_EXCEEDED").
+  - With resends that keep `delivery`, they fail at the send limit, because each copy looks like the
+    first delivery and its reply is lost again.
+- **Transport suite:** 105 passed (18 client, 75 server, 12 contract).
+- **Full suite:** 524 passed.
+- **Ruff:** clean on all changed Python files.
+
+**Still pending:** T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push).
+
+**Next:** T3.4 per-site mutual TLS bound to the assignment.

@@ -109,6 +109,36 @@ mid-turn checkpoint. A process refuses to reopen an attempt it has already serve
 gRPC itself rejects a message above `max_message_bytes` (payload limit + 64 KiB) with
 `RESOURCE_EXHAUSTED` before the provider sees it.
 
+### Owner retry policy (T3.3)
+
+`coordinator/transport/client.py` holds one channel and one generated stub per provider. It reuses
+them for every Forward and Backward, across attempts, and closes the channel when the client closes.
+
+- **Each step is built once.** The noise is applied and the tensor encoded into one `StepRequest`.
+  A resend raises `delivery` and nothing else: operation key, base version, tensor metadata, digest
+  and payload bytes stay the same.
+- **Only `UNAVAILABLE` and `DEADLINE_EXCEEDED` are resent.** Every other status stops the step at
+  once. gRPC's transparent retries are off (`grpc.enable_retries = 0`), so every send is counted.
+- **Each step is bounded twice:** by `max_sends`, and by `step_deadline` on a monotonic clock. Each
+  send's timeout is `min(rpc_timeout, remaining)`.
+- **Backoff is full jitter:** a draw in `[0, cap]`, where
+  `cap = min(max_backoff, initial_backoff × multiplier^(sends − 1))`. The pause is also cut to the
+  remaining budget.
+
+| `RetryPolicy` | Default | Note |
+|---|---|---|
+| `max_sends` | 4 | first send plus up to 3 resends |
+| `step_deadline` | 30 s | whole step, first send to last answer |
+| `rpc_timeout` | 10 s | per send; loopback Forward/Backward at B = 64 take about 40 ms (p50), at most 87 ms |
+| `initial_backoff`, `multiplier`, `max_backoff` | 0.2 s, 2, 2 s | caps 0.2, 0.4, 0.8 s |
+
+The timeouts are placeholders until the WAN measurements (T3.7, P5) set them per link and step kind.
+
+When a step fails, `StepFailed` carries the operation key, the last status, the number of sends and
+`may_have_run`. That flag becomes true once any send ended without an answer, or the answer was
+unusable. After a failure the attempt sends nothing more: the client does not advance to the next
+step and never opens a replacement attempt. The control plane settles whether the step ran.
+
 ### Compatibility
 
 Field numbers are never reused. Adding fields or enum values is compatible. Changing a field's meaning

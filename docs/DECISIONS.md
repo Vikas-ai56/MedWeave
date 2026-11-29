@@ -529,3 +529,45 @@ regenerating and re-checking that its protobuf and grpcio floors stay at or belo
 - The set of attempts a process has served grows by one entry per attempt.
 - gRPC rejects messages over its configured limit with `RESOURCE_EXHAUSTED` before the provider's own
   checks run.
+
+## [2026-11-29] Owner client: what is resent, for how long, and what happens after (T3.3)
+**Decision:**
+- **One request per step.** `SplitStepClient` keeps one channel and one stub per provider. Each
+  logical step is perturbed and encoded once into a `StepRequest`. A resend is `contract.resend` of
+  it, so only `delivery` changes.
+- **Retry policy.** Only `UNAVAILABLE` and `DEADLINE_EXCEEDED` are resent. Each step is bounded by
+  `max_sends` (4) and `step_deadline` (30 s, monotonic clock). A send's timeout is
+  `min(rpc_timeout = 10 s, remaining)`. The backoff is full jitter with a cap of
+  `min(2 s, 0.2 s × 2^(n−1))`, cut to the remaining budget. gRPC transparent retries are off.
+- **After a failure.** `StepFailed` carries the key, last status, sends and `may_have_run`. The
+  `AttemptClient` then stops for good, and the client has no way to open a replacement attempt.
+
+**Why:**
+- *Resending is safe.* T3.2 answers an identical resend from its cache, so the owner never needs to
+  know whether a step ran. It must not rebuild the request, though: a second noise draw would be a
+  conflict (`ALREADY_EXISTS`).
+- *Which statuses.* Only the two transport-level statuses are worth resending. Every other status is
+  the provider's considered answer, and resending would get the same answer.
+- *Two bounds.* A send limit alone could stretch a step by many long timeouts. A deadline alone could
+  hammer a fast-failing link. Full jitter spreads resends when many owners lose a link together.
+- *Turning off gRPC's own retries* makes `max_sends` exact.
+- *Stopping after a failure.* A step whose outcome is unknown cannot be followed by the next one: the
+  Backbone may or may not have stepped. Only the control plane can settle that (T4.2/C5), by reading
+  the provider's state or fencing a new attempt.
+
+**Rejected alternatives:**
+- gRPC's built-in retry policy (service config): its attempt count and backoff are not visible per
+  step, it cannot report `may_have_run`, and it is harder to test on a fake clock.
+- Resending every status except `INVALID_ARGUMENT`: `FAILED_PRECONDITION` and `ALREADY_EXISTS` are
+  final for an attempt.
+- Rebuilding the request on each try: it draws new noise.
+- Exponential backoff without jitter: synchronised resends.
+
+**Risks / edge cases found:**
+- The defaults are placeholders against a loopback measurement (Forward and Backward at B = 64 take
+  about 40 ms at p50, at most 87 ms). T3.7 and P5 set real per-link deadlines.
+- A reply held past the RPC timeout still reaches the provider's cache, and the resend gets the cached
+  reply. This is tested with a held reply.
+- `UNAVAILABLE` can also mean the request never left the owner. It is still counted as "may have
+  run", which errs towards asking the control plane.
+- The channel has no TLS until T3.4.

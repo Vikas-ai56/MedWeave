@@ -52,6 +52,8 @@ from coordinator.engine.manifest import Assignment, RunManifest
 from coordinator.transport import split_step_pb2 as pb
 from coordinator.transport import split_step_pb2_grpc as pb_grpc
 from coordinator.transport.contract import (
+    DEFAULT_MAX_PAYLOAD_BYTES,
+    MAX_MESSAGE_BYTES,
     OperationKey,
     decode_tensor,
     operation_key,
@@ -59,8 +61,6 @@ from coordinator.transport.contract import (
 )
 from split_learning.compute_peer import BackboneUpdate, ComputePeer
 
-DEFAULT_MAX_PAYLOAD_BYTES = 4 * 1024 * 1024
-MESSAGE_OVERHEAD_BYTES = 64 * 1024  # identity and framing around the payload
 _FLOAT32_BYTES = 4
 
 
@@ -275,7 +275,7 @@ def start_server(
     peer: SplitStepPeer,
     address: str = "127.0.0.1:0",
     max_workers: int = 4,
-    max_message_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES + MESSAGE_OVERHEAD_BYTES,
+    max_message_bytes: int = MAX_MESSAGE_BYTES,
 ) -> tuple[grpc.Server, int]:
     """Start serving `peer` without TLS (local use until T3.4) and return the server and its port."""
     limits = [("grpc.max_receive_message_length", max_message_bytes), ("grpc.max_send_message_length", max_message_bytes)]
