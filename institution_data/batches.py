@@ -86,13 +86,22 @@ def round_cursor(round_number: int, num_batches: int) -> int:
 
 
 def training_loader_at(
-    dataset: ImageLabelDataset, batch_size: int, seed: int, cursor: int, num_batches: int
+    dataset: ImageLabelDataset,
+    batch_size: int,
+    seed: int,
+    cursor: int,
+    num_batches: int,
+    generator: torch.Generator | None = None,
 ) -> DataLoader:
-    """The `num_batches` batches starting at stream position `cursor`."""
+    """The `num_batches` batches starting at stream position `cursor`.
+
+    Each iteration draws a worker base seed from `generator`, or from the process-wide generator when it
+    is None. The order never depends on it; pass one to leave the process-wide stream untouched.
+    """
     if cursor < 0:
         raise ValueError(f"sampler cursor must be >= 0, got {cursor}")
     sampler = TurnBatchSampler(len(dataset), batch_size, seed, cursor, num_batches)
-    return DataLoader(dataset, batch_sampler=sampler, collate_fn=keep_batch)
+    return DataLoader(dataset, batch_sampler=sampler, collate_fn=keep_batch, generator=generator)
 
 
 def training_loader(

@@ -1769,3 +1769,147 @@ with fresh serving state, and unproven pending and archived files are quarantine
 G2 stays open.
 
 **Next:** T5.1, owner/provider slot reservation with a common lease.
+
+## 2026-11-30 — Owner and provider slots under one lease; four owners overlap in process (T5.1)
+
+**Done**
+- `coordinator/control/slots.py`: `Role`, `Slot`, `Lease`, `LeaseCheck` and `check_lease` (the
+  project owner's lease rule), plus `MemorySlotLedger` (reserve / renew / release / complete,
+  `holder`, `live`, `snapshot`) on an injected clock.
+- `coordinator/session/concurrent.py`: `round_assignments` and `run_concurrently`.
+- `coordinator/session/hospital.py`: `batches-started` / `batches-finished` and `provider-step`
+  events on `time.monotonic()`.
+- `SessionDriver.next_attempt` is now public.
+- **Tests:**
+  - `tests/unit/control/test_slots.py` (15): 9 `check_lease` cases and 6 ledger tests, including a
+    16-thread contention test that now fails if any thread raises.
+  - `tests/unit/session/test_concurrency.py` (2): the four-way overlap and the expiry race.
+- `session_world`: `plan(rounds, budget)`, `build_world(..., budget=)`, `isolated_attempt` and
+  `FakeClock`.
+- Fix found by the full suite: under batch-v2 the training loader draws from its own generator
+  (`training_loader_at(..., generator)`, `turn_batches`). Regression test in
+  `tests/unit/engine/test_randomness.py`.
+
+**Commands**
+- Targeted: `venv/Scripts/python.exe -m pytest tests/unit/control/test_slots.py
+  tests/unit/session/test_concurrency.py -q -s`.
+- Full: `MEDWEAVE_ETCD_BIN=... venv/Scripts/python.exe -m pytest tests -q -rf --tb=long`. Complete
+  output and exit status are in `.medweave_local/logs/` (untracked); the file name is in
+  `.medweave_local/logs/latest-t5.1`.
+
+**Evidence: in-process G3 concurrency (local evidence only; not the G3 gate)** (one process, four hospitals, real loopback mutual TLS,
+batch-v2, 4 batches per owner, memory control store; ring inst-1 → inst-2 → inst-3 → inst-4 → inst-1,
+owner → provider, all from v0)
+- **Four-owner overlap.** This is the run after the fix, on one monotonic clock, in ms relative to the
+  first owner's first batch:
+
+| Owner task | Batch work start | Batch work finish |
+|---|---|---|
+| r1-inst-1 | 0.3 | 209.4 |
+| r1-inst-2 | 0.4 | 245.9 |
+| r1-inst-3 | 0.0 | 209.8 |
+| r1-inst-4 | 1.2 | 210.6 |
+
+  The latest start (1.2) precedes the earliest finish (209.4): all four owners were in batch work
+  together for **208.2 ms**. Every owner completed its training and its lease (4/4 `COMPLETED`). A
+  barrier aligns the starts after every provider has opened its attempt; the overlap after it is real
+  batch work. An earlier passing run, before the fix, gave 336.2 ms with the same fingerprints.
+- **Per-site capacity:**
+  - Each site provided for exactly one attempt and ran all 8 of its steps (4 Forward + 4 Backward):
+    - inst-1: 55.9–201.2 ms
+    - inst-2: 56.4–200.6 ms
+    - inst-3: 55.8–240.6 ms
+    - inst-4: 57.2–201.4 ms
+
+    Each site's provider-step interval overlaps its own owner's batch work, so every site trained
+    its own private layers while serving another owner's Backbone.
+  - 40 ledger samples were taken at every batch and provider-step event. Every sample held at most
+    one lease per slot, with both slots of each lease. 39 held all 8 slots under 4 distinct leases;
+    the last came after some leases had completed.
+  - A fifth reservation during the run (inst-1 owner + inst-3 provider) was `BUSY`.
+  - After the run no slot was held and all 4 leases had completed.
+- **Isolated references.** Each attempt was compared with the same assignment trained alone in process
+  from the same starting state (fresh private state, v0 Backbone), by fingerprints of private state
+  and Backbone update:
+  - r1-inst-1: `46f781ec42e7` / `53236cd402a6`
+  - r1-inst-2: `c765044da1af` / `96176958eb73`
+  - r1-inst-3: `3136f7cc03a8` / `f3393fe1097b`
+  - r1-inst-4: `9cde9a0025bc` / `39de8a8fe21c`
+
+  All four are equal for the owner's reported digest, its staged file and the provider's update. The
+  four attempts stayed open in the store; nothing was published (aggregation is T5.2).
+- **Expiry race** (`FakeClock`, real hospitals):
+  - A (r1-inst-1/1) reserved both slots, trained, staged and produced its update; its lease lapsed
+    before it reported.
+  - B (attempt 2) reclaimed both slots: the store superseded A, the provider opened B, and B trained
+    and staged.
+  - A's late renew, release and complete were each `REFUSED` (superseded, superseded); A could not
+    collect the provider's update ("not the attempt open"); its offer was refused (`SUPERSEDED`).
+  - Ledger and control snapshots were unchanged; B kept both slots, its open provider attempt and its
+    staged digest; A never completed.
+  - B completed and was published (v1). Settlement discarded A's staged state and promoted B's. B's
+    private state and Backbone equal its isolated reference.
+- **Ledger cases** (fake clock): both slots or neither; owner and provider roles independent per site
+  (the full ring fits, a fifth does not); renewal extends; an expired lease cannot renew; release and
+  complete work once; 16 contending threads never shared a slot (4 granted, 8 distinct slots, no
+  thread errors).
+
+**Full-suite failure, traced and fixed: a random-stream race in model construction**
+- **Failure.** The first full run (`.medweave_local/logs/full-suite-t5.1-20261130T183314.log`: 1
+  failed, 781 passed, exit status 1) failed
+  `tests/unit/session/test_concurrency.py::test_four_owners_overlap_in_the_ring_within_capacity`
+  at line 99. Attempt r1-inst-2's reported private digest equalled its staged digest (`37a3748f…`)
+  but not the isolated reference (`ef83caea…`). The traceback is kept in that log and in
+  `.medweave_local/logs/t51-diag/run12.log`.
+- **Reproduction** (`.medweave_local/logs/t51-diag/`):
+  - the test alone at default threads passed 15/15;
+  - with one or two torch threads it failed 1/3, 1/8 and 1/8;
+  - a standalone script running the ring and its references failed 10/40 trials at one thread.
+  - Each failure hit one attempt, both private state and update.
+- **Narrowing:**
+  - The isolated reference was stable: one value per task across 60 trials.
+  - The wrong values repeated exactly: r1-inst-2's `37a3748f…` recurred, and r1-inst-3's `64695c0e…`
+    appeared twice. That is a shifted random stream, not numerical noise.
+  - oneDNN was refuted as the cause: 4/30 failing trials with it on, 3/30 with it off.
+  - Tracing every owner-side tensor (inputs, activations, Backbone output, gradients) put the
+    divergence at the **initial private state**, before the first batch, in all 6 traced failures.
+- **Cause.** Every `DataLoader` iterator draws a worker base seed from the process-wide generator
+  unless it has its own (`torch/utils/data/dataloader.py:690`). With no workers, the value is unused.
+  When one owner began its first batch while another was inside `seeded()` building its Head and
+  Tail, the draw took values from the builder's seeded stream. In a two-thread experiment, iterating a
+  loader alongside 300 seeded builds changed 105 of them; with its own generator, 0. A process-wide
+  `bernoulli_` control changed 98; draws with explicit generators changed none.
+- **Fix.** Under batch-v2, the training loader gets its own generator (`batch_generator("loader", …)`);
+  round-v1 is unchanged, and its pinned legacy batch digest still holds. Regression test:
+  `test_a_batch_v2_stream_draws_nothing_from_the_process_wide_generator` failed before the fix (RNG
+  state changed at the first batch) and passes after.
+- **After the fix:** 0/40 failing trials at one thread and 0/40 at eight threads, run in parallel.
+  Before the fix, 17 of 100 trials failed (10/40, 4/30, 3/30).
+
+**Not shown, separate milestones:** four-process overlap (T5.3), AWS overlap (T5.5), aggregation of the
+concurrent contributions (T5.2). Also not measured: speedup, overlap without a start barrier, heartbeat
+renewal.
+
+**Tests**
+- T5.1: 18 passed (slots 15, concurrency 2, loader regression 1).
+- Full suite with `MEDWEAVE_ETCD_BIN` set, after the fix: **783 passed, 0 failed, 0 skipped, exit status
+  0**, in 6 min 24 s (`.medweave_local/logs/full-suite-t5.1-20261130T191133.log`, complete output and
+  exit status). The 5 warnings are third-party deprecations (typer/click, starlette, mlflow/sqlalchemy).
+- Ruff is clean on all 7 changed Python files.
+- The three intermittent failures from the C6 first run did not recur and remain **unexplained**.
+  Two were etcd artifact-collection tests that build no models, so the construction race found here
+  is not evidence for their cause.
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, live artifact durability, the four-hospital
+  + witness boot.
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+
+G2 and G3 stay open.
+
+**Next:** T5.2, same-base synchronous Backbone aggregation.

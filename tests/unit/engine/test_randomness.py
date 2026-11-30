@@ -186,6 +186,15 @@ def test_building_models_in_another_role_does_not_perturb_a_training_stream(owne
     assert all(torch.equal(a, b) for a, b in zip(dropout, expected_dropout, strict=True))
 
 
+def test_a_batch_v2_stream_draws_nothing_from_the_process_wide_generator(owner):
+    """Another owner may be inside `seeded` at that moment: one draw here would change the weights it builds."""
+    institution = Institution("inst-1", MODEL_CONFIG)
+    before = torch.get_rng_state()
+    for _ in owner_batches(owner, V2, turn(cursor=1, budget=5), institution):
+        assert torch.equal(torch.get_rng_state(), before)
+    assert torch.equal(torch.get_rng_state(), before)
+
+
 def test_concurrent_construction_builds_identical_models():
     expected = fingerprint(
         {"institution": institution_state(Institution("inst-1", MODEL_CONFIG)), "backbone": asdict_state(ComputePeer(MODEL_CONFIG))}

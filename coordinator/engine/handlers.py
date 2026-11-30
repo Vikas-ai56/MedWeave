@@ -165,8 +165,11 @@ def turn_batches(site: Site, settings: RunSettings, turn: TurnAssignment) -> Ite
     """The owner's training batches for this turn, augmented under the run's randomness policy."""
     me = site.institution_id
     local_data = open_institution_training(site.data_dir, settings.partition_seed, me)
+    loader_rng = None  # round-v1 keeps its legacy process-wide draw, so the Flower stream is unchanged
+    if settings.randomness == BATCH_V2:
+        loader_rng = batch_generator("loader", settings.partition_seed, me, turn.first_batch)
     batches = training_loader_at(
-        local_data, settings.batch_size, settings.partition_seed, turn.first_batch, turn.num_batches
+        local_data, settings.batch_size, settings.partition_seed, turn.first_batch, turn.num_batches, loader_rng
     )
     if settings.augment:
         augment = Augment(settings.augment_jitter)

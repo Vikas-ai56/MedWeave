@@ -233,7 +233,7 @@ class SessionDriver:
             run_id=self.run_id,
             manifest_id=self.manifest.manifest_id,
             task_id=task.task_id,
-            attempt=self._next_attempt(task.task_id),
+            attempt=self.next_attempt(task.task_id),
             round_number=task.round_number,
             owner_id=task.owner_id,
             provider_id=provider_id,
@@ -312,7 +312,7 @@ class SessionDriver:
         self._record("provider-lost", **_identity(assignment), detail=detail or "no update")
         return _Next.RETRY
 
-    def _next_attempt(self, task_id: str) -> int:
+    def next_attempt(self, task_id: str) -> int:
         attempt = 1
         while self.control.attempt(self.run_id, AttemptRef(task_id, attempt)) is not None:
             attempt += 1

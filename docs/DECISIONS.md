@@ -1333,3 +1333,107 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   since the control store looks admitted contributions up by id only.
 - **Snapshot age bounds the loss.** Work committed after the snapshot is lost from the history; the
   hospitals' state for it is quarantined and the tasks run again.
+
+## [2026-11-30] Owner and provider slots under one lease; four owners overlap in process (T5.1)
+
+**Decision:**
+- **Slots per hospital.** Every hospital has one owner slot (training its own private layers on its
+  own data) and one provider slot (serving another owner's Backbone). An assignment needs its owner's
+  owner slot and its provider's provider slot.
+- **One lease covers both slots.** `MemorySlotLedger.reserve` takes both under one new `Lease`, with a
+  never-reused id and an expiry on the ledger's clock, or takes neither. Renew, release and complete
+  act on both slots together; a refusal changes nothing.
+- **`check_lease(presented, current, now)`, written by the project owner,** decides whether a lease
+  holds a slot whose record is `current`:
+  - no record means released;
+  - a record naming another lease id means superseded;
+  - `now >= current.expires_at` means expired (the store's record decides the expiry, not the
+    caller's copy);
+  - otherwise it holds.
+
+  The same rule decides whether a slot is free to reserve, so a lease that expired, was released or
+  was reclaimed can never renew, release or complete again.
+- **`complete` gates admission.** Only a lease that still holds both slots completes, which also
+  frees the slots. `concurrent.run_concurrently` aborts an attempt in the control store when its
+  completion is refused.
+- **`round_assignments` / `run_concurrently`.** One assignment per task of a round, all from the head:
+  1. reserve every slot pair (if any is refused, release the granted ones and run nothing);
+  2. assign them under the leader's fence;
+  3. run one thread per attempt; all attempts start their batch work together after every provider
+     has opened its attempt (a barrier, reported as such);
+  4. complete the leases.
+
+  Nothing is admitted or published: combining concurrent same-base contributions is T5.2.
+- **Role isolation stays structural.** Each attempt builds its own owner state (`Institution`,
+  optimizers, pending activations, staging path keyed by the contribution id) and provider state
+  (`ComputePeer`, the one open attempt on the site's port). Hospitals now report owner batch-work
+  start and finish and every provider step on `time.monotonic()`.
+- **A batch-v2 training loader draws from its own generator.** `training_loader_at` takes a
+  `generator`. Under batch-v2, `turn_batches` passes `batch_generator("loader", …, first_batch)`.
+  Round-v1 keeps the process-wide draw.
+
+**Why:**
+- **Four owners need two roles per site.** With one slot per site, four owners need eight sites in a
+  ring. With separate owner and provider capacity, four sites carry four owners (plan §G3: "only if
+  each site reserves separate owner and provider capacity at the same time").
+- **A common lease makes expiry reclaim both slots together** (plan: "reserve each owner–provider
+  assignment with a common lease and reclaim both slots on expiry"). A half-reclaimed pair would let a
+  late attempt keep one side.
+- **Ids that are never reused, plus the record's own expiry,** are what make delayed messages
+  harmless. A stale copy of a renewed lease still holds, because it carries the same id, but a copy
+  cannot extend itself, and an old id can never match a slot that was taken over.
+- **An injected clock** places expiry exactly in tests, without sleeps.
+- **The loader's base-seed draw changed another owner's initial weights.**
+  - Every `DataLoader` iterator draws a worker base seed from the process-wide generator unless it
+    has its own. With no workers, the value is unused.
+  - When one owner started its first batch while another was inside `seeded()` building its Head and
+    Tail, that draw took values from the builder's seeded stream. The builder started from different
+    weights.
+  - batch-v2 already promised that nothing on the training path draws from the process-wide
+    generator; the loader was the one exception.
+
+**Rejected alternatives:**
+- **One slot per hospital.** It halves concurrency in a four-site ring; two disjoint pairs are the
+  plan's lower-capacity mode.
+- **A separate lease per slot.** Expiry of one half could free one slot while the other stays held.
+- **Letting a late renewal revive an expired lease that no one reclaimed yet.** It would make
+  correctness depend on whether a reclaim happened to come first.
+- **Putting reservations in the etcd control store now.** The T5.1 exit is in-process. The
+  cross-process ledger for T5.3 maps onto etcd: both slot keys in one transaction, bound to one etcd
+  lease, created only if absent; expiry deletes them. That design is recorded, not built.
+- **A private generator for every loader, round-v1 included.** Round-v1 dropout draws from the
+  process-wide stream after the loader's draw. Removing that draw would shift every legacy dropout
+  mask, and with them the Flower baseline.
+- **Holding the construction lock while a loader iterator is created.** It covers one draw site and
+  leaves the next one to be found by a flake.
+- **Pinning torch threads or disabling oneDNN.** Measured and refuted: with oneDNN off, mismatches
+  continued (3/30 trials, against 4/30 with it on).
+
+**Risks / edge cases found:**
+- **A test that passed for the wrong reason.** The thread-contention test first passed against the
+  scaffold, because losing threads raised inside the worker and the exceptions were swallowed. It now
+  collects thread errors and requires none.
+- **The barrier.** It aligns the four starts. The overlap it shows is real batch work, but natural
+  scheduling without it was not measured.
+- **Expiry presumes the old holder dead.** An expired attempt whose thread still runs on a site keeps
+  computing there. The ledger and the store make its results ineligible, and its staged files sit under
+  its own contribution id. Hospital-side cancellation of expired work is not implemented.
+- **Leases are not renewed in the background.** `run_concurrently` uses one TTL for the whole attempt.
+  Heartbeat renewal, and separating heartbeats from batch progress (plan §G3), come with T5.3 and the
+  WAN measurements.
+- **Reservations are not fenced by the leader fence.** Assignments are. An unassigned reservation only
+  holds capacity until it expires.
+- **A concurrency race in model construction, found by the full suite.**
+  - The overlap test failed once in the full run: an owner's private digest differed from its
+    isolated reference.
+  - Tracing every owner-side tensor placed the divergence at the initial private state, before the
+    first batch. The wrong values repeated exactly across trials, which pointed to a shifted random
+    stream, not numerical noise.
+  - A two-thread experiment named the draw: a `DataLoader` iteration in one thread changed a seeded
+    build in the other in 105 of 300 builds; with its own generator, 0 of 300.
+  - Regression test: a batch-v2 stream leaves the process-wide RNG state untouched.
+- **Concurrency needs batch-v2.** Under round-v1, legacy dropout and the loader still draw from the
+  process-wide generator, so concurrent round-v1 owners can still disturb each other's construction.
+  `run_concurrently` does not check the policy; T5.2's per-run policy interface should refuse it.
+  `evaluation_loader` also still draws process-wide; evaluation does not run concurrently with
+  training today.

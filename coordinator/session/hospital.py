@@ -11,12 +11,15 @@ for the leader to replicate.
 
 `up` stands for reachability. A lost hospital refuses every request with `SiteLost`; its port stops,
 so an owner training through it gets `StepFailed`. `events(point, assignment, value)` is an optional
-observer called at "provider-loaded" (Backbone fingerprint), "owner-loaded" (fingerprint of the
-private state the owner starts from) and "owner-staged" (the staged `Pending`). After "owner-staged"
+observer called at "provider-loaded" (Backbone fingerprint), "provider-step" (`time.monotonic()` after
+each Forward or Backward the provider computes), "owner-loaded" (fingerprint of the private state the
+owner starts from), "batches-started" / "batches-finished" (`time.monotonic()` when the owner's first
+batch starts and its last step has returned) and "owner-staged" (the staged `Pending`). After "owner-staged"
 the owner checks it is still up, so an observer can take it down between staging and reporting.
 """
 
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 
 import grpc
@@ -112,6 +115,15 @@ class Hospital:
         state = read_backbone(self.artifacts.read(parent.digest), assignment.run_id, int(assignment.base_version))
         peer = ComputePeer(MODEL_CONFIG, self.settings.optimizer_at(assignment.learning_rate))
         peer.load_backbone(state, assignment.base_version)
+        for name in ("forward", "backward"):
+            step = getattr(peer, name)
+
+            def timed(batch_id, tensor, version, _step=step):
+                result = _step(batch_id, tensor, version)
+                self.events("provider-step", assignment, time.monotonic())
+                return result
+
+            setattr(peer, name, timed)
         self.provider.open_attempt(assignment, peer, self.schema)
         self.events("provider-loaded", assignment, fingerprint(state))
 
@@ -133,9 +145,10 @@ class Hospital:
         institution = load_institution(self.site, self.settings, assignment.learning_rate)
         self.events("owner-loaded", assignment, fingerprint(institution_state(institution)))
         noise = GaussianActivationNoise(self.settings.noise_std, derive_seed(self.settings.noise_seed, me, assignment.round_number))
-        batches = owner_batches(self.site, self.settings, assignment.as_turn(timeout), institution)
+        batches = self._timed(assignment, owner_batches(self.site, self.settings, assignment.as_turn(timeout), institution))
         with SplitStepClient.connect_tls(provider_address, assignment.provider_id, self.tls, policy=self.policy) as client:
             summary = run_owner_attempt(institution, batches, client.attempt(assignment), noise)
+        self.events("batches-finished", assignment, time.monotonic())
         pending = self.checkpoints.stage(assignment.contribution_id, assignment.base_version, institution)
         self.events("owner-staged", assignment, pending)
         self._check_up()
@@ -157,6 +170,12 @@ class Hospital:
         if not self.site.checkpoint.exists():
             return None
         return fingerprint(institution_checkpoint_state(self.site.checkpoint))
+
+    def _timed(self, assignment: Assignment, batches: Iterable) -> Iterator:
+        for index, batch in enumerate(batches):
+            if index == 0:
+                self.events("batches-started", assignment, time.monotonic())
+            yield batch
 
     def _check_up(self) -> None:
         if not self.up:

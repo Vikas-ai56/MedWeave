@@ -14,7 +14,11 @@ from pathlib import Path
 from coordinator.artifacts.regions import LocalRegionStore
 from coordinator.artifacts.store import ArtifactStore
 from coordinator.control.store import ControlStore
-from coordinator.engine.fingerprint import fingerprint, institution_checkpoint_state
+from coordinator.engine.fingerprint import (
+    fingerprint,
+    institution_checkpoint_state,
+    institution_state,
+)
 from coordinator.engine.handlers import Site, load_institution, owner_batches
 from coordinator.engine.manifest import Assignment
 from coordinator.engine.randomness import BATCH_V2
@@ -47,8 +51,8 @@ POLICY = RetryPolicy(max_sends=3, step_deadline=20.0, rpc_timeout=5.0, initial_b
 Handler = Callable[[Assignment, object], None]
 
 
-def plan(rounds: int) -> SessionPlan:
-    return SessionPlan(HOSPITALS, rounds, BUDGET, BASE_RATE)
+def plan(rounds: int, budget: int = BUDGET) -> SessionPlan:
+    return SessionPlan(HOSPITALS, rounds, budget, BASE_RATE)
 
 
 @dataclass
@@ -83,7 +87,13 @@ class World:
 
 
 def build_world(
-    root: Path, data_dir: Path, certs: Path, control: ControlStore, rounds: int, regions: tuple[str, ...] = HOSPITALS
+    root: Path,
+    data_dir: Path,
+    certs: Path,
+    control: ControlStore,
+    rounds: int,
+    regions: tuple[str, ...] = HOSPITALS,
+    budget: int = BUDGET,
 ) -> World:
     """`regions`: the hospitals whose temporary directories receive artifact copies (all four by default)."""
     artifacts = ArtifactStore(RUN, [LocalRegionStore(root / "regions" / h, h) for h in regions], HOSPITALS)
@@ -93,7 +103,7 @@ def build_world(
         for h in HOSPITALS
     }
     fence = control.acquire_leadership(LEADER)
-    driver = SessionDriver(plan(rounds), session_manifest(RUN, HOSPITALS, SETTINGS), control, fence, artifacts, hospitals, observer)
+    driver = SessionDriver(plan(rounds, budget), session_manifest(RUN, HOSPITALS, SETTINGS), control, fence, artifacts, hospitals, observer)
     driver.open()
     return World(driver, control, artifacts, hospitals, observer)
 
@@ -149,3 +159,28 @@ def reference_session(
         "private": {h: fingerprint(institution_checkpoint_state(s.checkpoint)) if s.checkpoint.exists() else None for h, s in sites.items()},
         "cursors": cursors,
     }
+
+
+def isolated_attempt(root: Path, data_dir: Path, assignment: Assignment, backbone: dict) -> tuple[str, str]:
+    """One attempt trained alone in process from a fresh private state and `backbone`: the fingerprints of
+    the owner's resulting private state and of the provider's updated Backbone."""
+    site = Site(assignment.owner_id, root / assignment.contribution_id.replace("/", "_"), data_dir)
+    institution = load_institution(site, SETTINGS, assignment.learning_rate)
+    peer = ComputePeer(MODEL_CONFIG, SETTINGS.optimizer_at(assignment.learning_rate))
+    peer.load_backbone(backbone, assignment.base_version)
+    noise = GaussianActivationNoise(SETTINGS.noise_std, derive_seed(SETTINGS.noise_seed, assignment.owner_id, assignment.round_number))
+    train_batches(institution, peer, owner_batches(site, SETTINGS, assignment.as_turn(30.0), institution), perturb=noise)
+    return fingerprint(institution_state(institution)), fingerprint(peer.backbone_update().state_dict)
+
+
+class FakeClock:
+    """A controllable clock for the slot ledger: time moves only when a test advances it."""
+
+    def __init__(self, now: float = 100.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds

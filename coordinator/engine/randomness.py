@@ -39,7 +39,7 @@ def check_policy(policy: str) -> str:
 
 
 def batch_generator(purpose: str, run_seed: int, owner_id: str, position: int) -> torch.Generator:
-    """The `batch-v2` generator for one use ("augment" or "dropout") of one batch of one owner."""
+    """The `batch-v2` generator for one use ("augment", "dropout", or "loader") of one batch of one owner."""
     if position < 0:
         raise ValueError(f"batch position must be >= 0, got {position}")
     return torch.Generator().manual_seed(derive_seed(run_seed, BATCH_V2, purpose, owner_id, position))
