@@ -145,7 +145,11 @@ def _attempts(driver: SessionDriver, task_id: str) -> list[AttemptState]:
 
 
 def _settle_reachable(driver: SessionDriver) -> dict[str, dict[str, Settlement]]:
-    return {site: hospital.reconcile(driver.control) for site, hospital in driver.hospitals.items() if hospital.up}
+    return {
+        site: hospital.reconcile(driver.control)
+        for site, hospital in driver.hospitals.items()
+        if hospital.up and site not in driver.blocked
+    }
 
 
 def _report(driver: SessionDriver, head_version: int, head_regions, resolution: Resolution, resume: int, **extra) -> RecoveryReport:

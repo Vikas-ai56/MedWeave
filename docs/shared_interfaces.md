@@ -289,3 +289,10 @@ Member 2's coordination track (T4.1), behind the Phase 4 proposal; the Flower pa
   contribution is published under the new fence only with three verified shared copies and the
   owner's staged digest equal to `private_digest`; otherwise the task runs again under a fresh attempt.
   `ControlStore.admitted(run, contribution_id)` returns the admitted contribution and its evidence.
+- Restore (C6): `etcdutl snapshot restore` with a new cluster token and a revision bump, then
+  `establish_generation(previous, new)` (generation key replaced and the restored leader record deleted
+  in one transaction) before any client writes; clients configured for another generation get
+  `WrongGeneration`. Then `restore.reconcile_restored(driver)` before `recovery.recover`. A private
+  checkpoint belongs to the restored history only if the version it names consumed its contribution and
+  the admitted `private_digest` equals its fingerprint. Promotions keep an archived copy under
+  `institutions/archive/<site>/`; quarantined files go to `institutions/quarantine/<site>/`.

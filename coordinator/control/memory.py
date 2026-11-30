@@ -7,6 +7,7 @@ etcd transaction. The store revision rises by one per applied write, as etcd's d
 a rejected one.
 """
 
+import copy
 import threading
 from dataclasses import asdict, dataclass, field
 from typing import Any
@@ -58,6 +59,24 @@ class MemoryCluster:
 
     def connect(self) -> "InMemoryControlStore":
         return InMemoryControlStore(self)
+
+    def backup(self) -> "MemoryCluster":
+        """A copy of the authoritative state, as an etcd snapshot would hold it."""
+        with self.lock:
+            copied = MemoryCluster(self.hospitals, self.generation)
+            copied.revision, copied.last_epoch, copied.leader = self.revision, self.last_epoch, self.leader
+            copied.runs = copy.deepcopy(self.runs)
+            return copied
+
+    @classmethod
+    def restore(cls, backup: "MemoryCluster", generation: str) -> "MemoryCluster":
+        """A new cluster from `backup` under a new generation, its stale leader record dropped (C6)."""
+        if generation == backup.generation:
+            raise ValueError("a restore needs a new generation")
+        restored = backup.backup()
+        restored.generation, restored.leader = generation, None
+        restored.revision += 1
+        return restored
 
     def expire_leader(self) -> None:
         """The leader's lease lapses (in etcd: the lease expires and its record is deleted)."""

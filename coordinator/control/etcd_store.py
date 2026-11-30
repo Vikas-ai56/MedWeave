@@ -3,7 +3,9 @@
 Keys, under `/medweave/<namespace>/`:
 
     leader                                   {holder_id, generation, epoch}, bound to the leader's lease
-    epoch                                    last epoch issued (durable; never reused)
+    epoch                                    last epoch issued (durable; never reused within a generation)
+    generation                               the cluster's generation, written by its first leader and
+                                             replaced only by `establish_generation` after a restore (C6)
     runs/<run>/manifest                      RunManifest
     runs/<run>/versions/<version:012d>       VersionRecord
     runs/<run>/publications/<publication>    version number (lookup and expected-absence guard)
@@ -53,6 +55,7 @@ from coordinator.control.records import (
     StaleLeader,
     Verdict,
     VersionRecord,
+    WrongGeneration,
 )
 from coordinator.engine.manifest import Assignment, Contribution, RunManifest
 from coordinator.engine.staging import UNKNOWN, Outcome
@@ -129,6 +132,10 @@ class EtcdControlStore:
     @property
     def epoch_key(self) -> bytes:
         return self.prefix + b"epoch"
+
+    @property
+    def generation_key(self) -> bytes:
+        return self.prefix + b"generation"
 
     def run_prefix(self, run_id: str) -> bytes:
         return self.prefix + f"runs/{run_id}/".encode()
@@ -241,21 +248,28 @@ class EtcdControlStore:
         if candidate_id not in self.hospitals:
             raise NotEligible(f"{candidate_id} is not a hospital")
         for _ in range(MAX_TRIES):
-            response = self._kv.Txn(rpc.TxnRequest(success=[self._range(self.leader_key), self._range(self.epoch_key)]), timeout=self.timeout)
-            leader_kvs, epoch_kvs = (r.response_range.kvs for r in response.responses)
+            reads = [self._range(self.leader_key), self._range(self.epoch_key), self._range(self.generation_key)]
+            response = self._kv.Txn(rpc.TxnRequest(success=reads), timeout=self.timeout)
+            leader_kvs, epoch_kvs, generation_kvs = (r.response_range.kvs for r in response.responses)
+            if generation_kvs and codec.decode(generation_kvs[0].value) != self.generation:
+                raise WrongGeneration(codec.decode(generation_kvs[0].value), self.generation)
             if leader_kvs:
                 raise LeadershipHeld(codec.decode_leader(leader_kvs[0].value, leader_kvs[0].create_revision))
             last_epoch, epoch_mod = (codec.decode(epoch_kvs[0].value), epoch_kvs[0].mod_revision) if epoch_kvs else (0, 0)
+            generation_mod = generation_kvs[0].mod_revision if generation_kvs else 0
             lease = self._lease.LeaseGrant(rpc.LeaseGrantRequest(TTL=self.lease_ttl), timeout=self.timeout).ID
             claimed = Fence(candidate_id, self.generation, last_epoch + 1, 0)
             compares = [
                 rpc.Compare(result=rpc.Compare.EQUAL, target=rpc.Compare.CREATE, key=self.leader_key, create_revision=0),
                 rpc.Compare(result=rpc.Compare.EQUAL, target=rpc.Compare.MOD, key=self.epoch_key, mod_revision=epoch_mod),
+                rpc.Compare(result=rpc.Compare.EQUAL, target=rpc.Compare.MOD, key=self.generation_key, mod_revision=generation_mod),
             ]
             success = [
                 rpc.RequestOp(request_put=rpc.PutRequest(key=self.epoch_key, value=codec.encode(claimed.epoch))),
                 rpc.RequestOp(request_put=rpc.PutRequest(key=self.leader_key, value=codec.leader_value(claimed), lease=lease)),
             ]
+            if not generation_kvs:  # the first leader of a cluster records its generation
+                success.append(rpc.RequestOp(request_put=rpc.PutRequest(key=self.generation_key, value=codec.encode(self.generation))))
             result = self._kv.Txn(rpc.TxnRequest(compare=compares, success=success), timeout=self.timeout)
             if result.succeeded:
                 self._stop_keeper()
@@ -279,6 +293,30 @@ class EtcdControlStore:
 
     def leader(self) -> Fence | None:
         return self._read().leader
+
+    def cluster_generation(self) -> str | None:
+        kvs = self._kv.Range(rpc.RangeRequest(key=self.generation_key), timeout=self.timeout).kvs
+        return codec.decode(kvs[0].value) if kvs else None
+
+    def establish_generation(self, previous: str, new: str) -> None:
+        """Restore step (C6): before any client of the restored cluster writes, replace generation
+        `previous` (the snapshot's) by `new` and delete the leader record the snapshot carried, in one
+        transaction. Fences of the old generation then never match a leader record here, and clients
+        configured for the old generation cannot acquire leadership. Unfenced by design: the restored
+        leader record is stale, so no live leader exists to fence this. Repeating it is a no-op.
+        """
+        if new == previous:
+            raise ValueError("a restore needs a new generation")
+        compare = rpc.Compare(result=rpc.Compare.EQUAL, target=rpc.Compare.VALUE, key=self.generation_key, value=codec.encode(previous))
+        success = [
+            rpc.RequestOp(request_put=rpc.PutRequest(key=self.generation_key, value=codec.encode(new))),
+            rpc.RequestOp(request_delete_range=rpc.DeleteRangeRequest(key=self.leader_key)),
+        ]
+        if self._kv.Txn(rpc.TxnRequest(compare=[compare], success=success), timeout=self.timeout).succeeded:
+            return
+        current = self.cluster_generation()
+        if current != new:
+            raise WrongGeneration(current, previous)
 
     def _stop_keeper(self) -> None:
         if self._keeper is not None:

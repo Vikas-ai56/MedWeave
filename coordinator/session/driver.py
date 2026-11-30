@@ -169,6 +169,7 @@ class SessionDriver:
     timeout: float = 30.0
     trace: list[TraceEvent] = field(default_factory=list)
     away: set[str] = field(default_factory=set)
+    blocked: set[str] = field(default_factory=set)  # may provide compute, never own work (C6 reconciliation)
 
     @property
     def run_id(self) -> str:
@@ -194,7 +195,7 @@ class SessionDriver:
 
     def boundary(self) -> None:
         """Between rounds: every lost hospital that is reachable again settles its staged work and rejoins."""
-        for site_id in sorted(self.away):
+        for site_id in sorted(self.away - self.blocked):
             hospital = self.hospitals[site_id]
             if not hospital.up:
                 continue
@@ -204,6 +205,9 @@ class SessionDriver:
             self._record("rejoined", owner_id=site_id, cursor=self.control.cursor(self.run_id, site_id), detail=detail)
 
     def run_task(self, task: LogicalTask) -> None:
+        if task.owner_id in self.blocked:
+            self._record("deferred", task_id=task.task_id, owner_id=task.owner_id, detail="owner blocked: private state not reconciled")
+            return
         if task.owner_id in self.away or not self.hospitals[task.owner_id].up:
             self.away.add(task.owner_id)
             self._record("deferred", task_id=task.task_id, owner_id=task.owner_id, detail="owner away")

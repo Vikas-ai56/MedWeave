@@ -17,6 +17,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from experiments.distributed.etcd_cluster import snapshot
 from experiments.distributed.etcd_probe.server import free_port, get_json
 
 VOTERS = ("hospital-a", "hospital-b", "hospital-c", "hospital-d", "witness-w")
@@ -105,10 +106,12 @@ class Cluster:
         tuning: Tuning = LOCAL_TEST_TUNING,
         startup_timeout: float = 30.0,
         stop_timeout: float = 10.0,
+        restore_from: tuple[Path, Path] | None = None,
     ) -> None:
         self.command, self.root, self.tuning = list(command), root, tuning
         self.startup_timeout, self.stop_timeout = startup_timeout, stop_timeout
-        self.token = f"medweave-c2-{secrets.token_hex(4)}"
+        self.restore_from = restore_from  # (etcdutl, snapshot): start from a restored snapshot (C6)
+        self.token = f"medweave-{'c6-restored' if restore_from else 'c2'}-{secrets.token_hex(4)}"
         self.voters = {voter.name: voter for voter in plan_voters(root)}
         self.processes: dict[str, subprocess.Popen] = {}
         self.spawned: list[subprocess.Popen] = []  # every process this harness started, for cleanup
@@ -153,6 +156,9 @@ class Cluster:
 
     def start_all(self) -> None:
         """All five healthy, then the cluster version negotiated (etcd starts at 3.0 and raises it)."""
+        if self.restore_from is not None:
+            etcdutl, snapshot_file = self.restore_from
+            snapshot.restore(etcdutl, snapshot_file, list(self.voters.values()), self.token)
         for name in self.voters:
             self._spawn(name)
         self._wait_healthy(list(self.voters))

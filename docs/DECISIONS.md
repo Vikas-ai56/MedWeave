@@ -1229,3 +1229,107 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   - leader death during an adoption's publication (the next successor sees committed or still
     admitted, both handled);
   - restore into a fresh generation (C6).
+
+## [2026-11-30] Disaster restore: a fresh generation established before use, hospitals reconciled by proof (C6)
+
+**Decision:**
+- **The generation is cluster state.**
+  - etcd keeps a `generation` key. The first leader of a cluster writes it in its acquisition
+    transaction.
+  - Every later acquisition compares it in that same transaction and refuses a client configured for
+    another generation (`WrongGeneration`).
+  - The in-memory cluster already held its generation; it gained `backup()` / `restore(backup,
+    generation)`.
+- **The restore procedure, in order:**
+  1. `etcdctl snapshot save` (hash-checked) from one member, at a known committed version.
+  2. `etcdutl snapshot restore` into five new data directories, with a new cluster token (new cluster
+     and member IDs) and `--bump-revision 1000000 --mark-compacted`.
+  3. Start the new cluster.
+  4. `establish_generation(previous, new)`: one transaction that checks the snapshot's generation,
+     writes the new one and deletes the leader record the snapshot carried. It runs before any client
+     of the restored cluster acquires leadership or writes. It is unfenced because no live leader
+     exists to fence it, and repeating it is a no-op.
+- **Ordinary leader turnover (C5) never changes the generation.** Only a restore does.
+- **Hospital reconciliation before anything trains or promotes** (`coordinator/session/restore.py`).
+  The control store is only read.
+  1. Every version's Backbone and every admitted update in the restored history must have verified
+     copies in three regions. Artifacts the history does not name are reported as unreferenced.
+  2. Staged contributions the restored store cannot prove are quarantined. Proof means admitted, with
+     the staged state hashing to the admitted `private_digest`. Archived states that are not commits
+     of the restored history are quarantined too.
+  3. `assess` classifies the committed private checkpoint as none, matches, behind, ahead or
+     inconsistent. It belongs to the history only if the version it names consumed its contribution
+     id and the admitted `private_digest` equals its fingerprint.
+  4. `decide` (policy, below) chooses keep / roll back / re-onboard / block; `apply` carries it out.
+     Files are quarantined, never deleted; a blocked site may still provide compute but never owns
+     work.
+- **Every promotion keeps an archived copy** (`institutions/archive/<site>/`). This is the site's own
+  backup and the only source a rollback may use.
+- **Hospitals rejoin the restored generation with fresh serving state** (new split-step providers and
+  ports). Their state directories, archives and checkpoints are kept.
+- **Private-state policy (`decide`, written by the project owner).**
+  - Keep the state when it matches the restored history or there is none.
+  - Roll back when the owner never committed in the restored history (no private state then
+    matches), or when a verified backup of its latest commit there exists.
+  - Otherwise **block**: the site stays a compute provider but owns no work, its owner cursor stays
+    where the restored history left it, and its quarantined state waits for an operator to restore the
+    site's own backup.
+
+  Re-onboarding with fresh Head/Tail is supported by `apply` but not chosen. It would train new
+  private layers cold against a Backbone that co-trained with the lost ones.
+- **Admitted but unpublished at the snapshot.** The update is part of the restored history: restore
+  counts it as referenced (never unreferenced) and counts its actual verified copies. Recovery's
+  unchanged C5 rule then adopts it only with three verified copies and the owner's proven staged
+  state, and otherwise reruns the task under a fresh attempt. Restore does not fail on it, because
+  recovery has a safe path.
+
+**Why:**
+- **A snapshot restores the leader record too.** Before `establish_generation` the restored cluster
+  held the old leader's record exactly, so the old fence would have passed every comparison. Deleting
+  that record and changing the generation in one transaction, before use, closes this.
+- **Same holder, rejected on generation alone.** With the generation in every leader record, an old
+  fence fails as `WRONG_GENERATION` even when the holder is the same hospital and the epoch and
+  revision are copied from the live record.
+- **Why the revision bump.** Without it the restored cluster would reissue revisions the lost cluster
+  had already used, so an election revision alone could coincide.
+- **Proof needs a digest, not a number.** Numbers and artifacts recur after a restore. Attempt numbers
+  restart and version numbers are reissued; deterministic training even reproduces the same Backbone
+  bytes, so the same artifact digest recurs. Only the restored store's record that a version consumed
+  a contribution, together with the admitted `private_digest`, ties a private checkpoint to the
+  restored history.
+- **Archives make rollback possible without trusting the hospital's word.** The archived state is
+  hashed against the restored history's `private_digest` before it is reinstated.
+
+**Rejected alternatives:**
+- **Keeping the generation as client configuration only.** A client configured for the old generation
+  could then lead the restored cluster.
+- **Restoring without deleting the snapshot's leader record.** This is the hazard shown in the test.
+- **Trusting the committed checkpoint because its version number exists**, or because its Backbone
+  artifact verifies. Both recur after a restore.
+- **Deleting state that is ahead.** Quarantine keeps it for inspection.
+- **Promoting staged work the restored store never admitted.**
+
+**Risks / edge cases found:**
+- **Contribution ids are unique within one history, not across a restore.** Attempt numbers restart
+  from the snapshot. In the first run a provider that had served `r2-inst-1/1` in the lost history
+  refused it in the restored one, correctly, since it cannot tell the two apart. Fresh serving state
+  on rejoin and the quarantine of unproven staged and archived files keep a reused id from meeting
+  lost-history state. With a stale fault hook still active, a rerun even reused the lost history's
+  exact id `r2-inst-1/2`; the archive quarantine kept that harmless.
+- **What a real cutover adds** (not exercised locally):
+  - the old cluster is stopped and its members' data destroyed, or at least isolated;
+  - clients are re-pointed to the new endpoints (DNS / service discovery);
+  - the new cluster gets new client certificates and security-group rules, so old clients cannot
+    reach it;
+  - hospitals are reconfigured with the new generation.
+
+  The local test exercises: the original five voters killed and their root removed; a restored cluster
+  with new cluster and member IDs on new ports; a client configured for g1 refused at acquisition; old
+  and forged g1 fences refused with the snapshot unchanged. A still-running old cluster that clients
+  keep writing to is not exercised. Locally nothing prevents that except the configured endpoints.
+- **Restore used to miss pending updates.** As first written, restore treated only consumed updates as
+  referenced. An update admitted but not yet published at the snapshot would have been reported as
+  unreferenced and its copies left unchecked. It is now enumerated through each task's attempts,
+  since the control store looks admitted contributions up by id only.
+- **Snapshot age bounds the loss.** Work committed after the snapshot is lost from the history; the
+  hospitals' state for it is quarantined and the tasks run again.

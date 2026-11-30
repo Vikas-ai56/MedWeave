@@ -1640,3 +1640,132 @@ venv/Scripts/python.exe -m pytest tests -q`
 G2 stays open.
 
 **Next:** C6, backup restore into a fresh cluster generation; then T5.1.
+
+## 2026-11-30 — Disaster restore from a real etcd snapshot into a fresh generation (C6)
+
+**Done**
+- **Control**:
+  - etcd `generation` key, written by a cluster's first leader and compared inside every
+    acquisition (`WrongGeneration` for a client configured for another generation);
+  - `EtcdControlStore.establish_generation(previous, new)`: one transaction that checks the
+    snapshot's generation, writes the new one and deletes the restored leader record;
+  - `cluster_generation()`;
+  - `MemoryCluster.backup()` / `MemoryCluster.restore(backup, generation)`.
+- **etcd harness**:
+  - `experiments/distributed/etcd_cluster/snapshot.py` (`etcdctl snapshot save`, `etcdutl snapshot
+    status` / `restore` with a new cluster token, `--bump-revision 1000000 --mark-compacted`, and
+    `endpoint status`);
+  - `five_voter_cluster(..., restore_from=(etcdutl, snapshot))`.
+- **Staging**: every promotion keeps an archived copy (`institutions/archive/<site>/`);
+  `quarantine` (move aside, never delete) and `reinstate`.
+- **`coordinator/session/restore.py`**: `reconcile_restored` (read-only on the control store),
+  `verify_history`, the pending and archive quarantines, `belongs`, `latest_commit`, `assess`,
+  `decide`, `apply`. `decide` is the project owner's BLOCK policy.
+- **Driver**: `blocked` owners (they may provide, never own); recovery does not settle blocked sites.
+- **Tests**: `tests/unit/session/test_restore.py` (8). `build_world(..., regions=)` sets how many
+  artifact regions a test replicates to; `reference_session(..., fresh_before=)` was added.
+
+**Command:** `MEDWEAVE_ETCD_BIN=$PWD/.medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe
+venv/Scripts/python.exe -m pytest tests -q`
+
+**Evidence: live snapshot restore** (`test_live_etcd_snapshot_restored_into_a_fresh_generation`)
+- **Original cluster:** five voters at generation g1. Round 1 committed v1..v4. A real snapshot was
+  taken with `etcdctl` at **revision 15** (25 keys, head v4). Then r2-inst-1 committed **v5** as
+  attempt 2 after a provider loss. The original cluster was then killed and its root removed.
+- **Restored cluster:** five new voters from that snapshot, with new cluster and member IDs and the
+  revision bumped to **1,000,015**.
+- **The hazard.** Before the restore step the restored cluster held the old leader record exactly
+  (inst-3 g1 epoch 1, creation revision 2), and `check_fence(old fence, that record)` was HOLDS.
+  `establish_generation("g1", "g2")` deleted it and set **g2**. Repeating it was a no-op.
+- **Same hospital, new generation.**
+  - A client configured for g1 was refused at acquisition (`WrongGeneration`).
+  - inst-3, the same hospital that led before, was elected **g2 epoch 2** at revision 1,000,017.
+  - The old fence (inst-3 g1 epoch 1 rev 2) and a forged fence carrying the live epoch and revision
+    (inst-3 g1 epoch 2 rev 1,000,017) both failed their publication with `StaleLeader` /
+    `WRONG_GENERATION`. The snapshot was unchanged.
+  - The new leader then wrote (assignments and publications of the resumed session).
+- **Reconciliation, before any training or promotion.** The control snapshot was unchanged and no
+  observer events fired.
+  - v0..v4 and four consumed updates were verified in at least 3 regions each.
+  - The 2 post-snapshot artifacts (v5 Backbone, r2-inst-1/2 update) were reported as unreferenced.
+  - inst-1: **ahead**, committed from r2-inst-1/2 at v5. Its latest commit in the restored history
+    is r1-inst-1/1 at v1, cursor 2. Its archived backup of that commit was hash-verified.
+  - Action: **roll back**. The ahead checkpoint was quarantined and the backup reinstated. The lost
+    history's archived r2-inst-1/2 was also quarantined (asserted in the memory run). The other three
+    sites were kept.
+- **Resume.**
+  - Recovery reported committed and resumed at task 4.
+  - The restored session published a new v5 consuming r2-inst-1/1. The **number** and the **Backbone
+    digest** are the same as the lost v5, yet the quarantined checkpoint still does not belong to the
+    history (different contribution).
+  - The final Backbone, all 4 private checkpoints and the cursors equal the uninterrupted reference.
+
+**Evidence: admitted-but-unpublished boundary** (live etcd and memory; artifacts replicated to exactly
+three regions)
+- **Setup:** the snapshot was taken inside the `admitted` point of r2-inst-1/1 (snapshot **revision
+  17**). The old coordinator then published v5 after the snapshot and died before settlement.
+- **Three copies:**
+  - restore listed r2-inst-1/1 as pending with verified copies inst-1/2/3, not as unreferenced; the
+    post-snapshot v5 Backbone was unreferenced;
+  - the owner's staged state was proven and kept, and all sites were kept;
+  - recovery **adopted** it and published v5; the final state equals the reference.
+- **One copy missing** (deleted from inst-1's region): pending copies inst-2/3 only. Recovery **reran**
+  the task ("shared update verified in 2 regions") under attempt 2, which committed v5. The final
+  state equals the reference.
+
+**Evidence: in memory**
+- **No backup:** with inst-1's archive removed, the action was **BLOCK**.
+  - The ahead state was quarantined; inst-1 has no committed state and is the only blocked site.
+  - Its cursor stayed at 2 before and after the session.
+  - r2-inst-1 was deferred ("owner blocked: private state not reconciled") with no attempt recorded.
+  - Everything else equals the reference without that task.
+- **Staged work the restored store never admitted** was quarantined, not promoted.
+- **Rollback branch:** same results as the live run.
+
+**Finding.** Contribution ids repeat across a restore, because attempt numbers restart. A provider
+that had served r2-inst-1/1 in the lost history refused it in the restored one. Hospitals now rejoin
+with fresh serving state, and unproven pending and archived files are quarantined.
+
+**What is exercised and what is not**
+- **Exercised:**
+  - old voters killed and their data removed;
+  - a restored cluster with distinct IDs and ports;
+  - old-generation clients and fences refused;
+  - revisions bumped past the old cluster's.
+- **Not exercised:**
+  - DNS or endpoint cutover;
+  - certificate rotation per generation;
+  - network isolation of an old cluster that keeps running. Locally only configuration keeps clients
+    off it.
+
+**Mutation check** (temporary plugins outside the repo). Each was caught:
+- version-number-only proof (2 tests);
+- no archive quarantine;
+- no pending quarantine;
+- no generation check at acquisition (live);
+- `establish_generation` as a no-op (live).
+
+**Tests**
+- Restore, recovery and coordinator death with live etcd: 18 passed (restore 8, recovery 8, death 2).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: 765 passed, 0 skipped on the rerun (the first run had 3 unexplained intermittent failures, see WORKLOG).
+- **Intermittent, not explained.** The first full run (17 min, machine slow) had 3 failures. Two were
+  `TestEtcdCollections` tests (`test_committed_and_admitted_digests_cannot_be_condemned`,
+  `test_a_rearm_needs_a_finished_collection_and_the_count_it_observed`); the third was not captured
+  (only the summary tail was kept). The control suite alone then passed (113), and the full rerun
+  passed (765). The cause is not established; load-related etcd timeouts are a hypothesis, not a
+  finding. Keep full output on the next full runs to catch it.
+- Ruff is clean on changed files.
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, real artifact durability, the repeatable
+  four-hospital + witness boot.
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+
+G2 stays open.
+
+**Next:** T5.1, owner/provider slot reservation with a common lease.

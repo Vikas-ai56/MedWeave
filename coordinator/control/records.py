@@ -37,6 +37,14 @@ class NotEligible(ControlError):
     """Only hospitals may lead MedWeave."""
 
 
+class WrongGeneration(ControlError):
+    """The control cluster belongs to another generation than the client expects (C6)."""
+
+    def __init__(self, cluster: str | None, client: str) -> None:
+        super().__init__(f"the cluster is generation {cluster!r}, this client expects {client!r}")
+        self.cluster, self.client = cluster, client
+
+
 class LeadershipHeld(ControlError):
     """A live leader record exists; acquisition waits until it ends."""
 

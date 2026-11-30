@@ -11,6 +11,11 @@ that contribution decides what happens next:
 - aborted: discard it;
 - unknown (no evidence yet, e.g. after a timeout): keep it and decide later.
 
+Every promotion also keeps a copy in `<state>/institutions/archive/<institution>/`, named by the
+contribution id: the site's own backup of each committed private state, used to roll back after the
+control history is restored from an earlier snapshot (C6). `quarantine` moves a file aside instead of
+deleting it, for state that a restored history does not contain.
+
 Every file is written to a temporary name and moved into place with `os.replace`,
 so a crash leaves either the old or the new file, never a half-written one.
 Promotion is safe to repeat: a crash between replacing the committed checkpoint
@@ -116,6 +121,8 @@ class InstitutionCheckpoints:
         self.site = site
         self.committed_path = site.checkpoint
         self.pending_dir = site.state_dir / "institutions" / "pending" / site.institution_id
+        self.archive_dir = site.state_dir / "institutions" / "archive" / site.institution_id
+        self.quarantine_dir = site.state_dir / "institutions" / "quarantine" / site.institution_id
 
     def stage(self, contribution_id: str, base_version: str, institution: Institution) -> Pending:
         """Save the institution's state as pending for this contribution; the committed checkpoint is untouched."""
@@ -172,6 +179,7 @@ class InstitutionCheckpoints:
             pending.path.unlink()
             return Settlement.SUPERSEDED
         promoted = {**read_checkpoint(pending.path, PENDING_KEYS), "committed_version": outcome.version}
+        _write_atomically(self._contribution_path(self.archive_dir, contribution_id), promoted)
         _write_atomically(self.committed_path, promoted)
         pending.path.unlink()
         return Settlement.PROMOTED
@@ -179,8 +187,9 @@ class InstitutionCheckpoints:
     def recover(self, outcomes: OutcomeSource) -> dict[str, Settlement]:
         """Settle every pending contribution from the authoritative outcomes; safe to run again."""
         leftovers = list(self.committed_path.parent.glob(f"{self.committed_path.name}.*.tmp"))
-        if self.pending_dir.exists():
-            leftovers += self.pending_dir.rglob("*.tmp")
+        for directory in (self.pending_dir, self.archive_dir):
+            if directory.exists():
+                leftovers += directory.rglob("*.tmp")
         for leftover in leftovers:  # temporary files of writes a crash interrupted
             leftover.unlink()
         return {
@@ -190,12 +199,31 @@ class InstitutionCheckpoints:
             for pending in self.pending()
         }
 
+    def archived(self) -> list[Path]:
+        """Every promoted private state this site kept, oldest contribution id first."""
+        return sorted(self.archive_dir.rglob("*.pt")) if self.archive_dir.exists() else []
+
+    def quarantine(self, path: Path) -> Path:
+        """Move a committed, pending or archived file aside, keeping it for inspection; never deleted."""
+        base = self.site.state_dir / "institutions"
+        target = self.quarantine_dir / path.relative_to(base)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(path, target)
+        return target
+
+    def reinstate(self, archived: Path) -> None:
+        """Make an archived private state the committed checkpoint again (a rollback)."""
+        _write_atomically(self.committed_path, read_checkpoint(archived, (*INSTITUTION_KEYS, "contribution_id", "committed_version")))
+
     def _pending_path(self, contribution_id: str) -> Path:
+        return self._contribution_path(self.pending_dir, contribution_id)
+
+    def _contribution_path(self, directory: Path, contribution_id: str) -> Path:
         parts = contribution_id.split("/")
         if not contribution_id or any(part in ("", ".", "..") for part in parts):
             raise ValueError(f"invalid contribution id {contribution_id!r}")
         *directories, name = (quote(part, safe="") for part in parts)
-        return self.pending_dir.joinpath(*directories, f"{name}.pt")
+        return directory.joinpath(*directories, f"{name}.pt")
 
 
 def _write_atomically(path: Path, state: dict[str, Any]) -> None:

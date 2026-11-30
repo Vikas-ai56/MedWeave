@@ -82,8 +82,11 @@ class World:
             hospital.lose()
 
 
-def build_world(root: Path, data_dir: Path, certs: Path, control: ControlStore, rounds: int) -> World:
-    artifacts = ArtifactStore(RUN, [LocalRegionStore(root / "regions" / h, h) for h in HOSPITALS], HOSPITALS)
+def build_world(
+    root: Path, data_dir: Path, certs: Path, control: ControlStore, rounds: int, regions: tuple[str, ...] = HOSPITALS
+) -> World:
+    """`regions`: the hospitals whose temporary directories receive artifact copies (all four by default)."""
+    artifacts = ArtifactStore(RUN, [LocalRegionStore(root / "regions" / h, h) for h in regions], HOSPITALS)
     observer = Observer()
     hospitals = {
         h: Hospital(Site(h, root / "sites" / h, data_dir), SiteTLS.from_dir(certs, h), SETTINGS, artifacts, POLICY, observer)
@@ -114,8 +117,13 @@ def final_state(world: World) -> dict[str, object]:
     }
 
 
-def reference_session(root: Path, data_dir: Path, rounds: int, skipped: frozenset[str] = frozenset()) -> dict[str, object]:
-    """The same logical tasks chained in process with `train_batches`: no transport, store or artifacts."""
+def reference_session(
+    root: Path, data_dir: Path, rounds: int, skipped: frozenset[str] = frozenset(), fresh_before: frozenset[str] = frozenset()
+) -> dict[str, object]:
+    """The same logical tasks chained in process with `train_batches`: no transport, store or artifacts.
+
+    `skipped` tasks are not run; before a `fresh_before` task its owner's private state is discarded.
+    """
     backbone, version = build_backbone(MODEL_CONFIG).state_dict(), 0
     cursors = dict.fromkeys(HOSPITALS, 0)
     sites = {h: Site(h, root / h, data_dir) for h in HOSPITALS}
@@ -123,6 +131,8 @@ def reference_session(root: Path, data_dir: Path, rounds: int, skipped: frozense
         if task.task_id in skipped:
             continue
         site, owner = sites[task.owner_id], task.owner_id
+        if task.task_id in fresh_before:
+            site.checkpoint.unlink(missing_ok=True)
         institution = load_institution(site, SETTINGS, task.learning_rate)
         peer = ComputePeer(MODEL_CONFIG, SETTINGS.optimizer_at(task.learning_rate))
         peer.load_backbone(backbone, str(version))
