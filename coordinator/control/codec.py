@@ -16,6 +16,8 @@ from coordinator.control.records import (
     AttemptRef,
     AttemptState,
     AttemptStatus,
+    Collection,
+    CollectionStatus,
     VersionRecord,
 )
 from coordinator.engine.manifest import Assignment, Contribution, RunManifest
@@ -79,6 +81,15 @@ def decode_attempt(raw: bytes) -> AttemptState:
     return AttemptState(
         Assignment.from_dict(data["assignment"]), AttemptStatus(data["status"]), data["contribution_digest"], data["committed_in"]
     )
+
+
+def encode_collection(collection: Collection) -> bytes:
+    return encode(asdict(collection))
+
+
+def decode_collection(raw: bytes) -> Collection:
+    data = decode(raw)
+    return Collection(data["digest"], CollectionStatus(data["status"]), data["collections"])
 
 
 def encode_admitted(admitted: AdmittedContribution) -> bytes:

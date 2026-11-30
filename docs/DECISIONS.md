@@ -997,3 +997,77 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   verification is C4). The cluster is loopback, plaintext and Windows-built. G2 stays open until a
   short training session survives leader death before and after commit (T4.2 / C5) and the AWS
   deployment boots.
+
+## [2026-11-30] Shared artifact store: verified in three hospital regions, collected through the control store (C4)
+
+**Decision:**
+- **One interface, two backends.** `RegionStore` (create-if-absent, get, list, delete, `location()`)
+  has a local-filesystem backend and an S3 backend. Each destination is configured for one eligible
+  hospital. Its physical location is read from the destination itself: the resolved directory, or the
+  bucket and the region S3 reports for it.
+- **`ArtifactStore.replicate(kind, data)`:**
+  - It accepts only shared kinds (`backbone`, `contribution`) and computes SHA-256 from the bytes.
+  - In each destination it creates the object and then a canonical manifest, both only if absent,
+    reads both back, and verifies the object's hash and the manifest's exact bytes. An existing object
+    (a retry or a concurrent creator) is verified the same way and never overwritten.
+  - It returns the control store's `ArtifactManifest` evidence only when at least three distinct
+    hospital regions verified. The evidence's regions are the destinations that verified.
+- **Configuration refusals.** The store refuses a witness destination, a hospital label used twice,
+  two labels for one physical location, and fewer than three destinations.
+- **The local backend** creates an object by writing a temporary file and hard-linking it into place,
+  so readers never see partial bytes and a second creator gets "exists". Keys are checked lexically.
+- **The S3 backend** uses `PutObject` with `If-None-Match: *` (412 means it exists; 409 is retried)
+  and `ChecksumSHA256`. It takes an injected boto3-style client and error class. boto3 is not yet a
+  dependency, so the backend was exercised only against an offline double.
+- **Cleanup goes through the control store.** It skips copies younger than the grace period, then:
+  1. condemns the digest in the control store, which succeeds only while no committed version and no
+     admitted contribution names it (a fenced write; in etcd one transaction comparing the run);
+  2. deletes the copies in every region;
+  3. marks the digest collected, which increments a per-digest count.
+- **What the control store enforces.** Admission and publication refuse a condemned or collected
+  digest. A publisher replicates again after it sees `collected`, then `rearm`s with the count it
+  observed. If a deletion fails, the digest stays condemned and the next cleanup finishes it.
+- **Contract changes.** Three fenced writes (`condemn`, `collected`, `rearm`) and one read
+  (`collections`) were added to `ControlStore`, implemented in both backends. `contract.py` is
+  unchanged, and the new behaviour has its own shared suite (`collection_contract.py`).
+
+**Why:**
+- **Durability.** Plan §3.2 requires each required artifact and its manifest in three distinct
+  hospital regions, with SHA-256 verified against the actual objects, before durable acceptance. A
+  copy is counted only after reading it back, so an asynchronous replication request or a corrupt
+  object at the right key never counts.
+- **Region identity from the destination.** One physical store reached under two labels would
+  otherwise count as two regions.
+- **Why cleanup needs the control store.** Objects live in the regional stores and references in the
+  control store, and no transaction spans both. Age checks alone leave a window: a publisher verifies
+  an old orphan, cleanup deletes it, then the publisher references it. With condemnation, cleanup and
+  publisher serialize through the fenced control store:
+  - the condemnation commits only while the digest is unreferenced, and refused admissions keep it so;
+  - a reference that commits first makes the condemnation fail;
+  - the collection count stops a rearm based on an earlier observation from succeeding after a later
+    collection deleted the copies again.
+
+**Rejected alternatives:**
+- **Grace period plus a reference re-check before deleting.** It leaves the check-then-delete window
+  open.
+- **Refreshing an object's age on reuse (git-style "freshen").** It shrinks the window but does not
+  close it, and S3 objects cannot be touched without rewriting them.
+- **Permanent condemnation.** Deterministic retries reproduce identical bytes, and those must remain
+  usable.
+- **Overwriting a corrupt object at its digest key.** Content addressing means a correct writer never
+  needs to. Repair is an operator action; a fourth hospital region can still provide three verified
+  copies.
+
+**Risks / edge cases found:**
+- **Windows path resolution.** `Path.resolve()` on a partly created path under concurrent writers
+  produced a false "escapes the root" on Windows. The local key check is now lexical.
+- **A digest can be collected repeatedly.** A digest that is collected, re-replicated and left
+  unreferenced can be collected again after another grace period. The count makes a rearm based on an
+  earlier observation fail.
+- **Assumptions.** Grace and age use each backend's clock (file mtime, S3 `LastModified`). Safety
+  does not depend on them; they only spare fresh work.
+- **Not covered here.** Region identity for S3 trusts the bucket's reported region; mapping regions to
+  AWS accounts or KMS keys is P3 / P4. Live regional durability, real S3 behaviour (consistency, 409
+  frequency, checksum handling) and cross-region latency need AWS and stay pending until authorized.
+- **Recovery semantics.** Whether a successor should publish contributions admitted under an earlier
+  epoch remains C5's decision; cleanup keeps every admitted contribution's artifacts regardless.

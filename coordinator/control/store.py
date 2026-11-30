@@ -20,6 +20,7 @@ from coordinator.control.records import (
     ArtifactManifest,
     AttemptRef,
     AttemptState,
+    Collection,
     Publication,
     Result,
     VersionRecord,
@@ -47,6 +48,14 @@ class ControlStore(Protocol):
 
     def publish(self, fence: Fence, publication: Publication) -> Result: ...
 
+    # artifact garbage collection (C4): condemn while unreferenced, delete copies, mark collected;
+    # a publisher replicates again and rearms with the collection count it observed
+    def condemn(self, fence: Fence, run_id: str, digest: str) -> Result: ...
+
+    def collected(self, fence: Fence, run_id: str, digest: str) -> Result: ...
+
+    def rearm(self, fence: Fence, run_id: str, digest: str, collections: int) -> Result: ...
+
     # authoritative reads
     def run(self, run_id: str) -> RunManifest | None: ...
 
@@ -59,6 +68,8 @@ class ControlStore(Protocol):
     def attempt(self, run_id: str, attempt: AttemptRef) -> AttemptState | None: ...
 
     def outcome(self, contribution_id: str, base_version: str) -> Outcome: ...
+
+    def collections(self, run_id: str) -> dict[str, Collection]: ...
 
     def snapshot(self) -> dict[str, Any]:
         """Every authoritative record and the store revision, for "nothing changed" comparisons."""

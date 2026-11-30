@@ -119,6 +119,24 @@ class AdmittedContribution:
     evidence: ArtifactManifest
 
 
+class CollectionStatus(StrEnum):
+    """Garbage collection of one artifact digest in one run (C4). A digest with no record is live."""
+
+    CONDEMNED = "condemned"  # unreferenced when condemned; its copies are being deleted
+    COLLECTED = "collected"  # its copies are deleted; it must be replicated again and rearmed before use
+    LIVE = "live"  # rearmed after a collection: usable again
+
+
+@dataclass(frozen=True)
+class Collection:
+    digest: str
+    status: CollectionStatus
+    collections: int  # completed collections of this digest; a rearm names the count it observed
+
+
+USABLE = frozenset({CollectionStatus.LIVE})
+
+
 class Verdict(StrEnum):
     RECORDED = "recorded"  # this call changed the history
     ALREADY = "already"  # an identical request was applied before: its recorded outcome, nothing changed
@@ -139,6 +157,7 @@ class Result:
     version: VersionRecord | None = None  # publish and open_run
     attempt: AttemptState | None = None  # assign, abort, admit
     outcome: Outcome | None = None  # admit: the contribution's outcome as recorded
+    collection: Collection | None = None  # condemn, collected, rearm
 
     @property
     def changed(self) -> bool:

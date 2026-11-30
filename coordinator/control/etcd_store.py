@@ -10,6 +10,7 @@ Keys, under `/medweave/<namespace>/`:
     runs/<run>/attempts/<task>/<attempt:06d> AttemptState
     runs/<run>/contributions/<task>/<attempt:06d> AdmittedContribution
     runs/<run>/cursors/<owner>               committed sampler cursor
+    runs/<run>/collections/<digest>          artifact garbage-collection record (C4)
 
 Every protected write is one etcd transaction. It reads the leader record and the run's records in one
 read-only transaction (a single revision R), checks the fence and the shared rule (`rules.py`) on what
@@ -42,6 +43,7 @@ from coordinator.control.records import (
     ArtifactManifest,
     AttemptRef,
     AttemptState,
+    Collection,
     ControlError,
     LeadershipHeld,
     NotEligible,
@@ -151,6 +153,9 @@ class EtcdControlStore:
     def cursor_key(self, run_id: str, owner_id: str) -> bytes:
         return self._key(run_id, "cursors", owner_id)
 
+    def collection_key(self, run_id: str, digest: str) -> bytes:
+        return self._key(run_id, "collections", digest)
+
     # reading
 
     def _range(self, key: bytes, range_end: bytes = b"") -> rpc.RequestOp:
@@ -173,7 +178,7 @@ class EtcdControlStore:
         manifest = read.records.get(self.manifest_key(run_id))
         if manifest is None:
             return None
-        versions, attempts, contributions, cursors = {}, {}, {}, {}
+        versions, attempts, contributions, cursors, collections = {}, {}, {}, {}, {}
         base = self.run_prefix(run_id)
         for key, (value, _) in read.records.items():
             kind, _, rest = key[len(base) :].decode().partition("/")
@@ -187,7 +192,9 @@ class EtcdControlStore:
                 contributions[admitted.contribution.contribution_id] = admitted
             elif kind == "cursors":
                 cursors[rest] = codec.decode(value)
-        return rules.RunState(codec.decode_manifest(manifest[0]), versions, attempts, contributions, cursors)
+            elif kind == "collections":
+                collections[rest] = codec.decode_collection(value)
+        return rules.RunState(codec.decode_manifest(manifest[0]), versions, attempts, contributions, cursors, collections)
 
     # transactions
 
@@ -331,7 +338,7 @@ class EtcdControlStore:
                 (self.attempt_key(run_id, task, number), codec.encode_attempt(record)),
             ]
             head = state.head.version
-            used = [self.version_key(run_id, head), self.version_key(run_id, head + 1)]
+            used = [self.version_key(run_id, head), self.version_key(run_id, head + 1), self.collection_key(run_id, evidence.digest)]
             return puts, used, Result(Verdict.RECORDED, attempt=record, outcome=UNKNOWN)  # admitted from the head: not yet decided
 
         return self._write("admit", fence, run_id, decide)
@@ -353,9 +360,33 @@ class EtcdControlStore:
                 self.contribution_key(run_id, c.assignment.task_id, c.assignment.attempt)
                 for c in (state.contributions[cid].contribution for cid in publication.consumed)
             ]
-            return puts, [self.version_key(run_id, publication.parent_version), *consumed], Result(Verdict.RECORDED, version=record)
+            used = [self.version_key(run_id, publication.parent_version), self.collection_key(run_id, publication.artifact.digest), *consumed]
+            return puts, used, Result(Verdict.RECORDED, version=record)
 
         return self._write("publish", fence, run_id, decide)
+
+    def _collection(self, operation: str, fence: Fence, run_id: str, digest: str, check, record) -> Result:
+        def decide(state):
+            if refusal := check(state):
+                return refusal
+            collection = record(state)
+            puts = [(self.collection_key(run_id, digest), codec.encode_collection(collection))]
+            return puts, [], Result(Verdict.RECORDED, collection=collection)
+
+        return self._write(operation, fence, run_id, decide)
+
+    def condemn(self, fence: Fence, run_id: str, digest: str) -> Result:
+        """Recorded only while no committed version or admitted contribution names `digest`; the run
+        range comparison makes a concurrent admission or publication and this condemnation exclusive."""
+        return self._collection("condemn", fence, run_id, digest, lambda s: rules.check_condemn(s, digest), lambda s: rules.condemn_record(s, digest))
+
+    def collected(self, fence: Fence, run_id: str, digest: str) -> Result:
+        return self._collection("collected", fence, run_id, digest, lambda s: rules.check_collected(s, digest), lambda s: rules.collected_record(s, digest))
+
+    def rearm(self, fence: Fence, run_id: str, digest: str, collections: int) -> Result:
+        return self._collection(
+            "rearm", fence, run_id, digest, lambda s: rules.check_rearm(s, digest, collections), lambda s: rules.rearm_record(s, digest)
+        )
 
     # authoritative reads
 
@@ -384,6 +415,10 @@ class EtcdControlStore:
 
     def outcome(self, contribution_id: str, base_version: str) -> Outcome:
         return rules.outcome_of(self._run_state(contribution_id.split("/", 1)[0]), contribution_id, base_version)
+
+    def collections(self, run_id: str) -> dict[str, Collection]:
+        state = self._run_state(run_id)
+        return {} if state is None else dict(state.collections)
 
     def snapshot(self) -> dict[str, Any]:
         response = self._kv.Range(rpc.RangeRequest(key=self.prefix, range_end=prefix_end(self.prefix)), timeout=self.timeout)

@@ -1336,3 +1336,98 @@ reviews; Docker Compose validation of the C2 harness.
 
 **Next:** C4, the content-addressed artifact store (local, then S3), with three-region verification
 producing the evidence the control store requires.
+
+## 2026-11-30 — Content-addressed artifact store, three-region evidence, safe cleanup (C4)
+
+**Done**
+- `coordinator/artifacts/`:
+  - `regions.py` (`RegionStore`; `LocalRegionStore` with temp file + hard-link create-if-absent and
+    lexical key checks);
+  - `s3.py` (`S3RegionStore`: conditional `PutObject` with `IfNoneMatch="*"` and `ChecksumSHA256`, 409
+    retried, `location()` from `GetBucketLocation`; client and error class injected, no SDK
+    dependency);
+  - `store.py` (`ArtifactStore.replicate` / `verify` / `digests` / `delete`, `Replication.evidence()`,
+    `NotDurable`);
+  - `cleanup.py` (`collect_garbage`).
+- `coordinator/control/`: `Collection` / `CollectionStatus`; rules `check_condemn` / `check_collected`
+  / `check_rearm` and their records, `referenced`, `collection_block` (admission and publication
+  refuse condemned or collected digests). `condemn` / `collected` / `rearm` / `collections` were added
+  to both backends; in etcd they are fenced single transactions like every other write.
+- **Tests:**
+  - `tests/unit/conftest.py`: the five-voter etcd fixtures, moved here for sharing.
+  - `tests/unit/artifacts/`: `fake_s3.py` (offline S3 request double), `artifact_helpers.py`, and
+    four test files.
+  - `tests/unit/control/collection_contract.py` (7 shared cases), bound to both backends.
+  - A new etcd window regression in `test_etcd_store.py`.
+
+**Command:** `MEDWEAVE_ETCD_BIN=$PWD/.medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe
+venv/Scripts/python.exe -m pytest tests -q`
+
+**Evidence: offline** (temporary directories as regions; the offline S3 double with buckets in the
+plan's AWS regions; control on memory and on the healthy C2 five-voter etcd cluster)
+- **Partial replication** (4 combinations: local or S3 regions x memory or etcd control; on etcd all 5
+  voters were running):
+  - The genesis Backbone was replicated to 3 regions and opened the run. hospital-a was assigned.
+  - With hospital-c down, the shared update verified in hospital-a and hospital-b only, and
+    `evidence()` raised `NotDurable` naming hospital-c.
+  - Admission with the two-region claim was `REJECTED`: snapshot identical, attempt still open,
+    cursor 0.
+  - hospital-c was restored and the same bytes retried. Outcomes: a existing+verified, b
+    existing+verified, c created+verified. Admission was then `RECORDED`.
+  - A Backbone v1 replicated with hospital-c down could not be published: `REJECTED`, snapshot
+    identical, head 0, cursor 0, outcome unknown.
+  - Retried with hospital-c up, v1 was `RECORDED` with regions a/b/c. A replay of the same request
+    gave `ALREADY` with the same version and an identical snapshot: head 1, no version 2, cursor 4,
+    outcome committed(1). All copies verify.
+- **Corrupt object.** Garbage at hospital-b's digest key gave "stored bytes do not match the digest".
+  It was not overwritten and not counted (2 regions, `NotDurable`). With a fourth destination the
+  evidence was a/c/d. A differing manifest is not counted either.
+- **Configuration refusals:** a duplicate hospital label, two labels for one directory or bucket, a
+  witness destination, and fewer than 3 destinations. Private kinds (head, tail, optimizer,
+  institution checkpoint) were refused with nothing written anywhere.
+- **Concurrency.** Two threads replicating identical bytes behind a barrier both got identical
+  evidence. In each region exactly one was "created" and one "existing", with one object. 8
+  concurrent creators of one key gave exactly 1 creation.
+- **S3 request behaviour** (double): 412 on an existing key, 409 retried twice then created,
+  `BadDigest` on a wrong checksum, 503 surfaced, listing paginated (3 pages for 5 keys), location
+  `s3://bucket@region` (us-east-1 when S3 reports None).
+- **Cleanup** (4 combinations each):
+  - Kept: the genesis and v1 Backbones, the consumed and the pending admitted updates, all verified in
+    3 regions.
+  - Collected: an unreferenced orphan and a two-region partial (collection count 1).
+  - Fresh orphans stay for the grace period.
+- **Cleanup racing a publisher:**
+  - *Cleanup first:* admission with the old evidence was `REJECTED` (cursor 0, attempt open). The
+    publisher saw `collected` with count 1, replicated again (3 created), rearmed with count 1 and was
+    admitted.
+  - *Publisher first:* condemnation was refused (referenced) and the copies kept.
+  - *Inside the window between condemnation and deletion* (driven from cleanup's hook): admission and
+    rearm were both `REJECTED` while the copies still existed. After the collection, a re-replicate,
+    rearm with count 1 and admission succeeded.
+  - *Interrupted:* with one region down, the digest stayed condemned (pending; the region is reported
+    unlisted) and rearm was refused. The next run collected it.
+- **etcd window.** A condemnation held between its decision and its transaction lost to an admission
+  that landed meanwhile. Its one transaction failed, and it was redone as `REJECTED` (referenced).
+- **Mutation check** (temporary patches outside the repo), each failure confined to its intended
+  tests:
+  - admission not blocked for collected digests: 10 failures;
+  - condemnation ignoring references: 19 failures, including the preservation tests;
+  - no hash verification: the 2 corrupt-digest tests;
+  - etcd without read comparisons: the condemnation-window and C3 race regressions.
+
+**Tests**
+- Artifacts: 53 passed (39 offline, 14 on etcd).
+- Control: 111 passed (51 on etcd: 40 contract + 7 collection + 4 regressions).
+- Focused suites: 164 passed in each of 3 repeats. Without the binary: 99 passed, 65 skipped.
+- Full suite with `MEDWEAVE_ETCD_BIN` set: 730 passed, 0 skipped.
+- `contract.py` unchanged. Ruff is clean on all changed files.
+
+**Not shown: live regional durability.** Real S3 buckets in ap-south-1 / ap-southeast-1 /
+ap-northeast-1 / ap-southeast-2, cross-region behaviour and costs are pending explicit AWS
+authorization (P1–P6).
+
+**Still pending:** AWS runs (G1 two-region smoke, ten regional paths, P1–P6, live artifact
+durability); T0.8 multi-process Flower smoke; first hosted CI run (needs an authorized push); T0.5
+approval; Member 1 and Member 3 reviews; Docker Compose validation of the C2 harness. G2 stays open.
+
+**Next:** T4.2, the cursor-driven session driver over the control and artifact stores; then C5.

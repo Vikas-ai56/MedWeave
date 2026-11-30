@@ -251,4 +251,18 @@ Member 2's coordination track (T4.1), behind the Phase 4 proposal; the Flower pa
 - Backends: in memory (T4.1) and etcd (C3, `EtcdControlStore`). Both pass the same 40 contract tests.
   In etcd every protected write is one transaction comparing the live leader fence and every record
   the decision read.
+- Artifact garbage collection (C4): `condemn` records a digest only while no committed version or
+  admitted contribution names it; admission and publication refuse a condemned or collected digest
+  until it is replicated again and `rearm`ed with the collection count observed. Shared suite:
+  `tests/unit/control/collection_contract.py`.
 - Source: `coordinator/control/`; contract tests: `tests/unit/control/contract.py`.
+
+## 14. Shared artifact store (distributed path)
+
+- `coordinator/artifacts/`. Only shared artifacts (`backbone`, `contribution`). Private Head, Tail and
+  optimizer checkpoints stay at their home hospital, and the witness is never a destination.
+- Keys per run: `runs/<run>/objects/sha256/<digest>` and `runs/<run>/manifests/sha256/<digest>.json`
+  (canonical JSON: format, run, kind, sha256, size, object key).
+- `ArtifactStore.replicate(kind, bytes)` returns per-region outcomes. `evidence()` is the control
+  store's `ArtifactManifest(digest, manifest key, verified hospital regions)`, given only when at least
+  three distinct eligible hospital regions verified the object's SHA-256 and the manifest bytes.

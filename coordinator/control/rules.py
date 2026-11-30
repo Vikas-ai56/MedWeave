@@ -11,17 +11,20 @@ parent. Bounded staleness (FedBuff) will relax `base == parent` in its own polic
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
 from coordinator.control.fence import Fence
 from coordinator.control.records import (
     MIN_ARTIFACT_REGIONS,
     SETTLED,
+    USABLE,
     AdmittedContribution,
     ArtifactManifest,
     AttemptRef,
     AttemptState,
     AttemptStatus,
+    Collection,
+    CollectionStatus,
     Publication,
     Result,
     Verdict,
@@ -38,6 +41,7 @@ class RunState:
     attempts: Mapping[str, Mapping[int, AttemptState]]  # task id -> attempt -> state
     contributions: Mapping[str, AdmittedContribution]  # contribution id -> admitted contribution
     cursors: Mapping[str, int]  # owner -> committed sampler cursor
+    collections: Mapping[str, Collection] = field(default_factory=dict)  # digest -> garbage-collection record
 
     @property
     def head(self) -> VersionRecord:
@@ -147,6 +151,8 @@ def check_admit(state: RunState | None, contribution: Contribution, evidence: Ar
         return _no(Verdict.REJECTED, "evidence is not for this contribution's shared update")
     if problem := durability_problem(evidence, hospitals):
         return _no(Verdict.REJECTED, problem)
+    if blocked := collection_block(state, evidence.digest):
+        return _no(Verdict.REJECTED, blocked)
     return None
 
 
@@ -187,7 +193,78 @@ def check_publish(state: RunState | None, publication: Publication, hospitals: I
             return _no(Verdict.REJECTED, f"{c.assignment.owner_id}'s cursor moved since its assignment")
     if problem := durability_problem(publication.artifact, hospitals):
         return _no(Verdict.REJECTED, problem)
+    if blocked := collection_block(state, publication.artifact.digest):
+        return _no(Verdict.REJECTED, blocked)
     return None
+
+
+# Garbage collection of artifacts (C4). Objects live in regional stores and references in this store;
+# no transaction spans both. Cleanup therefore condemns a digest here first (only while nothing
+# references it), deletes its copies, then marks it collected. Admission and publication refuse a
+# condemned or collected digest; a publisher replicates it again after seeing `collected` and rearms it
+# with the collection count it observed, so a rearm that predates a later collection is refused.
+
+
+def referenced(state: RunState, digest: str) -> bool:
+    """Whether a committed version or an admitted contribution (needed for recovery) names `digest`."""
+    return any(record.artifact.digest == digest for record in state.versions.values()) or any(
+        admitted.evidence.digest == digest for admitted in state.contributions.values()
+    )
+
+
+def collection_block(state: RunState, digest: str) -> str | None:
+    record = state.collections.get(digest)
+    if record is not None and record.status not in USABLE:
+        return f"artifact {digest} is {record.status}: replicate it again and rearm it after collection {record.collections}"
+    return None
+
+
+def check_condemn(state: RunState | None, digest: str) -> Result | None:
+    if state is None:
+        return _no(Verdict.UNKNOWN, "run is not open")
+    record = state.collections.get(digest)
+    if record is not None and record.status is CollectionStatus.CONDEMNED:
+        return _no(Verdict.ALREADY, "already condemned", collection=record)
+    if referenced(state, digest):
+        return _no(Verdict.REJECTED, f"artifact {digest} is referenced")
+    return None
+
+
+def condemn_record(state: RunState, digest: str) -> Collection:
+    previous = state.collections.get(digest)
+    return Collection(digest, CollectionStatus.CONDEMNED, previous.collections if previous else 0)
+
+
+def check_collected(state: RunState | None, digest: str) -> Result | None:
+    record = None if state is None else state.collections.get(digest)
+    if record is None:
+        return _no(Verdict.UNKNOWN, f"artifact {digest} was never condemned")
+    if record.status is CollectionStatus.COLLECTED:
+        return _no(Verdict.ALREADY, "already collected", collection=record)
+    if record.status is not CollectionStatus.CONDEMNED:
+        return _no(Verdict.REJECTED, f"artifact {digest} is {record.status}, not condemned")
+    return None
+
+
+def collected_record(state: RunState, digest: str) -> Collection:
+    return Collection(digest, CollectionStatus.COLLECTED, state.collections[digest].collections + 1)
+
+
+def check_rearm(state: RunState | None, digest: str, collections: int) -> Result | None:
+    if state is None:
+        return _no(Verdict.UNKNOWN, "run is not open")
+    record = state.collections.get(digest)
+    if record is None or (record.status is CollectionStatus.LIVE and record.collections == collections):
+        return _no(Verdict.ALREADY, "artifact is live", collection=record)
+    if record.status is not CollectionStatus.COLLECTED:
+        return _no(Verdict.REJECTED, f"artifact {digest} is {record.status}: wait until it is collected", collection=record)
+    if record.collections != collections:
+        return _no(Verdict.REJECTED, f"observed collection {collections}, the store has {record.collections}", collection=record)
+    return None
+
+
+def rearm_record(state: RunState, digest: str) -> Collection:
+    return Collection(digest, CollectionStatus.LIVE, state.collections[digest].collections)
 
 
 def outcome_of(state: RunState | None, contribution_id: str, base_version: str | None = None) -> Outcome:

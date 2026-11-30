@@ -19,6 +19,7 @@ from coordinator.control.records import (
     ArtifactManifest,
     AttemptRef,
     AttemptState,
+    Collection,
     LeadershipHeld,
     NotEligible,
     Publication,
@@ -38,9 +39,10 @@ class _Run:
     attempts: dict[str, dict[int, AttemptState]] = field(default_factory=dict)
     contributions: dict[str, AdmittedContribution] = field(default_factory=dict)
     cursors: dict[str, int] = field(default_factory=dict)
+    collections: dict[str, Collection] = field(default_factory=dict)
 
     def state(self) -> rules.RunState:
-        return rules.RunState(self.manifest, self.versions, self.attempts, self.contributions, self.cursors)
+        return rules.RunState(self.manifest, self.versions, self.attempts, self.contributions, self.cursors, self.collections)
 
 
 class MemoryCluster:
@@ -163,6 +165,26 @@ class InMemoryControlStore:
             self.cluster.revision += 1
             return Result(Verdict.RECORDED, version=record)
 
+    def _collection(self, fence: Fence, run_id: str, check, record) -> Result:
+        with self.cluster.lock:
+            self._check(fence)
+            if refusal := check(self._state(run_id)):
+                return refusal
+            run = self.cluster.runs[run_id]
+            collection = record(run.state())
+            run.collections[collection.digest] = collection
+            self.cluster.revision += 1
+            return Result(Verdict.RECORDED, collection=collection)
+
+    def condemn(self, fence: Fence, run_id: str, digest: str) -> Result:
+        return self._collection(fence, run_id, lambda s: rules.check_condemn(s, digest), lambda s: rules.condemn_record(s, digest))
+
+    def collected(self, fence: Fence, run_id: str, digest: str) -> Result:
+        return self._collection(fence, run_id, lambda s: rules.check_collected(s, digest), lambda s: rules.collected_record(s, digest))
+
+    def rearm(self, fence: Fence, run_id: str, digest: str, collections: int) -> Result:
+        return self._collection(fence, run_id, lambda s: rules.check_rearm(s, digest, collections), lambda s: rules.rearm_record(s, digest))
+
     # authoritative reads
 
     def run(self, run_id: str) -> RunManifest | None:
@@ -194,6 +216,11 @@ class InMemoryControlStore:
         with self.cluster.lock:
             return rules.outcome_of(self._state(contribution_id.split("/", 1)[0]), contribution_id, base_version)
 
+    def collections(self, run_id: str) -> dict[str, Collection]:
+        with self.cluster.lock:
+            run = self.cluster.runs.get(run_id)
+            return {} if run is None else dict(run.collections)
+
     def snapshot(self) -> dict[str, Any]:
         with self.cluster.lock:
             cluster = self.cluster
@@ -208,6 +235,7 @@ class InMemoryControlStore:
                         "attempts": {t: {n: asdict(a) for n, a in sorted(by.items())} for t, by in sorted(run.attempts.items())},
                         "contributions": {c: asdict(a) for c, a in sorted(run.contributions.items())},
                         "cursors": dict(sorted(run.cursors.items())),
+                        "collections": {d: asdict(c) for d, c in sorted(run.collections.items())},
                     }
                     for run_id, run in sorted(cluster.runs.items())
                 },

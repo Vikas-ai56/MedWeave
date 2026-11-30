@@ -8,80 +8,42 @@ client handles are spread over the five members. Needs an etcd 3.6 server binary
 
 import os
 import threading
-import uuid
-from itertools import cycle
 
-import grpc
 import pytest
+from collection_contract import CollectionContract
 from contract import (
     BUDGET,
-    HOSPITALS,
     MANIFEST,
     RUN,
     ControlStoreContract,
     admitted,
     artifact,
+    assignment,
+    contribution,
+    evidence,
     publication,
 )
 
-from coordinator.control.etcd_store import EtcdControlStore
-from coordinator.control.etcdpb import rpc_pb2, rpc_pb2_grpc
 from coordinator.control.fence import FenceCheck
 from coordinator.control.records import StaleLeader, Verdict
 from coordinator.engine.staging import ABORTED, UNKNOWN
-from experiments.distributed.etcd_cluster.cluster import five_voter_cluster
 
 pytestmark = pytest.mark.skipif(not os.environ.get("MEDWEAVE_ETCD_BIN"), reason="needs MEDWEAVE_ETCD_BIN (an etcd 3.6 server binary)")
 
 
-@pytest.fixture(scope="module")
-def cluster(tmp_path_factory):
-    with five_voter_cluster([os.environ["MEDWEAVE_ETCD_BIN"]], tmp_path_factory.mktemp("etcd5")) as running:
-        yield running
-    assert running.cleanup["root_removed"] and not running.cleanup["still_running"]
-
-
-class EtcdBackend:
-    """One isolated namespace on the shared cluster; every handle it hands out is closed at teardown."""
-
-    def __init__(self, endpoints: list[str]) -> None:
-        self.namespace = f"contract-{uuid.uuid4().hex}"
-        self._endpoints = cycle(endpoints)
-        self._channel = grpc.insecure_channel(endpoints[0])
-        self._kv, self._lease = rpc_pb2_grpc.KVStub(self._channel), rpc_pb2_grpc.LeaseStub(self._channel)
-        self.stores: list[EtcdControlStore] = []
-
-    def connect(self) -> EtcdControlStore:
-        store = EtcdControlStore(next(self._endpoints), self.namespace, HOSPITALS)
-        self.stores.append(store)
-        return store
-
-    def expire_leader(self) -> None:
-        """Revoke the live leader's lease behind its holder's back, as an expiry would."""
-        kvs = self._kv.Range(rpc_pb2.RangeRequest(key=f"/medweave/{self.namespace}/leader".encode()), timeout=5).kvs
-        if kvs:
-            self._lease.LeaseRevoke(rpc_pb2.LeaseRevokeRequest(ID=kvs[0].lease), timeout=5)
-
-    def close(self) -> None:
-        for store in self.stores:
-            store.close()
-        self._channel.close()
-
-
-@pytest.fixture
-def etcd_backend(cluster):
-    backend = EtcdBackend([voter.endpoint for voter in cluster.voters.values()])
-    yield backend
-    backend.close()
-
-
 class TestEtcdControlStore(ControlStoreContract):
     @pytest.fixture
-    def backend(self, etcd_backend) -> EtcdBackend:
+    def backend(self, etcd_backend):
         return etcd_backend
 
 
-def _paused_publish(store: EtcdControlStore, fence, request):
+class TestEtcdCollections(CollectionContract):
+    @pytest.fixture
+    def backend(self, etcd_backend):
+        return etcd_backend
+
+
+def _paused_publish(store, fence, request):
     """Start `store.publish` in a thread and hold it after its decision, before its transaction."""
     decided, release, outcome = threading.Event(), threading.Event(), {}
 
@@ -103,7 +65,7 @@ def _paused_publish(store: EtcdControlStore, fence, request):
     return release, thread, outcome
 
 
-def _history(store: EtcdControlStore) -> dict:
+def _history(store) -> dict:
     """The run's records only (the leader record is expected to change)."""
     return {key: value for key, value in store.snapshot()["records"].items() if key.startswith(f"runs/{RUN}/")}
 
@@ -163,3 +125,32 @@ def test_replaying_a_publication_after_a_lost_acknowledgement_returns_the_origin
     replay = etcd_backend.connect().publish(fence, request)  # retried from another connection and member
     assert (replay.verdict, replay.version) == (Verdict.ALREADY, original)
     assert a.head(RUN).version == 2 and a.cursor(RUN, "hospital-a") == BUDGET
+
+
+def test_a_condemnation_held_before_its_transaction_loses_to_an_admission_that_references_the_digest(etcd_backend):
+    cleaner = etcd_backend.connect()
+    fence = cleaner.acquire_leadership("hospital-a")
+    cleaner.open_run(fence, MANIFEST, artifact("v0"))
+    assigned = assignment(fence, "hospital-b")
+    cleaner.assign(fence, assigned)
+    made = contribution(assigned)
+
+    decided, release, outcome = threading.Event(), threading.Event(), {}
+
+    def hold(operation: str) -> None:
+        if operation == "condemn" and not decided.is_set():
+            decided.set()
+            assert release.wait(30)
+
+    cleaner.before_commit = hold
+    thread = threading.Thread(target=lambda: outcome.setdefault("result", cleaner.condemn(fence, RUN, made.shared_digest)))
+    thread.start()
+    assert decided.wait(30)  # the cleaner saw the digest unreferenced and decided to condemn it
+    publisher = etcd_backend.connect()
+    assert publisher.admit(fence, made, evidence(made)).verdict is Verdict.RECORDED  # the reference lands first
+    release.set()
+    thread.join(timeout=30)
+
+    assert [ok for op, ok in cleaner.commits if op == "condemn"] == [False]  # its transaction lost the comparison
+    assert outcome["result"].verdict is Verdict.REJECTED and "referenced" in outcome["result"].reason
+    assert cleaner.collections(RUN) == {}

@@ -5,16 +5,16 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**C4** — content-addressed artifact store behind an interface:
-- local filesystem first, then S3;
-- conditional create, and SHA-256 verified against the actual objects;
-- a three-distinct-hospital-region durability check that produces the `ArtifactManifest` evidence the
-  control store requires (fixtures until now);
-- orphan cleanup after a grace period.
+**T4.2** — cursor-driven session driver around `run_turn`:
+- assignments come from the control store, at the head and the owner's committed cursor;
+- attempts and `reassign_peer` when a provider dies, deferral when an owner dies;
+- learning rate taken from the turn index;
+- artifacts replicated through C4 before admission and publication;
+- staged checkpoints reconciled from `ControlStore.outcome`.
 
-Then T4.2 (cursor-driven session driver) and C5 (recovery from authoritative records), which together
-owe G2's integrated evidence: a short training session that survives leader death before and after
-commit. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
+Then C5 (recovery from authoritative records on leader change). Together they owe G2's integrated
+evidence: a short training session that survives leader death before and after commit, with one model
+transition and no owner checkpoint ahead of the outcome. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 item 6.
 
 ## Gates
 
@@ -67,7 +67,7 @@ commit. T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team wit
 | ★C2 | Local five-voter etcd harness | done | this commit | native loopback processes (Docker Compose pending: no engine here); 5 distinct voting members, one cluster ID, all agree on the leader; marker 1 committed; current leader + one other killed with membership kept; with exactly 3 alive a new leader (term 3) was observed 0.99–1.61 s after both exited and marker 2 committed 1–7 ms later; both markers linearizable on the survivors; the 2 restarted on their original data dirs and member IDs and all 5 converged 1.05–1.16 s after the restart; 6 runs, 72 checks, 0 failed; startup failure and timeout clean up only harness processes and dirs (offline tests); loopback only, local test tuning (heartbeat 100 ms, election 1000 ms); full suite with live etcd tests 566 passed, 0 skipped (563 passed, 3 skipped without the env vars) |
 | ★T4.1 | `ControlStore` protocol, in-memory store, shared contract tests | done | this commit | in-memory contract evidence only (C3 must show the same on etcd): one fenced history per run; a publication records parent, version, accepted attempts, consumed contributions, artifact manifest and cursors in one write (+1 revision); two publishers racing on one parent: exactly one transition in each of 5 rounds, the loser advanced nothing; a retry after a lost ack returned the original version with an identical snapshot (no second version or cursor advance), also after the head moved on; a former leader that stays connected is refused on all 6 writes with state unchanged while the successor writes; only hospitals lead; check_fence written by the project owner (11 cases); 40 shared contract tests + 11 fence tests = 51 passed; mutation check: 3 deliberately broken behaviours each caught; full suite with live etcd 617 passed, 0 skipped (3 live tests ran) |
 | C3 | `EtcdControlStore` passing the contract tests | done | this commit | the 40 shared contract tests ran unchanged against etcd (C2 five-voter loopback cluster, isolated namespace per test, handles spread over the members) and against memory: 40 + 40 passed; `contract.py` byte-identical to `392df11`; each protected write is one transaction comparing the leader key's creation revision and holder/generation/epoch value, the run range unchanged since the read and each decision key's revision or absence; etcd-only regressions: publisher held between its decision and its transaction while leadership moved: its one transaction failed, `StaleLeader`/superseded, no version, consumption or cursor change, successor published; publisher held while another connection published: transaction failed, decision redone as `PARENT_MOVED`; replay after a lost ack and a later version returned the original version from another member; mutation check: without the in-transaction fence comparison only the held-publisher regression fails (the shared contract cannot see it), without the read comparisons the race and changed-record tests fail; 5 repeat runs 43/43; bindings namespaced in `coordinator.control.etcdpb` (no top-level `etcd` module loaded); full suite with live etcd 662 passed, 0 skipped. Coordination metadata only: artifact evidence still fixtures (C4); G2 stays open |
-| C4 | Content-addressed artifact store (local, then S3) | todo | | |
+| C4 | Content-addressed artifact store (local, then S3) | done | this commit | offline evidence only (temporary directories and an offline S3 request double; live regional durability pending AWS authorization): replicate hashes the bytes, conditionally creates object then manifest per region, reads both back and verifies, and gives evidence only with 3 distinct eligible hospital regions; decisive test on both region backends x both control backends (memory, healthy five-voter etcd): with the third region down, admission and publication were refused with state, attempt and cursor unchanged; after restoring it the retry verified the 2 existing copies, created the third, and the history advanced exactly once (replay `ALREADY`, cursor 4); corrupt bytes at the digest key not counted and not overwritten; duplicate region label and two labels for one location refused; concurrent identical creators both got evidence with one copy per region; witness and private checkpoints refused; grace-period cleanup through fenced condemn / collected / rearm: committed versions and admitted (consumed and pending) contributions kept, orphans (unreferenced and partially replicated) removed; publisher racing cleanup refused in each order and inside the deletion window, then replicated again and rearmed; interrupted collection resumed; etcd regression: a condemnation held before its transaction loses to an admission; mutation check: 4 deliberately broken behaviours each caught; artifacts 53 passed (14 on etcd), control 111 passed (51 on etcd); `contract.py` unchanged; full suite with live etcd 730 passed, 0 skipped |
 | T4.2 | Cursor-driven session driver | todo | | |
 | C5 | Recovery from authoritative records on leader change | todo | | |
 
