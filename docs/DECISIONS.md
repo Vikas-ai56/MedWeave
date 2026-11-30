@@ -1071,3 +1071,83 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   frequency, checksum handling) and cross-region latency need AWS and stay pending until authorized.
 - **Recovery semantics.** Whether a successor should publish contributions admitted under an earlier
   epoch remains C5's decision; cleanup keeps every admitted contribution's artifacts regardless.
+
+## [2026-11-30] Session driver: every attempt from committed state, retries never advance anything (T4.2)
+
+**Decision:**
+- **Logical tasks and attempts.** `logical_tasks` turns `build_schedule(hospitals, rounds)` into one
+  task per turn, id `r<round>-<owner>`. Its learning rate is `base * LRSchedule.factor(index)` for the
+  turn's position in the schedule, as in the Flower baseline. The rate belongs to the task, not the
+  attempt, so a retry trains at the same rate and a deferred task does not shift anyone else's.
+- **Each attempt is built from the control store.** It reads the head version, the owner's committed
+  cursor and the first attempt number the store has no record of, then assigns under the leader's
+  fence. A new attempt supersedes the open one in the same write; a provider loss is not aborted
+  separately.
+- **Sequential policy on the direct path.** Steps:
+  1. The provider reads the parent Backbone from its C4 artifact by the digest the version record
+     names, checking SHA-256 as well as run and version.
+  2. The owner trains through the provider's mutual-TLS port from its committed private checkpoint,
+     then stages the result under the contribution id.
+  3. The provider's update (with its contribution id) is replicated and admitted with three-region
+     evidence.
+  4. Its updated Backbone is replicated as version base+1 and published with the owner's
+     `next_cursor`.
+  5. The owner settles from `ControlStore.outcome`.
+
+  Randomness is batch-v2 throughout.
+- **Failure handling.**
+  - *Provider lost* (no update, or `StepFailed` while training): the same task is assigned again
+    under a fresh attempt to the next reachable provider (`reassign_peer`). A late reply from the old
+    attempt goes through the normal admission path and is refused as superseded.
+  - *Owner lost before reporting:* the attempt is aborted and the owner deferred.
+  - *Owner lost after reporting:* the publication goes ahead and its staged state waits for its
+    return.
+- **A lost hospital rejoins only at a round boundary.** There it first settles every staged
+  contribution from the store's outcomes, then trains from its committed cursor. Deferred tasks are
+  skipped, not replayed. Leader loss is C5.
+- **Hospitals are separate in process.** Each `Hospital` has its own state directory, site
+  certificate and split-step port. The split-step data path is real loopback mutual TLS. The leader
+  still calls the hospitals' roles directly; a control RPC between leader and hospitals is not part of
+  this item.
+
+**Why:**
+- **Only committed state can drive a retry.** The staged checkpoint of a failed attempt holds
+  training that may never be published. Starting a retry from it would let an attempt that lost
+  change the model. Reading base, cursor and private state from committed records makes a retried
+  attempt the same computation as the first one, so the session can be checked bit for bit against
+  an uninterrupted run.
+- **The rate is fixed per task** for the same reason. If it were taken from an attempt counter or
+  from the number of turns run so far, a retry or a deferral would change every later turn.
+- **Supersede instead of abort-then-assign.** One write. If the leader dies between abort and
+  reassignment, C5 finds an aborted task with no open attempt; with supersession it finds the open
+  newer attempt and decides.
+- **Settlement comes from the store, never from the driver's view.** The owner promotes only what a
+  published version names and discards what the store calls aborted. A late reply therefore cannot
+  promote state even if it reaches the owner first.
+- **Round boundaries keep the schedule's order.** A hospital that comes back mid-round could otherwise
+  take a provider slot or owner turn out of schedule order; waiting for the boundary keeps every
+  round's order the schedule's.
+
+**Rejected alternatives:**
+- **Retrying from the staged checkpoint** (resume a provisional turn): needs paired owner/provider
+  mid-turn checkpoints (G4) and a proof both sides hold the same acknowledged state.
+- **Replaying deferred tasks later in the session.** It would change the schedule's turn order and
+  rates; the cursor already guarantees no batch is skipped or repeated.
+- **Aborting a lost provider's attempt before reassigning:** two writes, see above.
+- **Replicating the new Backbone under the same bytes as the contribution.** The manifest's kind would
+  differ for one digest, so the second replication could not verify. The update payload names its
+  contribution id and the Backbone its version, so their digests differ.
+
+**Risks / edge cases found:**
+- **Module name collision.** pytest imports test modules by basename here, and
+  `tests/unit/coordinator/test_session.py` (the Flower session) already exists. The new tests are
+  `tests/unit/session/test_session_driver.py`.
+- **Admission is not commitment.** At admission the owner's cursor and committed checkpoint are
+  unchanged and the outcome is unknown. A test checks this on every turn.
+- **No owner checkpoint ahead of the store.** While an owner is away after reporting, its committed
+  checkpoint lags the store's cursor. It is never ahead. On return it promotes from the published
+  version.
+- **Liveness is a flag.** Reachability is the `Hospital.up` flag plus the split-step port. Lease-based
+  liveness and deadlines for a provider that hangs rather than disappears are not modelled; real
+  timeouts come with the WAN measurements (P5).
+- **A task given up** after `max_attempts` provider losses is aborted for this session.

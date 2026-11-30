@@ -1431,3 +1431,117 @@ durability); T0.8 multi-process Flower smoke; first hosted CI run (needs an auth
 approval; Member 1 and Member 3 reviews; Docker Compose validation of the C2 harness. G2 stays open.
 
 **Next:** T4.2, the cursor-driven session driver over the control and artifact stores; then C5.
+
+## 2026-11-30 — Cursor-driven session driver over mTLS, etcd and three-region artifacts (T4.2)
+
+**Done**
+- `coordinator/session/`:
+  - `driver.py`: `SessionPlan`, `logical_tasks` (task `r<round>-<owner>` per schedule turn, learning
+    rate from the turn index) and `SessionDriver`. The driver assigns each attempt at the store's head
+    and the owner's committed cursor, with the first unrecorded attempt number. It runs the provider and
+    the owner, then `offer` replicates and admits the update and replicates and publishes the next
+    Backbone. Owners settle from `ControlStore.outcome`. A lost provider is reassigned with
+    `reassign_peer` under a fresh attempt; a lost owner is aborted and deferred. Lost hospitals settle
+    and rejoin at round boundaries. Everything is recorded in `trace`.
+  - `hospital.py`: `Hospital`, with per-site state directory, certificate and mutual-TLS split-step
+    port. As provider it reads the parent Backbone from C4 by digest; as owner it trains from its
+    committed checkpoint and stages; `reconcile` settles. Also `SiteLost` and `OwnerResult`.
+  - `payload.py`: Backbone and update artifact bytes, loaded with `weights_only`.
+- Small additions:
+  - `ArtifactStore.read(digest)`: the first copy whose SHA-256 matches;
+  - `SplitStepPeer.assignment`: the attempt open on the provider;
+  - `etcd_namespace(hospitals)` fixture in `tests/unit/conftest.py`.
+- **Tests:** `tests/unit/session/` (`session_world.py`, the in-process reference;
+  `test_session_driver.py`: 6 session tests x {memory, etcd} plus 1 schedule test = 13). Plus one
+  artifact read test x 2 region backends.
+- The Flower path code is unchanged; `tests/unit/coordinator` (Flower session, roles, handlers) has 97
+  passed. The multi-process Flower smoke is still T0.8.
+
+**Command:** `MEDWEAVE_ETCD_BIN=$PWD/.medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe
+venv/Scripts/python.exe -m pytest tests -q`
+
+**Setup:**
+- Four hospitals inst-1..inst-4, each with its own state directory, site certificate
+  (`make_certs.sh --site`) and loopback mTLS port, and a temporary directory as its artifact region.
+- Leader inst-3 throughout. Batch-v2, budget 2 batches of 4, base rate 1e-3 with cosine schedule.
+- Control on memory and on the C2 five-voter etcd cluster (all 5 voters running, isolated namespace).
+- Reference: the same logical tasks chained in process with `train_batches` (no transport, store or
+  artifacts).
+
+**Evidence** (each scenario on memory and on etcd)
+- **Uninterrupted session** (2 rounds, 8 versions): Backbone, all four committed private checkpoints
+  and cursors are bit-identical to the reference. Assignments were at base 0..7, with cursor 0 in round
+  1 and 2 in round 2.
+- **Admission is not commitment.** At each of 4 admissions the owner's cursor and committed checkpoint
+  were unchanged, its staged file existed, the outcome was unknown and the head had not moved.
+- **Provider loss after private staging** (decisive), trace on etcd:
+
+  ```
+  assigned      r1-inst-4 a1 inst-4 <- inst-1 base=3 cursor=0
+  provider-lost r1-inst-4 a1 inst-4 <- inst-1 base=3   (owner had staged a1; update held back)
+  assigned      r1-inst-4 a2 inst-4 <- inst-2 base=3 cursor=0
+  refused       r1-inst-4 a1  admit superseded: attempt is superseded   (late reply of a1)
+  admitted      r1-inst-4 a2
+  published     r1-inst-4 a2 cursor=2 v4
+  settled       r1-inst-4 a2 session-1/r1-inst-4/1: discarded, session-1/r1-inst-4/2: promoted
+  rejoined      inst-1 cursor=2   (round boundary)
+  ```
+
+  - Attempt 2 had the same base, cursor, learning rate, budget and epoch as attempt 1. The owner-loaded
+    and provider-loaded fingerprints were equal across the two attempts and differed from attempt 1's
+    staged digest.
+  - The late reply was refused with the control snapshot unchanged, while both attempts were staged
+    and again after publication.
+  - Store: a1 superseded / outcome aborted; a2 committed in v4.
+  - inst-4's cursor appears in exactly two versions (2, then 4).
+  - The final state equals the uninterrupted reference.
+- **Provider lost mid-turn:** the provider's port was closed after it opened the attempt. The owner got
+  `StepFailed` (UNAVAILABLE) and staged nothing. The task was reassigned and the final state equals the
+  reference.
+- **Owner lost after staging** (3 rounds):
+  - r2-inst-2 a1 was assigned at cursor 2, then `owner-lost` (attempt aborted, outcome aborted), then
+    deferred.
+  - inst-2 was reachable again mid-round but stayed away. Its pending file, committed checkpoint and
+    store cursor 2 were all unchanged at the end of round 2.
+  - At the boundary it logged `rejoined inst-2 cursor=2 session-1/r2-inst-2/1: discarded`.
+  - r3-inst-2 was assigned at cursor 2 (round-based would be 4) with the rate of schedule index 9.
+  - Final cursors 6/4/6/6. The state equals the reference with r2-inst-2 skipped.
+- **Owner lost after reporting:**
+  - r1-inst-2 was published (v2) while inst-2 was away.
+  - r2-inst-1's provider was reassigned to inst-3.
+  - While away, inst-2's committed checkpoint was behind the store (none vs cursor 2), never ahead.
+  - On return it promoted r1-inst-2/1 (committed(2)), resumed at cursor 2, and the state equals the
+    reference with r2-inst-2 skipped.
+- **Mutation check** (temporary plugins outside the repo). Each broken rule failed its targeted tests:
+  - rate per attempt;
+  - round-based cursor;
+  - owner trains from staged state;
+  - aborted contribution promoted;
+  - promotion before the publish commits;
+  - mid-round rejoin;
+  - no reassignment.
+
+**Tests**
+- Session: 13 passed (7 on memory and units, 6 on etcd). Without the binary: 7 passed, 6 skipped.
+- Session + artifacts + transport: 199 passed (179 passed, 20 skipped without the binary).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: 745 passed, 0 skipped.
+- Ruff is clean on all changed files. The repository-wide findings are pre-existing, in files this
+  change does not touch.
+
+**Not shown:**
+- Coordinator (leader) death and recovery from records: C5.
+- Hosted control RPC between leader and hospitals.
+- Hang-style provider failures with real deadlines (needs P5 measurements).
+- Regional durability on AWS.
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, live artifact durability.
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+
+G2 stays open.
+
+**Next:** C5, recovery from authoritative records on leader change, before and after commit.

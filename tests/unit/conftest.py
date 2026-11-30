@@ -60,3 +60,17 @@ def etcd_backend(etcd_cluster):
     backend = EtcdBackend([voter.endpoint for voter in etcd_cluster.voters.values()])
     yield backend
     backend.close()
+
+
+@pytest.fixture
+def etcd_namespace(etcd_cluster):
+    """`make(hospitals)`: an isolated namespace on the shared cluster whose leaders must be `hospitals`."""
+    made: list[EtcdBackend] = []
+
+    def make(hospitals=ELIGIBLE) -> EtcdBackend:
+        made.append(EtcdBackend([voter.endpoint for voter in etcd_cluster.voters.values()], hospitals))
+        return made[-1]
+
+    yield make
+    for backend in made:
+        backend.close()

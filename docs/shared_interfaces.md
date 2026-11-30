@@ -266,3 +266,20 @@ Member 2's coordination track (T4.1), behind the Phase 4 proposal; the Flower pa
 - `ArtifactStore.replicate(kind, bytes)` returns per-region outcomes. `evidence()` is the control
   store's `ArtifactManifest(digest, manifest key, verified hospital regions)`, given only when at least
   three distinct eligible hospital regions verified the object's SHA-256 and the manifest bytes.
+
+## 15. Session driver (distributed path)
+
+- `coordinator/session/`. One leader drives a sequential session over the control store (§13), the
+  shared artifact store (§14) and the split-step channel (§12).
+- Task id `r<round>-<owner>`, one per `build_schedule` turn. Learning rate
+  `base * LRSchedule(kind, rounds * hospitals, warmup).factor(index)`, fixed per task.
+- Assignment: `base_version` = the head, `sampler_cursor` = the owner's committed cursor, `attempt` =
+  the first number the store has no record of, `lease_epoch` = the leader's epoch. Contribution id
+  `run/task/attempt`.
+- Artifacts: the update payload names its contribution id, base version and batch count; the
+  Backbone payload names its run and version (`payload.py`, torch format, `weights_only` loading).
+  Readers check the SHA-256 (`ArtifactStore.read`) and the named run, version or contribution.
+- Publication (sequential): parent = the contribution's base, new version = parent + 1, one accepted
+  attempt and consumed contribution, cursor = `next_cursor` for its owner.
+- The owner settles every staged contribution from `ControlStore.outcome` after publication and on
+  return from an absence (round boundary only).

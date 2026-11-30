@@ -139,6 +139,20 @@ class ArtifactStore:
             return "stored bytes do not match the digest"
         return None
 
+    def read(self, digest: str) -> bytes:
+        """The artifact's bytes from the first destination whose copy hashes to `digest`."""
+        problems = {}
+        for destination in self.destinations:
+            try:
+                data = destination.get(self.object_key(digest))
+            except Exception as error:  # noqa: BLE001 - try the next region
+                problems[destination.hospital] = f"{type(error).__name__}: {error}"
+                continue
+            if data is not None and sha256(data) == digest:
+                return data
+            problems[destination.hospital] = "missing" if data is None else "stored bytes do not match the digest"
+        raise ArtifactError(f"no verified copy of {digest}: {problems}")
+
     def verify(self, digest: str) -> Replication:
         """Read-only check of every destination's copy: the object hashes to `digest` and the manifest names it."""
         copies = []

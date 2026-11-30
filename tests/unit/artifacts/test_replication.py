@@ -98,3 +98,16 @@ def test_an_unreachable_region_is_an_outcome_and_verify_reports_each_copy(region
     check = store(regions[:3]).verify(sha256(DATA))
     assert [c.verified for c in check.copies] == [True, True, False] and check.copies[2].error == "manifest missing"
     assert check.kind == "backbone" and isinstance(regions[2], Outage)
+
+
+def test_read_returns_the_first_copy_that_hashes_to_the_digest(regions):
+    digest = sha256(DATA)
+    regions[0].store.put_if_absent(f"runs/{RUN}/objects/sha256/{digest}", b"not the content")
+    regions[1].down = True
+    artifacts = store(regions[:3])
+    artifacts.replicate("backbone", DATA)
+    assert artifacts.read(digest) == DATA  # a's copy is corrupt, b is unreachable: c's copy is read
+    regions[2].down = True
+    with pytest.raises(ArtifactError, match="no verified copy") as refused:
+        artifacts.read(digest)
+    assert "stored bytes do not match the digest" in str(refused.value) and "unreachable" in str(refused.value)

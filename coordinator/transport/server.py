@@ -205,6 +205,12 @@ class SplitStepPeer:
             self._served.add(assignment.contribution_id)
             self._attempt = _Attempt(assignment, peer.train(), schema, cache_size)
 
+    @property
+    def assignment(self) -> Assignment | None:
+        """The attempt open on this provider, if any."""
+        with self._lock:
+            return None if self._attempt is None else self._attempt.assignment
+
     def frontier(self) -> Frontier:
         with self._lock:
             attempt = self._require_open()
