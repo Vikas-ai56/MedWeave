@@ -1913,3 +1913,153 @@ renewal.
 G2 and G3 stay open.
 
 **Next:** T5.2, same-base synchronous Backbone aggregation.
+
+## 2026-11-30 — Same-base synchronous Backbone averaging: one window, one version (T5.2)
+
+**Done**
+- `coordinator/policy/`:
+  - `spec.py`: `SyncFedAvgPolicy`, the per-run key, `run_policy` and `require_batch_v2`.
+  - `fedavg.py`: `check_schema`, `reduce_backbone`, and `contribution_weights` / `WEIGHTING` (written
+    by the project owner).
+  - `window.py`: `AggregationWindow`, `WindowTerms`, `Screen`, `Closure`, `WindowState`.
+- `coordinator/session/aggregation.py`: `SyncBackboneFedAvg`, `WindowOutcome`.
+- `session_manifest(..., aggregation_policy=)`. The sequential publish path refuses synchronous runs,
+  and `run_concurrently` refuses round-v1.
+- **Tests** (56 new for T5.2, plus 1 fixture regression):
+  - `tests/unit/policy/`: weights 8, reduce 13, window 15, policy spec 12;
+  - `tests/unit/session/test_aggregation.py`: 8, on the T5.1 ring.
+- `session_world.build_world(..., policy=)`.
+
+**Commands**
+- Focused: `venv/Scripts/python.exe -m pytest tests/unit/policy tests/unit/session/test_aggregation.py
+  tests/unit/session/test_concurrency.py tests/unit/session/test_session_driver.py
+  tests/unit/control/test_slots.py tests/unit/engine/test_randomness.py tests/unit/engine/test_manifest.py
+  -q`.
+- Full: `MEDWEAVE_ETCD_BIN=... venv/Scripts/python.exe -m pytest tests -q -rfs --tb=long`, with complete
+  output and exit status in `.medweave_local/logs/` (untracked; the file name is in `latest-t5.2`).
+
+**Evidence (aggregation correctness, in process; not an accuracy measurement)**
+- **Unequal sample counts, hand-calculated.** Parent `[1, 0]`; four owners with these deltas:
+
+| Owner | Delta | Samples |
+|---|---|---|
+| inst-1 | `[2, 1]` | 10 |
+| inst-2 | `[-2, 2]` | 30 |
+| inst-3 | `[4, -4]` | 20 |
+| inst-4 | `[0, 3]` | 40 |
+
+  - Weights 0.1 / 0.3 / 0.2 / 0.4, summing to exactly 1.0.
+  - Merged `[1.4, 1.1]`, bit-equal to float32 1.4 and 1.1.
+  - Equal-owner weighting would give `[2.0, 0.5]`, so this case tells the rules apart. T2.1's four
+    equal 0.25 weights could not; that case is kept as a test that passes under every rule.
+- **Delivery-order independence on the T5.1 ring.**
+  - Setup: inst-1 → inst-2 → inst-3 → inst-4 → inst-1, owner → provider, real loopback mutual TLS,
+    batch-v2, 4 batches per owner, 16 samples each, so the weights are 0.25.
+  - Four owners trained concurrently from v0. 24 windows were opened on v0, one per permutation of the
+    four replies, and each window was offered the replies in its order.
+  - All 24 windows ended `PUBLISHED` with the identical version record. Identical merges make an
+    identical publication, which the store records once.
+  - The store has one transition (v0 → v1, no v2), consuming the four contributions in owner order.
+  - The merged Backbone is bit-equal to T2.1's `average_backbone_deltas` over the same four updates
+    with the same weights.
+  - Cursors 0 → 4 for each owner, one advance each; all four attempts committed.
+  - Each owner's settlement promoted exactly its own staged Head/Tail: its committed fingerprint equals
+    its own reported `private_digest`, and the four are distinct.
+  - The reduction alone, over all 24 orders of real Backbone tensors, gives identical bits.
+- **Partial cohort at the deadline** (controllable clock, floor 3, deadline 60 s):
+  - Round 1 merged all four (v1). In round 2, inst-1, inst-2 and inst-3 replied; the window stayed open
+    until the clock reached the deadline (inclusive), then closed `DEADLINE` and published v2 on v1
+    from those three, with weights over the three.
+  - The v2 Backbone is bit-equal to the T2.1 reference over the three updates.
+  - The excluded owner inst-4:
+    - its round-2 attempt was aborted;
+    - its cursor stayed at 4 while the others moved to 8;
+    - settlement discarded its round-2 staged state, and its committed private checkpoint is unchanged
+      from round 1.
+  - inst-4's late reply was `LATE`, with the control snapshot and the head unchanged.
+- **Below the floor:** two of four replies at the deadline gave `BELOW_FLOOR`. Nothing was published
+  (head v0), all four pinned attempts were aborted, cursors stayed 0, every owner discarded its staged
+  state, and a later reply was `LATE`.
+- **Three distinct cases:**
+  - **Identical redelivery** returns the recorded outcome: `ALREADY` (open, not yet committed) before
+    the publication, `ALREADY` committed in v1 after it. The control store was unchanged both times.
+  - **Conflicting or second attempt:** the same contribution id with a different private digest is a
+    `CONFLICT`; attempt 2 of a pinned task is `NOT_ELIGIBLE`. Neither wrote a control record or an
+    artifact copy. The publication consumed inst-1 once (attempt 1), and the merge equals the
+    reference of the four original updates.
+  - **Stale parent:** a delayed window on v0 that had accepted three replies closed at its deadline
+    after another window had published v1. Its publish was refused (`PARENT_MOVED`) and the window
+    abandoned. The control snapshot was unchanged, the head stayed v1 with the other window's
+    Backbone, and there was no v2.
+- **Window on a fake clock:**
+  - an arrival exactly at the deadline is late and closes the window;
+  - frozen ids do not change after closing;
+  - a window publishes at most once;
+  - mixed parents or budgets, two attempts of one owner, and a floor above the owners are refused at
+    opening.
+- **Reduction:**
+  - schema refusals: missing, unknown, wrong shape, wrong dtype, non-finite;
+  - weight refusals: missing owner, sum not 1, zero, not a float;
+  - batch-norm `num_batches_tracked` kept at parent + budget when all updates agree, refused when one
+    differs;
+  - the parent tensors are not modified.
+
+**Full-suite failure, traced to a test-fixture lease leak (not T5.2 code)**
+- **First full run** (`.medweave_local/logs/full-suite-t5.2-20261130T205022.log`: 1 failed, 838 passed,
+  exit status 1) failed
+  `tests/unit/session/test_session_driver.py::test_a_provider_lost_after_the_owner_staged_is_retried_from_committed_state[etcd]`
+  at line 156, `assert control.snapshot() == after`. The traceback is also kept in
+  `.medweave_local/logs/t52-fail-provider-lost.txt`.
+  - Only the etcd revision differed (69 against 68); every record was identical. The refused offer had
+    written nothing.
+  - That T4.2 path is untouched by T5.2.
+- **Cause.** The revision is cluster-wide, and every test module shares one five-voter cluster.
+  - Closing a store stops its keepalive but leaves its leader key's lease (TTL 10 s) to expire later.
+  - `72[etcd]`'s leader key would expire about 10 s after its teardown, which falls inside
+    `104[etcd]`.
+  - Experiment on a real cluster (`.medweave_local/logs/t52-lease-leak.log`): after `close()`, the
+    revision moved 2 → 3 after 10.3 s with no client writing; after `resign`, it stayed unchanged for
+    12 s.
+  - The exact timing in the failing run was not reproduced.
+- **Fix** (`tests/unit/conftest.py`). `EtcdBackend.close` revokes its namespace's live leader lease at
+  teardown (best-effort when the cluster has no quorum) and is idempotent.
+- **Regression test.** `test_a_closed_backend_leaves_no_leader_lease_to_expire_inside_a_later_test`
+  checks that after close the leader key is gone at once and the revision moved by exactly that one
+  deletion. It failed against the old fixture (the key was still there) and passes now.
+- **C6's three intermittent failures.** Two of them (`TestEtcdCollections`) assert `unchanged(...)`,
+  the same whole-snapshot comparison, on a shared cluster. They are consistent with this mechanism, but
+  their tracebacks were not kept, so they stay listed as not confirmed.
+
+**Not shown:** accuracy (T2.1's −9.93-point result stays attached to `523a251`), four-process overlap
+(T5.3), AWS overlap (T5.5), a durable window across leader loss, and provider replacement inside a
+window.
+
+**Tests**
+- Focused, final, with `MEDWEAVE_ETCD_BIN` set: **124 passed, exit status 0**
+  (`.medweave_local/logs/focused-t5.2-20261130T211311.log`). An earlier focused run without the binary gave
+  118 passed, 6 skipped (the etcd-gated tests), exit status 0.
+- Full suite with `MEDWEAVE_ETCD_BIN` set:
+  - first run: 1 failed, 838 passed, exit status 1 (the lease leak above);
+  - after the fixture fix: **840 passed, 0 failed, 0 skipped, exit status 0** in 7 min 15 s
+    (`.medweave_local/logs/full-suite-t5.2-20261130T210528.log`, complete output and exit status).
+  - The 5 warnings are third-party deprecations.
+- Ruff is clean on all changed Python files.
+- Before the weights were written, all 56 new tests passed with each candidate rule (samples, owners)
+  patched in from a scratch plugin outside the repo, so the tests distinguish the rules and do not
+  assume one.
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, live artifact durability, the four-hospital
+  + witness boot.
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+- C6's three intermittent failures: consistent with the lease leak fixed here, not confirmed.
+
+G2 and G3 stay open.
+
+**Next:** T5.3, the localhost four-process concurrent run (the four-process overlap milestone). T5.5,
+AWS overlap, stays open.

@@ -61,6 +61,7 @@ from coordinator.engine.manifest import (
     tensor_specs,
 )
 from coordinator.engine.turn import MODEL_CONFIG, RunSettings
+from coordinator.policy.spec import SEQUENTIAL
 from coordinator.scheduling.schedule import (
     SchedulingError,
     Turn,
@@ -117,8 +118,10 @@ def logical_tasks(plan: SessionPlan) -> list[LogicalTask]:
     ]
 
 
-def session_manifest(run_id: str, hospitals: Sequence[str], settings: RunSettings, model_seed: int = 0) -> RunManifest:
-    """The run manifest of a sequential direct-path session on `MODEL_CONFIG`."""
+def session_manifest(
+    run_id: str, hospitals: Sequence[str], settings: RunSettings, model_seed: int = 0, aggregation_policy: str = SEQUENTIAL
+) -> RunManifest:
+    """The run manifest of a direct-path session on `MODEL_CONFIG`; sequential unless a policy key is given."""
     return RunManifest(
         run_id=run_id,
         adapter="path_cnn_v1-group",
@@ -131,7 +134,7 @@ def session_manifest(run_id: str, hospitals: Sequence[str], settings: RunSetting
         serialization_version=1,
         checkpoint_schema="institution-checkpoint-v1",
         sharing_policy="backbone",
-        aggregation_policy="sequential",
+        aggregation_policy=aggregation_policy,
         participants=tuple(hospitals),
         settings=settings,
         model_seed=model_seed,
@@ -291,6 +294,8 @@ class SessionDriver:
 
     def publish_admitted(self, contribution: Contribution, update: BackboneUpdate) -> Result:
         """Sequential policy: publish the contribution's updated Backbone as the version after its base."""
+        if self.manifest.aggregation_policy != SEQUENTIAL:
+            raise SessionError(f"the run's policy is {self.manifest.aggregation_policy!r}: contributions are published by its window")
         assignment = contribution.assignment
         parent = int(assignment.base_version)
         backbone = self.artifacts.replicate("backbone", backbone_bytes(self.run_id, parent + 1, update.state_dict))

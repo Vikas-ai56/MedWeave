@@ -25,6 +25,7 @@ from contract import (
 )
 from recovery_contract import RecoveryContract
 
+from coordinator.control.etcdpb import rpc_pb2
 from coordinator.control.fence import FenceCheck
 from coordinator.control.records import StaleLeader, Verdict
 from coordinator.engine.staging import ABORTED, UNKNOWN
@@ -161,3 +162,15 @@ def test_a_condemnation_held_before_its_transaction_loses_to_an_admission_that_r
     assert [ok for op, ok in cleaner.commits if op == "condemn"] == [False]  # its transaction lost the comparison
     assert outcome["result"].verdict is Verdict.REJECTED and "referenced" in outcome["result"].reason
     assert cleaner.collections(RUN) == {}
+
+
+def test_a_closed_backend_leaves_no_leader_lease_to_expire_inside_a_later_test(etcd_namespace):
+    """The shared cluster's revision is global: a leftover lease expiring later moved a later test's snapshot."""
+    backend = etcd_namespace(("hospital-a",))
+    backend.connect().acquire_leadership("hospital-a")
+    observer = etcd_namespace(("hospital-a",))
+    before = observer.connect().snapshot()["revision"]
+    backend.close()
+    leader_key = f"/medweave/{backend.namespace}/leader".encode()
+    assert observer._kv.Range(rpc_pb2.RangeRequest(key=leader_key), timeout=5).kvs == []  # gone at teardown, not 10 s later
+    assert observer.connect().snapshot()["revision"] == before + 1  # the one deletion, now

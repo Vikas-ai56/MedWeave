@@ -1437,3 +1437,101 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   `run_concurrently` does not check the policy; T5.2's per-run policy interface should refuse it.
   `evaluation_loader` also still draws process-wide; evaluation does not run concurrently with
   training today.
+
+## [2026-11-30] Same-base synchronous Backbone averaging: one window, one version (T5.2)
+
+**Decision:**
+- **The policy is pinned per run in the manifest.** `RunManifest.aggregation_policy` holds either
+  `sequential` (the default: T4.2 and the Flower baseline, unchanged) or a canonical key such as
+  `sync-backbone-fedavg:weights=samples,floor=3,deadline=60.0` (`coordinator/policy/spec.py`).
+  - The manifest is content-addressed and every assignment carries its id, so a run cannot change its
+    policy midway.
+  - A key that is not canonical, a weighting this code does not implement, a floor above the
+    participants, or settings other than batch-v2 are refused.
+  - The sequential driver refuses to publish in a synchronous run, and `run_concurrently` refuses
+    round-v1.
+- **One aggregation window per parent** (`coordinator/policy/window.py`, a pure state machine on an
+  injected clock).
+  - **Pinned at opening:** the parent version, the eligible owners with the one attempt each may
+    contribute, the fixed work budget, the floor and the deadline (opening time plus the policy's
+    length).
+  - **Screening order:** already accepted (`ALREADY` if identical, `CONFLICT` otherwise); closed
+    (`LATE`); not the pinned attempt of an eligible owner (`NOT_ELIGIBLE`); another parent or not
+    exactly the budget (`REJECTED`).
+  - **Closing:** `COMPLETE` as soon as every owner is in; at the deadline (inclusive) `DEADLINE` with
+    at least the floor, or `BELOW_FLOOR` with fewer, which abandons the window.
+  - **Freezing:** closing freezes the accepted contribution ids in owner order before anything is
+    reduced. A window ends `PUBLISHED` once, or `ABANDONED`.
+- **`SyncBackboneFedAvg`** (`coordinator/session/aggregation.py`) handles each reply in order:
+  1. read the payload, check it against the manifest's tensor schema and the parent;
+  2. screen it in the window;
+  3. only then replicate and admit it;
+  4. accept it.
+
+  At closing it merges the frozen updates, replicates the merge, and publishes one `Publication` on
+  the parent: the frozen attempts and contributions, and each included owner's cursor plus its budget.
+  Excluded owners' pinned attempts are aborted. Below the floor, every pinned attempt is aborted and
+  nothing is published. If the publish returns `PARENT_MOVED`, the window is abandoned and aborts
+  nothing, because the newer head already decided those attempts.
+- **The merge** (`coordinator/policy/fedavg.py`) follows T2.1's conventions:
+  `parent + sum_i w_i (theta_i - parent)`, Backbone only; weights sum to 1 within 1e-9; float64
+  accumulation in sorted owner order; one cast back to the parent's dtype.
+  - Every state is checked against `shared_tensors` (names, shapes, dtypes) and must be finite.
+  - **Non-floating tensors** (the batch-norm preset's int64 `num_batches_tracked`; the group-norm
+    production Backbone has none) are not averaged. All updates must agree on them, and the merge
+    keeps that value. Otherwise the merge is refused.
+- **Weights = samples, written by the project owner.** `contribution_weights` gives each accepted
+  owner `samples / total samples`. It reads the counts in sorted owner order and refuses an empty
+  cohort or a non-positive count. `WEIGHTING = "samples"` is part of every synchronous run's policy
+  key.
+
+**Why:**
+- **One version per window.** "A stale submission or second submission cannot publish another model"
+  (plan §D). The window publishes once. The store's `parent == head` check adds a second line of
+  defence across windows and leaders.
+- **Freezing before reducing.** "Freeze the eligible set before merge" (plan §D). The publication's
+  contents follow from the frozen set alone, so an arrival during the merge cannot change what is
+  published.
+- **Screening before any write.** A refused arrival leaves no artifact copy and no control record, so
+  a late, conflicting or second attempt is invisible to garbage collection and recovery.
+- **Sorted reduction.** It makes the merge independent of arrival order, bit for bit, as in T2.1.
+- **Sample weighting** is standard FedAvg and T2.1's rule: an owner's delta counts in proportion to
+  the data it trained on. Under fixed budgets of full batches every owner has the same samples, so
+  production weights are equal. The rule starts to matter once budgets or batch sizes differ (G4).
+- **The deadline is inclusive**, matching `check_lease`, so "at the deadline" has one meaning
+  throughout.
+- **The floor** is the policy's to set; the plan's provisional floor for a degraded window is two
+  distinct owners ("Separate gates").
+
+**Rejected alternatives:**
+- **Equal-owner weighting.** Every site would get the same say whatever its data volume. Not chosen;
+  T2.1's four equal 0.25 weights could not tell it apart from sample weighting, so a hand-calculated
+  case with unequal counts now pins the rule.
+- **A new structured field on `RunManifest`.** It changes a cross-member record (T1.3, pending T0.5);
+  the existing string field already names the policy.
+- **Admitting before screening.** A late or ineligible arrival would leave admitted records and
+  artifact copies behind.
+- **Averaging non-floating buffers, or taking the parent's value.** A step counter averaged becomes a
+  fraction; the parent's value would drop the work the update did.
+- **Letting a later window replace a published version.** Publication is on the parent only, and the
+  store answers `PARENT_MOVED`.
+
+**Risks / edge cases found:**
+- **The window lives in the leader's memory.** A leader lost between freezing and publishing loses
+  the window. Nothing has been published, so a successor opens a new one. A durable window record is
+  for the cross-process ledger (T5.3).
+- **A reassigned provider (attempt 2) is not eligible** in the window that pinned attempt 1. Provider
+  replacement inside a window is G4.
+- **Owners are aborted after the publication, not in the same transaction.** Until the abort lands,
+  `outcome_of` already reports them aborted, because the head moved past their base.
+- **The deadline is checked only when the window is offered something or polled** (`close_if_due`).
+  Nothing runs a timer.
+- **The full suite found a test-fixture lease leak.**
+  - A closed `EtcdControlStore` leaves its leader lease to expire `LEASE_TTL` (10 s) later. On a
+    module's shared cluster, that deletion moved the cluster-wide revision inside a later test's
+    "nothing changed" snapshot comparison (`test_session_driver`, provider lost after staging, etcd).
+  - The fixture now revokes the namespace's leader lease at teardown, with a regression test.
+  - Production `close()` is unchanged: a coordinator that stops without resigning should let its lease
+    expire, as C5 relies on.
+  - C6's two intermittent `TestEtcdCollections` failures use the same whole-snapshot comparison: they
+    are consistent with this cause but not confirmed.

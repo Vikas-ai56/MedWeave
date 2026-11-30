@@ -37,6 +37,7 @@ class EtcdBackend:
         self._channel = grpc.insecure_channel(endpoints[0])
         self._kv, self._lease = rpc_pb2_grpc.KVStub(self._channel), rpc_pb2_grpc.LeaseStub(self._channel)
         self.stores: list[EtcdControlStore] = []
+        self.closed = False
 
     def connect(self) -> EtcdControlStore:
         store = EtcdControlStore(next(self._endpoints), self.namespace, self.hospitals)
@@ -50,6 +51,16 @@ class EtcdBackend:
             self._lease.LeaseRevoke(rpc_pb2.LeaseRevokeRequest(ID=kvs[0].lease), timeout=5)
 
     def close(self) -> None:
+        # Closing a store stops its keepalive but leaves the leader key's lease to expire LEASE_TTL later.
+        # On the module's shared cluster that deletion would land inside a later test and move the
+        # cluster-wide revision its snapshot comparisons read, so it is revoked here, at teardown.
+        if self.closed:
+            return
+        self.closed = True
+        try:
+            self.expire_leader()
+        except grpc.RpcError:  # a cluster the test left without a quorum: nothing later can read it either
+            pass
         for store in self.stores:
             store.close()
         self._channel.close()

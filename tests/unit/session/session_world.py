@@ -23,6 +23,7 @@ from coordinator.engine.handlers import Site, load_institution, owner_batches
 from coordinator.engine.manifest import Assignment
 from coordinator.engine.randomness import BATCH_V2
 from coordinator.engine.turn import MODEL_CONFIG, RunSettings, TurnAssignment
+from coordinator.policy.spec import SEQUENTIAL
 from coordinator.session.driver import (
     SessionDriver,
     SessionPlan,
@@ -94,8 +95,10 @@ def build_world(
     rounds: int,
     regions: tuple[str, ...] = HOSPITALS,
     budget: int = BUDGET,
+    policy: str = SEQUENTIAL,
 ) -> World:
-    """`regions`: the hospitals whose temporary directories receive artifact copies (all four by default)."""
+    """`regions`: the hospitals whose temporary directories receive artifact copies (all four by default);
+    `policy`: the run's aggregation policy key."""
     artifacts = ArtifactStore(RUN, [LocalRegionStore(root / "regions" / h, h) for h in regions], HOSPITALS)
     observer = Observer()
     hospitals = {
@@ -103,7 +106,7 @@ def build_world(
         for h in HOSPITALS
     }
     fence = control.acquire_leadership(LEADER)
-    driver = SessionDriver(plan(rounds, budget), session_manifest(RUN, HOSPITALS, SETTINGS), control, fence, artifacts, hospitals, observer)
+    driver = SessionDriver(plan(rounds, budget), session_manifest(RUN, HOSPITALS, SETTINGS, aggregation_policy=policy), control, fence, artifacts, hospitals, observer)
     driver.open()
     return World(driver, control, artifacts, hospitals, observer)
 

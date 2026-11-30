@@ -12,8 +12,9 @@ its owner's committed cursor and its task's learning rate. `run_concurrently`:
 4. completes each lease. A completion the ledger refuses (the lease expired or was reclaimed) means
    the attempt may not be offered: it is aborted in the control store.
 
-Nothing is admitted or published here: combining concurrent same-base contributions is the policy of
-T5.2. A hospital may own one attempt and provide for another at the same time; its owner state
+Nothing is admitted or published here: `session.aggregation.SyncBackboneFedAvg` combines the
+concurrent same-base contributions (T5.2). The run must use batch-v2 randomness: under round-v1,
+concurrent owners share the process-wide random stream (DECISIONS, T5.1), so it is refused. A hospital may own one attempt and provide for another at the same time; its owner state
 (Institution, optimizer, pending activations) and its provider state (ComputePeer and the open
 attempt on its port) are separate objects per role and attempt.
 """
@@ -24,6 +25,7 @@ from dataclasses import dataclass
 from coordinator.control.records import AttemptRef
 from coordinator.control.slots import Lease, MemorySlotLedger, SlotResult, SlotVerdict
 from coordinator.engine.manifest import Assignment
+from coordinator.policy.spec import PolicyError, require_batch_v2
 from coordinator.session.driver import SessionDriver, SessionError, logical_tasks
 from coordinator.session.hospital import OwnerResult
 
@@ -66,6 +68,10 @@ def run_concurrently(
     start_together: bool = True,
     timeout: float = 120.0,
 ) -> list[ConcurrentAttempt]:
+    try:
+        require_batch_v2(driver.manifest)
+    except PolicyError as error:
+        raise SessionError(str(error)) from error
     leases = _reserve_all(ledger, assignments, ttl)
     for assignment in assignments:
         if (result := driver.control.assign(driver.fence, assignment)).verdict.value not in ("recorded", "already"):
