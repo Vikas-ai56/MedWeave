@@ -45,6 +45,7 @@ from enum import Enum
 from coordinator.artifacts.store import ArtifactStore
 from coordinator.control.fence import Fence
 from coordinator.control.records import (
+    ArtifactManifest,
     AttemptRef,
     Publication,
     Result,
@@ -70,6 +71,7 @@ from coordinator.session.hospital import Hospital, OwnerResult, SiteLost
 from coordinator.session.payload import backbone_bytes, read_update
 from coordinator.transport.client import StepFailed
 from split_learning.backbone import build_backbone
+from split_learning.compute_peer import BackboneUpdate
 from split_learning.schedule import LRSchedule
 
 Events = Callable[[str, Assignment, object], None]
@@ -180,12 +182,13 @@ class SessionDriver:
             raise SessionError(f"open_run: {result.verdict} {result.reason}")
         return result.version
 
-    def run(self) -> list[TraceEvent]:
-        tasks = logical_tasks(self.plan)
-        for round_number in range(1, self.plan.rounds + 1):
-            self.boundary()
-            for task in (t for t in tasks if t.round_number == round_number):
-                self.run_task(task)
+    def run(self, start: int = 0) -> list[TraceEvent]:
+        """Run the logical tasks from index `start` (a successor resumes there, see `recovery`)."""
+        per_round = len(self.plan.hospitals)
+        for task in logical_tasks(self.plan)[start:]:
+            if task.index % per_round == 0:
+                self.boundary()
+            self.run_task(task)
         self.boundary()
         return self.trace
 
@@ -280,18 +283,14 @@ class SessionDriver:
         self._record("admitted", **_identity(assignment), cursor=self.control.cursor(self.run_id, assignment.owner_id))
         self._event("admitted", assignment, contribution)
 
+        return self.publish_admitted(contribution, update)
+
+    def publish_admitted(self, contribution: Contribution, update: BackboneUpdate) -> Result:
+        """Sequential policy: publish the contribution's updated Backbone as the version after its base."""
+        assignment = contribution.assignment
         parent = int(assignment.base_version)
         backbone = self.artifacts.replicate("backbone", backbone_bytes(self.run_id, parent + 1, update.state_dict))
-        publication = Publication(
-            run_id=self.run_id,
-            parent_version=parent,
-            new_version=parent + 1,
-            accepted=(AttemptRef(assignment.task_id, assignment.attempt),),
-            consumed=(contribution.contribution_id,),
-            artifact=backbone.evidence(),
-            cursors=((assignment.owner_id, contribution.next_cursor),),
-        )
-        published = self.control.publish(self.fence, publication)
+        published = self.control.publish(self.fence, sequential_publication(contribution, backbone.evidence()))
         if published.verdict not in (Verdict.RECORDED, Verdict.ALREADY):
             self._record("refused", **_identity(assignment), detail=f"publish {published.verdict}: {published.reason}")
             return published
@@ -325,6 +324,21 @@ class SessionDriver:
 
     def _record(self, kind: str, **fields) -> None:
         self.trace.append(TraceEvent(kind, **fields))
+
+
+def sequential_publication(contribution: Contribution, artifact: ArtifactManifest) -> Publication:
+    """The publication of one contribution on its base version, with its owner's cursor after it."""
+    assignment = contribution.assignment
+    parent = int(assignment.base_version)
+    return Publication(
+        run_id=assignment.run_id,
+        parent_version=parent,
+        new_version=parent + 1,
+        accepted=(AttemptRef(assignment.task_id, assignment.attempt),),
+        consumed=(contribution.contribution_id,),
+        artifact=artifact,
+        cursors=((assignment.owner_id, contribution.next_cursor),),
+    )
 
 
 def _identity(assignment: Assignment) -> dict[str, object]:

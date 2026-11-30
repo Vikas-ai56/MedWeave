@@ -17,6 +17,7 @@ from typing import Any, Protocol
 
 from coordinator.control.fence import Fence
 from coordinator.control.records import (
+    AdmittedContribution,
     ArtifactManifest,
     AttemptRef,
     AttemptState,
@@ -66,6 +67,10 @@ class ControlStore(Protocol):
     def cursor(self, run_id: str, owner_id: str) -> int | None: ...
 
     def attempt(self, run_id: str, attempt: AttemptRef) -> AttemptState | None: ...
+
+    def admitted(self, run_id: str, contribution_id: str) -> AdmittedContribution | None:
+        """An admitted contribution with its artifact evidence: what a successor needs to adopt it (C5)."""
+        ...
 
     def outcome(self, contribution_id: str, base_version: str) -> Outcome: ...
 

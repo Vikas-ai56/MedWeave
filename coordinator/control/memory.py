@@ -212,6 +212,11 @@ class InMemoryControlStore:
             run = self.cluster.runs.get(run_id)
             return None if run is None else run.attempts.get(attempt.task_id, {}).get(attempt.attempt)
 
+    def admitted(self, run_id: str, contribution_id: str) -> AdmittedContribution | None:
+        with self.cluster.lock:
+            run = self.cluster.runs.get(run_id)
+            return None if run is None else run.contributions.get(contribution_id)
+
     def outcome(self, contribution_id: str, base_version: str) -> Outcome:
         with self.cluster.lock:
             return rules.outcome_of(self._state(contribution_id.split("/", 1)[0]), contribution_id, base_version)

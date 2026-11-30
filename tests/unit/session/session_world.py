@@ -95,6 +95,13 @@ def build_world(root: Path, data_dir: Path, certs: Path, control: ControlStore, 
     return World(driver, control, artifacts, hospitals, observer)
 
 
+def successor(world: World, control: ControlStore, candidate: str) -> SessionDriver:
+    """A new leader's driver: a fresh fence and none of the predecessor's in-memory state."""
+    fence = control.acquire_leadership(candidate)
+    old = world.driver
+    return SessionDriver(old.plan, old.manifest, control, fence, world.artifacts, world.hospitals, world.observer)
+
+
 def final_state(world: World) -> dict[str, object]:
     """Head version and Backbone, every committed private checkpoint and cursor."""
     head = world.control.head(RUN)

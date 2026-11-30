@@ -146,6 +146,12 @@ class Hospital:
         self._check_up()
         return self.checkpoints.recover(outcomes)
 
+    def staged_digest(self, contribution_id: str) -> str | None:
+        """Fingerprint of the private state staged for `contribution_id`, as reported in `private_digest`."""
+        self._check_up()
+        pending = self.checkpoints.find(contribution_id)
+        return None if pending is None else fingerprint(institution_checkpoint_state(pending.path))
+
     def committed_fingerprint(self) -> str | None:
         """Fingerprint of the committed private checkpoint, or None before the first promotion."""
         if not self.site.checkpoint.exists():

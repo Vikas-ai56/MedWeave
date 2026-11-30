@@ -1545,3 +1545,98 @@ venv/Scripts/python.exe -m pytest tests -q`
 G2 stays open.
 
 **Next:** C5, recovery from authoritative records on leader change, before and after commit.
+
+## 2026-11-30 — Coordinator death before and after commit, successor recovery from records (C5)
+
+**Done**
+- `coordinator/session/recovery.py`: `recover(driver)`, `adoption_refusal`, `Resolution`,
+  `RecoveryReport`, plus a `recovered` trace event.
+- `coordinator/session/driver.py`: `run(start)`, `publish_admitted`, `sequential_publication`.
+- `coordinator/session/hospital.py`: `Hospital.staged_digest`.
+- Control store: the `admitted(run, contribution_id)` read, added to the protocol, memory and etcd,
+  with a shared `tests/unit/control/recovery_contract.py` bound to both. `contract.py` is unchanged.
+- **Tests** (`tests/unit/session/`):
+  - `test_recovery.py`: in process, both backends; the predecessor driver object stops at a barrier
+    and its lease lapses (`expire_leader`).
+  - `test_coordinator_death.py`: etcd; the coordinator is a separate OS process and is killed.
+  - Harness: `coordinator_process.py`, `hospital_bridge.py`, and `successor()` in `session_world.py`.
+
+**What was lost and what was simulated** (`test_coordinator_death.py`)
+- **Lost:** the coordinator process. It held the leader lease (TTL 3 s, renewed every second by that
+  process only), the `SessionDriver`, its artifact-store client, its etcd connection and its bridge
+  connection. It was killed with `Popen.kill()` (TerminateProcess on Windows): no resignation, no
+  cleanup.
+- **Kept:** the four hospitals in the test process (state directories, staged and committed
+  checkpoints, mutual-TLS split-step ports), their temporary artifact regions and the five-voter etcd
+  cluster (all 5 running).
+- **Harness:** the coordinator drove the hospitals over an authenticated loopback
+  `multiprocessing.connection` (test harness, not a production protocol). Hospitals settle from their
+  own etcd connection.
+- **Barriers:** the coordinator reported and blocked at the driver's `admitted` point (after
+  admission, before publication) or its `published` point (after etcd accepted the publication,
+  before the owner was settled).
+
+**Command:** `MEDWEAVE_ETCD_BIN=$PWD/.medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe
+venv/Scripts/python.exe -m pytest tests -q`
+
+**Evidence: process kill on the five-voter etcd cluster**
+- Session: 2 rounds, batch-v2, loopback mTLS, temporary artifact regions. The task at the barrier is
+  r2-inst-2 attempt 1: owner inst-2, parent v5, owner cursor 2.
+
+| | Before commit (killed at `admitted`) | After commit (killed at `published`) |
+|---|---|---|
+| Old fence | inst-3 g1 epoch 1 | inst-3 g1 epoch 1 |
+| First successor try | `LeadershipHeld` by the old fence | same |
+| New fence | inst-1 g1 epoch 2, 2.41 s after the kill | inst-1 g1 epoch 2, 2.61 s after the kill |
+| At takeover | attempt admitted; head v5; inst-2 cursor 2; committed checkpoint = the one it trained from; outcome unknown; staged file present | head v6 (published by inst-3 epoch 1); cursor 4; committed checkpoint still the old one (behind, not ahead); staged file present |
+| Delayed old-leader writes | its pending publication: `StaleLeader`, snapshot unchanged | its publication replayed and an abort: both `StaleLeader`, snapshot unchanged |
+| Recovery 1 | adopted: published v6 (parent 5, consumed r2-inst-2/1, cursor 2 → 4, published by inst-1 epoch 2); inst-2 promoted | committed: inst-2 promoted; v6 unchanged |
+| Recovery 2 (new driver object) | committed, resume at task 6, nothing settled, snapshot unchanged | same |
+| Continue | tasks 6–7; no v7 from the adoption; r2-inst-2 staged once in total | resumed at r2-inst-3; no attempt 2 for r2-inst-2; staged once, published once |
+| Final vs uninterrupted reference | Backbone, all 4 private checkpoints and cursors equal | equal |
+
+**Evidence: in process, memory and etcd** (`test_recovery.py`, 4 scenarios x 2 backends)
+- The before- and after-commit cases as above, with recovery run twice.
+- **Owner lost its staged state:** the admitted contribution was refused for adoption ("owner cannot
+  show its staged state"). The task was rerun under the new epoch; attempt 1 was superseded and attempt
+  2 committed in v6. The state equals the reference.
+- **Coordinator stopped with an open attempt:** rerun; attempt 1 superseded, attempt 2 committed. The
+  state equals the reference.
+
+**Mutation check** (temporary plugin outside the repo). Each broken rule failed its targeted tests:
+- no settlement during recovery;
+- adoption without the owner's proof;
+- rerunning a committed task;
+- treating an open attempt as closed;
+- never adopting.
+
+**Tests**
+- Session: 23 passed (`test_session_driver` 13, `test_recovery` 8, `test_coordinator_death` 2).
+- Control: recovery reads 2 passed (memory and etcd).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: 757 passed, 0 skipped. It ran in 12 min 34 s; the machine
+  was running about 3x slower than in the T4.2 session, and an unchanged T4.2 test was correspondingly
+  slower.
+- Ruff is clean on all changed files.
+
+**G2 local criteria**
+- *Evidence:* a short session on the five-member local cluster (T4.2, C5). It survives coordinator
+  death before and after commit with one model transition. No owner checkpoint was ahead of the
+  outcome, and the session ends equal to the uninterrupted reference.
+- *Open:*
+  - four sites + witness booting from a repeatable deployment (AWS P3/P4/P6; locally the Docker
+    Compose validation of the C2 harness);
+  - coordinator death combined with etcd voter loss;
+  - restore into a fresh cluster generation (C6).
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, live artifact durability, the repeatable
+  four-hospital + witness boot.
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+
+G2 stays open.
+
+**Next:** C6, backup restore into a fresh cluster generation; then T5.1.

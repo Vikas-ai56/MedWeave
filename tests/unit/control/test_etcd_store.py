@@ -23,6 +23,7 @@ from contract import (
     evidence,
     publication,
 )
+from recovery_contract import RecoveryContract
 
 from coordinator.control.fence import FenceCheck
 from coordinator.control.records import StaleLeader, Verdict
@@ -38,6 +39,12 @@ class TestEtcdControlStore(ControlStoreContract):
 
 
 class TestEtcdCollections(CollectionContract):
+    @pytest.fixture
+    def backend(self, etcd_backend):
+        return etcd_backend
+
+
+class TestEtcdRecoveryReads(RecoveryContract):
     @pytest.fixture
     def backend(self, etcd_backend):
         return etcd_backend

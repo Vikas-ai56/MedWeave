@@ -40,6 +40,7 @@ from coordinator.control.etcdpb import rpc_pb2 as rpc
 from coordinator.control.etcdpb import rpc_pb2_grpc
 from coordinator.control.fence import Fence, FenceCheck
 from coordinator.control.records import (
+    AdmittedContribution,
     ArtifactManifest,
     AttemptRef,
     AttemptState,
@@ -412,6 +413,10 @@ class EtcdControlStore:
     def attempt(self, run_id: str, attempt: AttemptRef) -> AttemptState | None:
         state = self._run_state(run_id)
         return None if state is None else state.attempts.get(attempt.task_id, {}).get(attempt.attempt)
+
+    def admitted(self, run_id: str, contribution_id: str) -> AdmittedContribution | None:
+        state = self._run_state(run_id)
+        return None if state is None else state.contributions.get(contribution_id)
 
     def outcome(self, contribution_id: str, base_version: str) -> Outcome:
         return rules.outcome_of(self._run_state(contribution_id.split("/", 1)[0]), contribution_id, base_version)

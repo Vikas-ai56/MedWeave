@@ -283,3 +283,9 @@ Member 2's coordination track (T4.1), behind the Phase 4 proposal; the Flower pa
   attempt and consumed contribution, cursor = `next_cursor` for its owner.
 - The owner settles every staged contribution from `ControlStore.outcome` after publication and on
   return from an absence (round boundary only).
+- Recovery (C5): a successor takes a fresh fence in the same generation, then `recover(driver)` reads
+  the manifest, the head (three verified regions), every reachable hospital's settlements and the
+  frontier task's attempts, and returns `resume_index` for `driver.run`. An earlier epoch's admitted
+  contribution is published under the new fence only with three verified shared copies and the
+  owner's staged digest equal to `private_digest`; otherwise the task runs again under a fresh attempt.
+  `ControlStore.admitted(run, contribution_id)` returns the admitted contribution and its evidence.

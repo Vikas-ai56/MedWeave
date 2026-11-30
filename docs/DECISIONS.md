@@ -1151,3 +1151,81 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   liveness and deadlines for a provider that hangs rather than disappears are not modelled; real
   timeouts come with the WAN measurements (P5).
 - **A task given up** after `max_attempts` provider losses is aborted for this session.
+
+## [2026-11-30] Successor recovery: resolve the frontier task from records, adopt only proven admissions (C5)
+
+**Decision:**
+- **What a successor starts from.** A successor coordinator (another hospital) waits for the
+  predecessor's leader lease to lapse and takes a fresh fence in the same cluster generation (epoch +
+  1). It starts a new `SessionDriver` with no predecessor state and calls `recover(driver)`, then
+  `driver.run(resume_index)`. Ordinary leader turnover never changes the generation. A new generation
+  is reserved for restoring a backup into a fresh cluster (C6).
+- **`recover` reads only authoritative state:**
+  - the run manifest, which must equal the driver's;
+  - the head version, whose Backbone must have verified copies in three hospital regions;
+  - every reachable hospital's staged contributions, settled from the store's outcomes (this is where
+    a published but unreported contribution is promoted);
+  - the attempts of the *frontier*: the last logical task with any attempt record.
+- **How the frontier task is resolved:**
+
+  | Latest record | Resolution |
+  |---|---|
+  | committed | continue after it; it is never trained or published again |
+  | aborted | closed (owner lost or task given up); continue after it |
+  | open (assigned, nothing admitted) | ambiguous in flight: run the task again; the new attempt supersedes it in the same write |
+  | admitted under the earlier epoch | adopt if `adoption_refusal` finds no reason, i.e. publish it under the new fence and promote the owner's staged state; otherwise run the task again |
+
+- **`adoption_refusal`** (plan §3.4, "adopt only after both roles prove the same acknowledged
+  checkpoint"). The shared half is proved by verified copies of the update in three hospital regions,
+  the private half by the owner's staged state hashing to the `private_digest` it reported. The head
+  must also still be the attempt's base. If any proof is missing, the task is run again from committed
+  state.
+- **New contract read: `ControlStore.admitted(run, contribution_id)`.** It returns the admitted
+  contribution with its evidence, in both backends, and is covered by a shared
+  `recovery_contract.py`. `contract.py` is unchanged.
+- **Driver changes.** `run(start)` resumes at a task index, with round boundaries taken from the task
+  index. `publish_admitted` / `sequential_publication` build the same publication whether the
+  original leader or a successor publishes. `Hospital.staged_digest` is the owner's proof.
+
+**Why:**
+- **The records already decide every case.** Same-base publication commits at most one attempt per
+  task. The publication transaction writes version, consumption, attempt status and cursor together.
+  The owner's checkpoint moves only on a published outcome. So the store says whether the frontier's
+  model transition happened, and the hospitals' staged files say whether its private half survived. A
+  successor needs no log from its predecessor.
+- **Adopting a proven admission avoids discarding finished work.** With both halves proven, adoption
+  publishes exactly the bytes the predecessor would have published: the publication's content is its
+  identity, and the Backbone payload is deterministic. Running the task again would give the same
+  model at the cost of a full turn.
+- **Recovery writes only the adoption.** It never aborts before it reassigns, so a successor that dies
+  mid-recovery leaves records the next successor resolves the same way. A second recovery writes
+  nothing; the tests compare snapshots.
+
+**Rejected alternatives:**
+- **Always abort and rerun earlier-epoch admissions.** Safe, but it throws away a fully proven turn.
+  Kept as the fallback whenever a proof is missing.
+- **Adopting without the owner's proof.** The publication would advance the owner's cursor while its
+  private half might be lost, leaving a Backbone trained against Head/Tail state no one holds.
+- **A predecessor-written recovery log.** It duplicates the store and can itself be partial.
+- **Bumping the cluster generation on every takeover.** The generation names a cluster's history;
+  turnover within one cluster keeps it.
+
+**Risks / edge cases found:**
+- **Faking the coordinator's death.** Popping the driver object in process cannot exercise lease expiry.
+  The etcd tests therefore run the coordinator as its own OS process and kill it without resigning;
+  the in-process variant covers both backends and every resolution branch.
+- **The test bridge.** The coordinator drives the hospitals through a pickled, authenticated loopback
+  connection (`tests/unit/session/hospital_bridge.py`). It is a harness, not a production control
+  protocol. Hospitals read outcomes on their own control-store connection.
+- **Deferred tasks are skipped.** Tasks before the frontier without records were deferred by the
+  predecessor and stay skipped. A task the predecessor deferred *after* its last record looks
+  unstarted and gets a turn if its owner is reachable. That is harmless (its cursor is committed
+  state) but differs from what the predecessor would have done.
+- **Delayed writes from the old leader** (its pending publication, a replayed publication, an abort)
+  raise `StaleLeader` and change nothing. The leader key's creation revision and value are compared
+  inside the writing transaction (C3).
+- **Not covered:**
+  - leader death while an etcd voter is also down (C2 showed quorum loss and recovery separately);
+  - leader death during an adoption's publication (the next successor sees committed or still
+    admitted, both handled);
+  - restore into a fresh generation (C6).
