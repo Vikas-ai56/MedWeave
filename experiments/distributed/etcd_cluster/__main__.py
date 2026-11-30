@@ -1,6 +1,6 @@
 """C2: five native etcd voters on loopback survive a leader change with two voters down.
 
-    python -m experiments.distributed.etcd_cluster --etcd <etcd 3.6 binary> --stubs .medweave_local/c1/stubs/py
+    python -m experiments.distributed.etcd_cluster --etcd <etcd 3.6 binary>
 
 Starts hospitals A–D and witness W, runs `quorum.quorum_failover`, cleans up, and writes the record to
 `--output` (default `experiments/results/etcd_cluster/loopback.json`). Exit 1 if any check fails or
@@ -25,8 +25,8 @@ from experiments.distributed.etcd_probe.server import get_json
 RESULTS = Path("experiments/results/etcd_cluster/loopback.json")
 
 
-def run(etcd: Path, stubs_dir: Path, parent: Path | None = None) -> dict:
-    stubs = load_stubs(stubs_dir)
+def run(etcd: Path, parent: Path | None = None) -> dict:
+    stubs = load_stubs()
     with five_voter_cluster([str(etcd)], parent) as cluster:
         layout = {
             name: {"client_port": v.client_port, "peer_port": v.peer_port, "data_dir": v.data_dir.relative_to(cluster.root).as_posix()}
@@ -49,11 +49,10 @@ def run(etcd: Path, stubs_dir: Path, parent: Path | None = None) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--etcd", type=Path, required=True)
-    parser.add_argument("--stubs", type=Path, required=True)
     parser.add_argument("--output", type=Path, default=RESULTS)
     args = parser.parse_args()
 
-    result = run(args.etcd, args.stubs)
+    result = run(args.etcd)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     scenario = result["scenario"]

@@ -8,7 +8,7 @@ a rejected one.
 """
 
 import threading
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from coordinator.control import fence as fencing
@@ -19,7 +19,6 @@ from coordinator.control.records import (
     ArtifactManifest,
     AttemptRef,
     AttemptState,
-    AttemptStatus,
     LeadershipHeld,
     NotEligible,
     Publication,
@@ -29,7 +28,7 @@ from coordinator.control.records import (
     VersionRecord,
 )
 from coordinator.engine.manifest import Assignment, Contribution, RunManifest
-from coordinator.engine.staging import Outcome
+from coordinator.engine.staging import UNKNOWN, Outcome
 
 
 @dataclass
@@ -110,8 +109,8 @@ class InMemoryControlStore:
             self._check(fence)
             if refusal := rules.check_open_run(self._state(manifest.run_id), manifest, artifact, self.cluster.hospitals):
                 return refusal
-            genesis = VersionRecord(manifest.run_id, 0, None, artifact, None, published_by=(fence.holder_id, fence.epoch))
-            self.cluster.runs[manifest.run_id] = _Run(manifest, {0: genesis}, cursors=dict.fromkeys(manifest.participants, 0))
+            genesis, cursors = rules.genesis_records(manifest, artifact, fence)
+            self.cluster.runs[manifest.run_id] = _Run(manifest, {0: genesis}, cursors=cursors)
             self.cluster.revision += 1
             return Result(Verdict.RECORDED, version=genesis)
 
@@ -122,10 +121,7 @@ class InMemoryControlStore:
                 return refusal
             run = self.cluster.runs[assignment.run_id]
             attempts = run.attempts.setdefault(assignment.task_id, {})
-            for number, previous in attempts.items():
-                if previous.status in (AttemptStatus.OPEN, AttemptStatus.ADMITTED):
-                    attempts[number] = replace(previous, status=AttemptStatus.SUPERSEDED)
-            attempts[assignment.attempt] = AttemptState(assignment, AttemptStatus.OPEN)
+            attempts.update(rules.assign_records(run.state(), assignment))
             self.cluster.revision += 1
             return Result(Verdict.RECORDED, attempt=attempts[assignment.attempt])
 
@@ -134,8 +130,9 @@ class InMemoryControlStore:
             self._check(fence)
             if refusal := rules.check_abort(self._state(run_id), attempt):
                 return refusal
-            attempts = self.cluster.runs[run_id].attempts[attempt.task_id]
-            attempts[attempt.attempt] = replace(attempts[attempt.attempt], status=AttemptStatus.ABORTED)
+            run = self.cluster.runs[run_id]
+            attempts = run.attempts[attempt.task_id]
+            attempts[attempt.attempt] = rules.abort_record(run.state(), attempt)
             self.cluster.revision += 1
             return Result(Verdict.RECORDED, attempt=attempts[attempt.attempt])
 
@@ -146,13 +143,11 @@ class InMemoryControlStore:
             if refusal := rules.check_admit(self._state(assignment.run_id), contribution, evidence, self.cluster.hospitals):
                 return refusal
             run = self.cluster.runs[assignment.run_id]
-            run.contributions[contribution.contribution_id] = AdmittedContribution(contribution, evidence)
-            attempts = run.attempts[assignment.task_id]
-            attempts[assignment.attempt] = replace(
-                attempts[assignment.attempt], status=AttemptStatus.ADMITTED, contribution_digest=contribution.content_digest
-            )
+            admitted, state = rules.admit_records(run.state(), contribution, evidence)
+            run.contributions[contribution.contribution_id] = admitted
+            run.attempts[assignment.task_id][assignment.attempt] = state
             self.cluster.revision += 1
-            return Result(Verdict.RECORDED, attempt=attempts[assignment.attempt], outcome=rules.outcome_of(run.state(), contribution.contribution_id))
+            return Result(Verdict.RECORDED, attempt=state, outcome=UNKNOWN)  # admitted from the head: not yet decided
 
     def publish(self, fence: Fence, publication: Publication) -> Result:
         with self.cluster.lock:
@@ -160,22 +155,11 @@ class InMemoryControlStore:
             if refusal := rules.check_publish(self._state(publication.run_id), publication, self.cluster.hospitals):
                 return refusal
             run = self.cluster.runs[publication.run_id]
-            record = VersionRecord(
-                publication.run_id,
-                publication.new_version,
-                publication.parent_version,
-                publication.artifact,
-                publication.publication_id,
-                tuple(sorted(publication.accepted)),
-                publication.consumed,
-                tuple(sorted(publication.cursors)),
-                (fence.holder_id, fence.epoch),
-            )
+            record, attempts, cursors = rules.publish_records(run.state(), publication, fence)
             run.versions[record.version] = record
-            for ref in publication.accepted:
-                attempts = run.attempts[ref.task_id]
-                attempts[ref.attempt] = replace(attempts[ref.attempt], status=AttemptStatus.COMMITTED, committed_in=record.version)
-            run.cursors.update(dict(publication.cursors))
+            for state in attempts:
+                run.attempts[state.assignment.task_id][state.assignment.attempt] = state
+            run.cursors.update(cursors)
             self.cluster.revision += 1
             return Result(Verdict.RECORDED, version=record)
 

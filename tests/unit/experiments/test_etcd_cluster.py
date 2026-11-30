@@ -1,9 +1,9 @@
 """C2 five-voter harness: member layout, bounded startup with cleanup, and (opt-in) the live failover.
 
 Offline tests replace etcd with a small script, so startup failure and timeout run without etcd. The live
-test needs the C1 inputs:
+test needs an etcd 3.6 server binary:
 
-    MEDWEAVE_ETCD_BIN=<etcd> MEDWEAVE_ETCD_STUBS=.medweave_local/c1/stubs/py pytest tests/unit/experiments/test_etcd_cluster.py
+    MEDWEAVE_ETCD_BIN=<etcd> pytest tests/unit/experiments/test_etcd_cluster.py
 """
 
 import os
@@ -113,13 +113,13 @@ def test_startup_is_bounded_and_cleans_up_on_timeout(fake_etcd, clusters, parent
 
 
 @pytest.mark.skipif(
-    not (os.environ.get("MEDWEAVE_ETCD_BIN") and os.environ.get("MEDWEAVE_ETCD_STUBS")),
-    reason="needs MEDWEAVE_ETCD_BIN (etcd 3.6) and MEDWEAVE_ETCD_STUBS (protos.py output)",
+    not os.environ.get("MEDWEAVE_ETCD_BIN"),
+    reason="needs MEDWEAVE_ETCD_BIN (an etcd 3.6 server binary)",
 )
 def test_live_leader_change_with_two_voters_down_and_recovery(tmp_path):
     from experiments.distributed.etcd_cluster.__main__ import run
 
-    result = run(Path(os.environ["MEDWEAVE_ETCD_BIN"]), Path(os.environ["MEDWEAVE_ETCD_STUBS"]), parent=tmp_path)
+    result = run(Path(os.environ["MEDWEAVE_ETCD_BIN"]), parent=tmp_path)
     scenario = result["scenario"]
     assert [name for name, ok in scenario["checks"].items() if not ok] == []
     assert scenario["during"]["leader"] not in scenario["stopped"]

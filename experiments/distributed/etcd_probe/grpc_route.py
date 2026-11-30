@@ -1,17 +1,21 @@
-"""Route 1: stubs generated from etcd's protos (see `protos.py`) over the pinned grpcio runtime.
+"""Route 1: stubs generated from etcd's protos (`coordinator.control.etcdpb`, see `protos.py`) over the pinned grpcio runtime.
 
 Keepalive and watch use one long-lived bidirectional stream each, as a production client would.
 """
 
-import importlib
 import queue
-import sys
 import threading
-from pathlib import Path
 from types import SimpleNamespace
 
 import grpc
 
+from coordinator.control.etcdpb import (
+    kv_pb2,
+    rpc_pb2,
+    rpc_pb2_grpc,
+    v3election_pb2,
+    v3election_pb2_grpc,
+)
 from experiments.distributed.etcd_probe.routes import (
     KV,
     Event,
@@ -25,17 +29,9 @@ from experiments.distributed.etcd_probe.routes import (
 RPC_TIMEOUT = 5.0
 
 
-def load_stubs(stubs_dir: Path) -> SimpleNamespace:
-    if str(stubs_dir) not in sys.path:
-        sys.path.insert(0, str(stubs_dir))
-    election = "etcd.server.etcdserver.api.v3election.v3electionpb"
-    return SimpleNamespace(
-        kv=importlib.import_module("etcd.api.mvccpb.kv_pb2"),
-        rpc=importlib.import_module("etcd.api.etcdserverpb.rpc_pb2"),
-        rpc_grpc=importlib.import_module("etcd.api.etcdserverpb.rpc_pb2_grpc"),
-        election=importlib.import_module(f"{election}.v3election_pb2"),
-        election_grpc=importlib.import_module(f"{election}.v3election_pb2_grpc"),
-    )
+def load_stubs() -> SimpleNamespace:
+    """The committed bindings in `coordinator.control.etcdpb` (one copy per process: protobuf refuses duplicates)."""
+    return SimpleNamespace(kv=kv_pb2, rpc=rpc_pb2, rpc_grpc=rpc_pb2_grpc, election=v3election_pb2, election_grpc=v3election_pb2_grpc)
 
 
 def _kv(message) -> KV:

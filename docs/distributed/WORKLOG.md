@@ -1256,3 +1256,83 @@ reviews; Docker Compose validation of the C2 harness.
 
 **Next:** C3, `EtcdControlStore` passing the same 40 contract tests on the C2 harness, with namespaced
 stubs.
+
+## 2026-11-30 — etcd control store against the five-voter cluster (C3)
+
+**Done**
+- `coordinator/control/etcd_store.py`: `EtcdControlStore`. Every protected write reads the leader record
+  and the run at one revision, decides with `check_fence` and the shared rules, then commits in one
+  transaction. That transaction compares:
+  - the live leader fence (leader key `CREATE == election revision` and
+    `VALUE == holder/generation/epoch`);
+  - the run's range `MOD < R + 1`;
+  - each decision key at its read revision, or absent.
+
+  A lost comparison writes nothing and redecides. Leadership is created with the leader key
+  expected-absent, on a lease, advancing the durable epoch key. Resign is fenced.
+- `coordinator/control/codec.py`: canonical JSON for etcd values that decodes to the same dataclasses
+  (tuples included).
+- `rules.py` now also returns the records each permitted write produces. `memory.py` uses them,
+  unchanged in behaviour (40/40).
+- `coordinator/control/etcdpb/`: regenerated, namespaced bindings (`protos.py` re-paths the protos and
+  rewrites imports; `--pyi_out` added). Two regenerations gave identical bytes. Excluded from Ruff
+  (`ruff.toml`).
+- **Migration of earlier tools.** The C1 probe and the C2 harness load `coordinator.control.etcdpb`.
+  `--stubs` is gone from both CLIs, and the live tests gate on `MEDWEAVE_ETCD_BIN` only:
+  `MEDWEAVE_ETCD_STUBS` is retired, and it is harmless if still set.
+- **Tests:**
+  - `tests/unit/control/test_etcd_store.py`: binds `ControlStoreContract` to an `EtcdBackend` fixture.
+    It uses a module-scoped C2 cluster, a fresh namespace per test, handles round-robin over the five
+    members, and expiry by revoking the leader's lease. It also holds 3 etcd-only regressions.
+  - `tests/unit/control/test_etcdpb.py`: 2 offline namespacing checks.
+- DECISIONS (C3), protos/README "etcd bindings", CODEBASE, shared_interfaces §13.
+
+**Command**
+- `MEDWEAVE_ETCD_BIN=$PWD/.medweave_local/c1/etcd/etcd-v3.6.17-windows-amd64/etcd.exe
+  venv/Scripts/python.exe -m pytest tests -q`
+- Regenerate bindings: `venv/Scripts/python.exe -m experiments.distributed.etcd_probe.protos .medweave_local/c1`
+
+**Evidence** (etcd 3.6.17 windows-amd64, five native voters on loopback, local test tuning)
+- **Shared contract on etcd:** all 40 cases ran and passed, unchanged (`contract.py` has no diff
+  against `392df11`). The same 40 passed on memory.
+- **Held publisher, leadership moved:**
+  - A read and decided to publish, then was held by a hook before submitting.
+  - A's lease was revoked and B acquired leadership.
+  - Released, A submitted once over its open connection. The transaction failed (`commits[-1] ==
+    ("publish", False)`), and the re-read raised `StaleLeader(SUPERSEDED)`.
+  - The run's records were byte-identical (head 0, hospital-a's cursor 0, outcome unknown).
+  - B then published the same request (version 1, published by B, cursor 4).
+- **Held publisher, state changed:** another connection of the same leader published first. A's held
+  transaction failed and the re-decision returned `PARENT_MOVED` with the winning version. hospital-a's
+  cursor stayed 0 and its contribution read `aborted`.
+- **Replay after a lost acknowledgement:** after version 2 existed, the replay of version 1's request
+  from another member returned `ALREADY` with the original version 1. The head stayed 2 and the cursor
+  stayed 4.
+- **Mutation check** (temporary patches outside the repo):
+  - Removing the in-transaction fence comparison fails only the held-publisher regression; all 40
+    shared cases still pass.
+  - Removing the read comparisons fails the race test and the changed-record regression.
+- **Stability:** 5 repeat runs of the etcd module gave 43/43 each (about 7 s each, including cluster
+  start).
+
+**Tests**
+- Control on etcd: 43 passed (40 contract + 3 regressions).
+- Control offline: 53 passed (40 memory contract + 11 fence + 2 namespacing). Without the binary, the 43
+  etcd tests skip.
+- C1 and C2 live tests pass on the committed bindings.
+- Full suite with `MEDWEAVE_ETCD_BIN` set: 662 passed, 0 skipped.
+- Ruff is clean on all changed files. 10 findings elsewhere in the repo predate this change and are in
+  files it does not touch.
+
+**Limits:**
+- coordination metadata only, with artifact evidence still fixtures (C4);
+- loopback, plaintext, the Windows etcd build, local tuning;
+- G2 stays open: an integrated short training session surviving leader death before and after commit
+  (T4.2 / C5) and the AWS boot are still owed.
+
+**Still pending:** AWS runs (G1 two-region smoke, ten regional paths, P1–P6); T0.8 multi-process
+Flower smoke; first hosted CI run (needs an authorized push); T0.5 approval; Member 1 and Member 3
+reviews; Docker Compose validation of the C2 harness.
+
+**Next:** C4, the content-addressed artifact store (local, then S3), with three-region verification
+producing the evidence the control store requires.

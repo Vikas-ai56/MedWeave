@@ -11,7 +11,7 @@ parent. Bounded staleness (FedBuff) will relax `base == parent` in its own polic
 """
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from coordinator.control.fence import Fence
 from coordinator.control.records import (
@@ -211,3 +211,54 @@ def outcome_of(state: RunState | None, contribution_id: str, base_version: str |
     if base_version is not None and state.head.version > int(base_version):
         return ABORTED
     return UNKNOWN
+
+
+# The records a permitted write produces. Backends store them; neither builds records itself.
+
+
+def genesis_records(manifest: RunManifest, artifact: ArtifactManifest, fence: Fence) -> tuple[VersionRecord, dict[str, int]]:
+    genesis = VersionRecord(manifest.run_id, 0, None, artifact, None, published_by=(fence.holder_id, fence.epoch))
+    return genesis, dict.fromkeys(manifest.participants, 0)
+
+
+def assign_records(state: RunState, assignment: Assignment) -> dict[int, AttemptState]:
+    """The task's attempts to write: earlier open or admitted attempts superseded, the new one open."""
+    changed = {
+        number: replace(previous, status=AttemptStatus.SUPERSEDED)
+        for number, previous in state.attempts.get(assignment.task_id, {}).items()
+        if previous.status in (AttemptStatus.OPEN, AttemptStatus.ADMITTED)
+    }
+    changed[assignment.attempt] = AttemptState(assignment, AttemptStatus.OPEN)
+    return changed
+
+
+def abort_record(state: RunState, ref: AttemptRef) -> AttemptState:
+    return replace(state.attempts[ref.task_id][ref.attempt], status=AttemptStatus.ABORTED)
+
+
+def admit_records(state: RunState, contribution: Contribution, evidence: ArtifactManifest) -> tuple[AdmittedContribution, AttemptState]:
+    assignment = contribution.assignment
+    recorded = state.attempts[assignment.task_id][assignment.attempt]
+    return AdmittedContribution(contribution, evidence), replace(
+        recorded, status=AttemptStatus.ADMITTED, contribution_digest=contribution.content_digest
+    )
+
+
+def publish_records(state: RunState, publication: Publication, fence: Fence) -> tuple[VersionRecord, list[AttemptState], dict[str, int]]:
+    """The new version, the attempts it commits and the owners' cursors after it."""
+    record = VersionRecord(
+        publication.run_id,
+        publication.new_version,
+        publication.parent_version,
+        publication.artifact,
+        publication.publication_id,
+        tuple(sorted(publication.accepted)),
+        publication.consumed,
+        tuple(sorted(publication.cursors)),
+        (fence.holder_id, fence.epoch),
+    )
+    attempts = [
+        replace(state.attempts[ref.task_id][ref.attempt], status=AttemptStatus.COMMITTED, committed_in=record.version)
+        for ref in publication.accepted
+    ]
+    return record, attempts, dict(publication.cursors)

@@ -248,4 +248,7 @@ Member 2's coordination track (T4.1), behind the Phase 4 proposal; the Flower pa
   evidence of its shared update in three distinct hospital regions (verified by C4).
 - `ControlStore.outcome(contribution_id, base_version)` is a `staging.OutcomeSource`: owners settle
   staged private checkpoints from it.
+- Backends: in memory (T4.1) and etcd (C3, `EtcdControlStore`). Both pass the same 40 contract tests.
+  In etcd every protected write is one transaction comparing the live leader fence and every record
+  the decision read.
 - Source: `coordinator/control/`; contract tests: `tests/unit/control/contract.py`.

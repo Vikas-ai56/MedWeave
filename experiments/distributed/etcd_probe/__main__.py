@@ -1,7 +1,7 @@
 """C1: which etcd client a replacement hospital coordinator can rely on.
 
     python -m experiments.distributed.etcd_probe.protos .medweave_local/c1
-    python -m experiments.distributed.etcd_probe --etcd <etcd binary> --stubs .medweave_local/c1/stubs/py
+    python -m experiments.distributed.etcd_probe --etcd <etcd binary>
 
 Each route (generated gRPC stubs, grpc-gateway JSON) gets a fresh single-member etcd and runs the
 stale-coordinator scenario in both election modes and the watch-resume scenario. Revisions, timings
@@ -34,18 +34,18 @@ def _version(package: str) -> str | None:
         return None
 
 
-def route_factory(name: str, endpoint: str, stubs_dir: Path):
+def route_factory(name: str, endpoint: str):
     if name == "gateway":
         return lambda: GatewayRoute(endpoint)
     from experiments.distributed.etcd_probe.grpc_route import GrpcRoute, load_stubs
 
-    stubs = load_stubs(stubs_dir)
+    stubs = load_stubs()
     return lambda: GrpcRoute(endpoint, stubs)
 
 
-def run_route(name: str, etcd_binary: Path, stubs_dir: Path) -> dict:
+def run_route(name: str, etcd_binary: Path) -> dict:
     with disposable_etcd(etcd_binary) as etcd:
-        open_route = route_factory(name, etcd.endpoint, stubs_dir)
+        open_route = route_factory(name, etcd.endpoint)
         started = time.monotonic()
         result = {"etcd": etcd.version, "scenarios": {}}
         for mode in ("record", "campaign"):
@@ -74,7 +74,6 @@ def summary_lines(results: dict) -> list[str]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--etcd", type=Path, required=True, help="etcd server binary (3.6)")
-    parser.add_argument("--stubs", type=Path, required=True, help="generated stubs from protos.py")
     parser.add_argument("--routes", nargs="+", default=["grpc", "gateway"], choices=["grpc", "gateway"])
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
@@ -90,7 +89,7 @@ def main() -> int:
             "stubs_generated_with": "grpcio-tools 1.81.2 (protos/requirements.txt)",
             "etcd_protos": {"tag": protos.ETCD_TAG, "sha256": {path: digest for path, (_, digest) in protos.PROTOS.items()}},
         },
-        "routes": {name: run_route(name, args.etcd, args.stubs) for name in args.routes},
+        "routes": {name: run_route(name, args.etcd) for name in args.routes},
     }
     output = args.output or RESULTS / f"{tag}.json"
     output.parent.mkdir(parents=True, exist_ok=True)

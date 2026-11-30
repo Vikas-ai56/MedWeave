@@ -20,6 +20,20 @@ python -m grpc_tools.protoc -Iprotos --python_out=. --pyi_out=. --grpc_python_ou
 Commit the proto and the three generated files together. `tests/unit/transport` regenerates into a
 temporary directory and fails if a committed file differs. Ruff skips the generated files (`ruff.toml`).
 
+## etcd bindings (C3)
+
+The control store talks to etcd v3.6.17 through bindings generated from etcd's own protos, committed in
+`coordinator/control/etcdpb/` and never edited by hand. `experiments/distributed/etcd_probe/protos.py`
+pins each source's SHA-256 and strips Go-only options. It also places each proto at
+`coordinator/control/etcdpb/<name>.proto` and rewrites its imports to match, so the modules import as
+`coordinator.control.etcdpb.*` and need no top-level `etcd` package. Proto package names are unchanged,
+so gRPC method names (`/etcdserverpb.KV/Txn`, ...) match the server. Regenerate from the repository root:
+
+    python -m experiments.distributed.etcd_probe.protos .medweave_local/c1
+
+Only one copy of these bindings may be loaded per process: protobuf refuses a second file defining the
+same `etcdserverpb.*` symbols.
+
 ## Split step
 
 The data owner calls its compute provider directly. Each batch is two unary calls, and only one batch is

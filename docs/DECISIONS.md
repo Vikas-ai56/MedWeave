@@ -932,3 +932,68 @@ lands.
 
 **Scope of the evidence:** T4.1 is in-memory contract evidence. C3 must demonstrate the same
 behaviour against etcd by passing the same 40 contract tests unchanged.
+
+## [2026-11-30] etcd control store: fence and decision inputs compared in the writing transaction (C3)
+
+**Decision:**
+- **`EtcdControlStore` reuses T4.1's records and rules.** Each protected write (open_run, assign,
+  abort, admit, publish, resign) runs in three steps:
+  1. One read-only transaction reads the leader record and every record of the run at one revision
+     R.
+  2. `check_fence` and the shared rule decide on what was read. A stale fence raises `StaleLeader`,
+     and a refusal returns its `Result`. Neither writes.
+  3. One transaction performs every put, and only if all of its comparisons hold:
+     - the live leader fence: the leader key's `CREATE == fence.election_revision` and
+       `VALUE == {holder_id, generation, epoch}`;
+     - the run unchanged since the read: `MOD < R + 1` over the run's whole key range (`range_end`),
+       which also proves that no record appeared;
+     - each decision key at its read mod revision, and each created key absent (`MOD == 0`).
+- **On a failed comparison** nothing is written, so no publication, no consumption and no cursor moves.
+  The store reads and decides again, up to 16 times. A deposed leader then raises `StaleLeader`; a
+  publisher whose parent moved gets `PARENT_MOVED` with the winning version; a replay gets `ALREADY`.
+- **Leadership.** One transaction creates the leader key (expected absent) on a fresh lease and
+  advances the durable `epoch` key (compared at its read mod revision). The fence's election revision
+  is that transaction's revision. The holder renews its lease every TTL/3 (TTL 10 s). Resign deletes
+  the key under the same fence comparisons, then revokes the lease.
+- **Bindings.** The etcd bindings are regenerated into `coordinator/control/etcdpb/` (namespaced
+  imports, committed, excluded from Ruff, deterministic across regenerations). The C1 probe and the C2
+  harness now use the same package, and `MEDWEAVE_ETCD_STUBS` is retired: the live tests need only
+  `MEDWEAVE_ETCD_BIN`.
+- **The shared rules now also produce the records** each permitted write stores. Neither backend
+  builds records itself.
+
+**Why:**
+- **One range comparison.** A single range comparison covers every record and every expected absence
+  the rules relied on, without enumerating them. The per-key comparisons state each transaction's
+  intent and would still guard the keys if the range rule changed.
+- **The fence must be in the transaction.** A fence checked by a separate read leaves a window in which
+  leadership can move before the write lands. The shared contract cannot see that window, because its
+  pre-read check already refuses a stale leader before any transaction. So an etcd-specific regression
+  holds a publisher inside it.
+- **One copy of the bindings.** Two copies in one process are refused by protobuf (duplicate
+  `etcdserverpb.*` symbols), and the old top-level name collided with `python-etcd`.
+
+**Rejected alternatives:**
+- **etcd's Election API (Campaign) for MedWeave leadership.** Per-lease keys and a blocking campaign
+  call fit badly with "acquire or report the holder", and the fence would still have to be compared on
+  every write.
+- **Comparing only the keys being written.** It misses decision inputs that are read but not written,
+  such as the parent version and the absence of a newer version, and records that appear meanwhile.
+- **Locking with etcd leases or mutexes around a read-then-write.** A lock's holder can be deposed while
+  holding it, so the transaction must still compare the fence.
+
+**Risks / edge cases found:**
+- **Contention.** Any write in the same run between a read and its transaction forces a re-decision.
+  Under heavy concurrent writing in one run that can exhaust the 16 tries, which raises `ControlError`;
+  the 5-round race never needed more than one retry.
+- **Deletions.** A range `MOD` comparison cannot see deletions. The store never deletes run records; the
+  leader key is guarded by its own creation-revision and value comparison.
+- **Lease timing.** The leader's lease renewal runs in a client thread. A long pause can let the lease
+  lapse; the fence comparison then refuses the write, which is the intended outcome.
+- **Earlier-epoch contributions.** As in T4.1, a successor may publish contributions admitted under an
+  earlier epoch (the paused-publisher regression does this). Whether recovery should abort them
+  instead is C5's decision.
+- **Scope.** C3 is coordination metadata only. Artifact evidence is still a fixture (three-region
+  verification is C4). The cluster is loopback, plaintext and Windows-built. G2 stays open until a
+  short training session survives leader death before and after commit (T4.2 / C5) and the AWS
+  deployment boots.

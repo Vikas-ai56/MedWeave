@@ -1,8 +1,8 @@
 """C1 etcd client probe: proto preparation, gateway decoding, and (opt-in) the live scenarios.
 
-The live test needs a disposable etcd 3.6 binary and stubs from `protos.py`:
+The live test needs an etcd 3.6 server binary (stubs are committed in `coordinator.control.etcdpb`):
 
-    MEDWEAVE_ETCD_BIN=<etcd> MEDWEAVE_ETCD_STUBS=.medweave_local/c1/stubs/py pytest tests/unit/experiments/test_etcd_probe.py
+    MEDWEAVE_ETCD_BIN=<etcd> pytest tests/unit/experiments/test_etcd_probe.py
 """
 
 import os
@@ -103,13 +103,13 @@ def test_prefix_end_is_the_first_key_after_the_prefix():
 
 
 @pytest.mark.skipif(
-    not (os.environ.get("MEDWEAVE_ETCD_BIN") and os.environ.get("MEDWEAVE_ETCD_STUBS")),
-    reason="needs MEDWEAVE_ETCD_BIN (etcd 3.6) and MEDWEAVE_ETCD_STUBS (protos.py output)",
+    not os.environ.get("MEDWEAVE_ETCD_BIN"),
+    reason="needs MEDWEAVE_ETCD_BIN (an etcd 3.6 server binary)",
 )
 @pytest.mark.parametrize("route", ["grpc", "gateway"])
 def test_live_stale_coordinator_and_watch_resume(route):
     from experiments.distributed.etcd_probe.__main__ import run_route
 
-    result = run_route(route, Path(os.environ["MEDWEAVE_ETCD_BIN"]), Path(os.environ["MEDWEAVE_ETCD_STUBS"]))
+    result = run_route(route, Path(os.environ["MEDWEAVE_ETCD_BIN"]))
     failed = {name: [c for c, ok in record["checks"].items() if not ok] for name, record in result["scenarios"].items()}
     assert failed == {"stale_coordinator_record": [], "stale_coordinator_campaign": [], "watch_resume": []}
