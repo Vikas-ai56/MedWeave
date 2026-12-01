@@ -1635,3 +1635,69 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   and the hospitals stay in their own processes.
 - **Etcd load.** The coordinator asks etcd for the deadline before every offer and every 0.2 s while
   waiting; fine for four owners, to be measured on WAN links (P5).
+
+## [2026-12-01] Two model presets selected by the manifest; incompatible contributions refused before admission (T5.4)
+
+**Decision:**
+- **Presets are named adapters** (`coordinator/engine/adapters.py`), each an id, a version and a
+  `SplitModelConfig`:
+  - `path_cnn_v1-group` v1 is `path_cnn_v1_config(norm="group")`. It is the default and equals
+    `MODEL_CONFIG`, the Flower baseline's model.
+  - `path_cnn_v2-group` v1 is `path_cnn_v2_config(norm="group")`, with two conv units per stage.
+    Its Backbone has 4 convs (277,632 parameters) against v1's 2 (92,736), and its Head has 2 against 1.
+    The cut shapes are the same: Head output 32×14×14, Backbone output 128×7×7.
+- **The manifest pins the preset.** `session_manifest(..., adapter=)` writes the preset's id and
+  version, its shared-tensor schema and both boundaries into the run manifest. A v1 manifest built
+  this way has the same manifest id as before T5.4.
+- **One resolver for every party.** `adapter_of(manifest)` gives the preset seeded with the manifest's
+  model seed. It first checks that the manifest's shared tensors and boundaries are exactly the
+  preset's, and raises `AdapterError` otherwise. Its callers:
+  - the coordinator, for genesis (`SessionDriver.open`);
+  - each hospital, for its private Head and Tail, checkpoint loading (`load_institution(..., model)`),
+    the provider's Backbone and the split-step schema of both transport boundaries
+    (`Hospital.run_model`, which reads the run's manifest from the control store, `manifests=`).
+  Hospitals are never told the preset. In the four-process run only the coordinator is configured with
+  it.
+- **The window refuses an incompatible contribution before anything is replicated or admitted**
+  (`SyncBackboneFedAvg.offer`), checking in this order:
+  1. the assignment's manifest id must be the run's;
+  2. the update must have exactly the manifest's shared-tensor schema (names, shapes, dtypes; already
+     present since T5.2);
+  3. the base must be the window's parent, and the contribution must pass the window's own screen;
+  4. the assignment must be the one the store recorded for that attempt.
+- **A hospital refuses** to provide or own an assignment that names another manifest than its run's,
+  before any model is built.
+
+**Why:**
+- **"A different manifest ID alone would allow a mislabeled v1 run to pass."** So identity is checked
+  against content in three places:
+  - `adapter_of` refuses a manifest whose schema is not its preset's;
+  - the four-process evidence compares the conv layers of the published Backbone and of every committed
+    private checkpoint with the layers the selected preset builds;
+  - the window checks every update's tensors against the manifest.
+- **The transport cannot tell the presets apart.** v1 and v2 have equal `StepSchema`s because they cut
+  at the same shapes. A v1 Backbone sent under a valid v2 assignment would pass every boundary check.
+  Only the shared-tensor schema separates the presets, so that check stands on its own and does not
+  rely on the manifest check before it.
+- **Resolving from the manifest, not from configuration,** means a hospital cannot train a different
+  model than the run it joined. Checkpoints enforce the same rule independently: a v1 private
+  checkpoint does not load into v2 (`CheckpointError`, "does not match the configured architecture").
+
+**Rejected alternatives:**
+- **Selecting the preset by a process flag or environment variable.** Each process could disagree with
+  the run, and nothing recorded would show it.
+- **Trusting the manifest id alone,** or the adapter label alone. See Why.
+- **Detecting the preset from tensor shapes at the boundary.** The cut shapes are equal.
+- **Checking compatibility only at merge time.** A refused contribution would already be replicated and
+  admitted, and might be frozen into a cohort.
+
+**Risks / edge cases found:**
+- **The guards overlap on purpose.** With the manifest check disabled, a v1 contribution is still
+  refused, by its schema. With the schema check disabled, a v1 Backbone under a valid v2 assignment was
+  *accepted* into the window. Each regression test fails on its own guard.
+- **A hospital that ignored the manifest** (shown by forcing `run_model` to v1) cannot take part in a v2
+  run. The provider cannot load the v2 parent, and nothing is published.
+- **Presets are frozen once used.** Changing a preset's layers needs a new adapter version, otherwise
+  old manifests would resolve to a different model. Unknown ids or versions are refused.
+- **`path_cnn_v2_config` and the adapter ids are part of the T1.3 manifest contract** under T0.5
+  review. They are not yet in `docs/shared_interfaces.md`.

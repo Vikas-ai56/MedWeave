@@ -14,6 +14,7 @@ from pathlib import Path
 from coordinator.artifacts.regions import LocalRegionStore
 from coordinator.artifacts.store import ArtifactStore
 from coordinator.control.store import ControlStore
+from coordinator.engine.adapters import DEFAULT_ADAPTER, ModelAdapter
 from coordinator.engine.fingerprint import (
     fingerprint,
     institution_checkpoint_state,
@@ -38,8 +39,8 @@ from institution_data.provision import DEFAULT_INSTITUTION_IDS
 from privacy import GaussianActivationNoise, derive_seed
 from split_learning.backbone import build_backbone
 from split_learning.checkpoint import save_institution_checkpoint
-from split_learning.compute_peer import ComputePeer
-from split_learning.training import train_batches
+from split_learning.compute_peer import BackboneUpdate, ComputePeer
+from split_learning.training import Summary, train_batches
 
 HOSPITALS = DEFAULT_INSTITUTION_IDS  # inst-1 .. inst-4, as provisioned by `provisioned_data_dir`
 LEADER = "inst-3"
@@ -96,17 +97,19 @@ def build_world(
     regions: tuple[str, ...] = HOSPITALS,
     budget: int = BUDGET,
     policy: str = SEQUENTIAL,
+    adapter: ModelAdapter = DEFAULT_ADAPTER,
 ) -> World:
     """`regions`: the hospitals whose temporary directories receive artifact copies (all four by default);
     `policy`: the run's aggregation policy key."""
     artifacts = ArtifactStore(RUN, [LocalRegionStore(root / "regions" / h, h) for h in regions], HOSPITALS)
     observer = Observer()
     hospitals = {
-        h: Hospital(Site(h, root / "sites" / h, data_dir), SiteTLS.from_dir(certs, h), SETTINGS, artifacts, POLICY, observer)
+        h: Hospital(Site(h, root / "sites" / h, data_dir), SiteTLS.from_dir(certs, h), SETTINGS, artifacts, POLICY, observer, manifests=control.run)
         for h in HOSPITALS
     }
     fence = control.acquire_leadership(LEADER)
-    driver = SessionDriver(plan(rounds, budget), session_manifest(RUN, HOSPITALS, SETTINGS, aggregation_policy=policy), control, fence, artifacts, hospitals, observer)
+    manifest = session_manifest(RUN, HOSPITALS, SETTINGS, aggregation_policy=policy, adapter=adapter)
+    driver = SessionDriver(plan(rounds, budget), manifest, control, fence, artifacts, hospitals, observer)
     driver.open()
     return World(driver, control, artifacts, hospitals, observer)
 
@@ -164,16 +167,22 @@ def reference_session(
     }
 
 
-def isolated_attempt(root: Path, data_dir: Path, assignment: Assignment, backbone: dict) -> tuple[str, str]:
-    """One attempt trained alone in process from a fresh private state and `backbone`: the fingerprints of
-    the owner's resulting private state and of the provider's updated Backbone."""
+def train_alone(root: Path, data_dir: Path, assignment: Assignment, backbone: dict, model=MODEL_CONFIG) -> tuple[str, BackboneUpdate, Summary]:
+    """One attempt trained alone in process from a fresh private state and `backbone`, with preset
+    `model`: the fingerprint of the owner's resulting private state, the provider's update and the summary."""
     site = Site(assignment.owner_id, root / assignment.contribution_id.replace("/", "_"), data_dir)
-    institution = load_institution(site, SETTINGS, assignment.learning_rate)
-    peer = ComputePeer(MODEL_CONFIG, SETTINGS.optimizer_at(assignment.learning_rate))
+    institution = load_institution(site, SETTINGS, assignment.learning_rate, model)
+    peer = ComputePeer(model, SETTINGS.optimizer_at(assignment.learning_rate))
     peer.load_backbone(backbone, assignment.base_version)
     noise = GaussianActivationNoise(SETTINGS.noise_std, derive_seed(SETTINGS.noise_seed, assignment.owner_id, assignment.round_number))
-    train_batches(institution, peer, owner_batches(site, SETTINGS, assignment.as_turn(30.0), institution), perturb=noise)
-    return fingerprint(institution_state(institution)), fingerprint(peer.backbone_update().state_dict)
+    summary = train_batches(institution, peer, owner_batches(site, SETTINGS, assignment.as_turn(30.0), institution), perturb=noise)
+    return fingerprint(institution_state(institution)), peer.backbone_update(), summary
+
+
+def isolated_attempt(root: Path, data_dir: Path, assignment: Assignment, backbone: dict, model=MODEL_CONFIG) -> tuple[str, str]:
+    """`train_alone`'s fingerprints of the owner's private state and of the provider's updated Backbone."""
+    private, update, _ = train_alone(root, data_dir, assignment, backbone, model)
+    return private, fingerprint(update.state_dict)
 
 
 class FakeClock:

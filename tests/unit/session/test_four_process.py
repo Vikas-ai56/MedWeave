@@ -1,9 +1,10 @@
-"""T5.3: four hospitals in four OS processes plus a coordinator process, against a live five-voter cluster.
+"""T5.3/T5.4: four hospitals in four OS processes plus a coordinator process, against a live five-voter cluster.
 
 The launcher (`experiments.distributed.four_process`) starts every process; these tests run its two
-scenarios and check the evidence it collects. Reproduce outside pytest with
-`python -m experiments.distributed.four_process --data-dir <d> --certs <c> --out <o>`. Needs
-MEDWEAVE_ETCD_BIN.
+scenarios and check the evidence it collects. The overlap job runs once per model preset (T5.4), each its own
+job: own processes, own etcd namespace, its preset pinned only in the coordinator's manifest. Reproduce
+outside pytest with `python -m experiments.distributed.four_process --data-dir <d> --certs <c> --out <o>
+[--adapter v1|v2]`. Needs MEDWEAVE_ETCD_BIN.
 """
 
 import json
@@ -11,7 +12,7 @@ import os
 
 import pytest
 
-from experiments.distributed.four_process.common import HOSPITALS
+from experiments.distributed.four_process.common import HOSPITALS, PRESETS
 from experiments.distributed.four_process.harness import Launch, kill_run, overlap_run
 
 pytestmark = pytest.mark.skipif(not os.environ.get("MEDWEAVE_ETCD_BIN"), reason="needs MEDWEAVE_ETCD_BIN (an etcd 3.6 server binary)")
@@ -26,13 +27,15 @@ def certs(tmp_path_factory, make_certs):
 
 
 @pytest.fixture
-def launch(tmp_path, provisioned_data_dir, certs, etcd_cluster, etcd_namespace):
+def launch(request, tmp_path, provisioned_data_dir, certs, etcd_cluster, etcd_namespace):
+    adapter = PRESETS[getattr(request, "param", "v1")]
     assert len(etcd_cluster.running()) == 5
     endpoints = [voter.endpoint for voter in etcd_cluster.voters.values()]
-    with Launch(tmp_path / "run", provisioned_data_dir, certs, endpoints, etcd_namespace(HOSPITALS).namespace) as running:
+    with Launch(tmp_path / "run", provisioned_data_dir, certs, endpoints, etcd_namespace(HOSPITALS).namespace, adapter=adapter) as running:
         yield running
 
 
+@pytest.mark.parametrize("launch", ["v1", "v2"], indirect=True)
 def test_four_hospital_processes_overlap_and_match_the_same_work_reference(launch, etcd_cluster):
     evidence = overlap_run(launch, BUDGET, {name: p.pid for name, p in etcd_cluster.processes.items()})
     (launch.root / "evidence.json").write_text(json.dumps(evidence, indent=2, default=str))
@@ -54,8 +57,12 @@ def test_four_hospital_processes_overlap_and_match_the_same_work_reference(launc
     outcome = evidence["outcome"]
     assert (outcome["state"], outcome["closure"], outcome["version"], outcome["excluded"]) == ("published", "complete", 1, [])
     assert evidence["committed"]["head"] == 1 and len(evidence["committed"]["consumed"]) == 4
-    assert evidence["matches"] == {"backbone": True, "private": True, "cursors": True}
-    print("T5.3 overlap:", json.dumps({"layout": layout, "calibration": evidence["calibration"], "timeline": timeline}, default=str))
+    assert evidence["matches"] == {"backbone": True, "private": True, "cursors": True, "adapter": True, "layers": True}
+    adapter, layers = evidence["committed"]["adapter"], evidence["committed"]["layers"]
+    assert (adapter["id"], adapter["version"]) == launch.adapter.key
+    expected_convs = {"path_cnn_v1-group": (2, 1), "path_cnn_v2-group": (4, 2)}[launch.adapter.adapter_id]  # Backbone, Head
+    assert all((len(layers["backbone"]), len(private["head"])) == expected_convs for private in layers["private"].values())
+    print("T5.4 preset:", json.dumps(adapter), "T5.3 overlap:", json.dumps({"layout": layout, "calibration": evidence["calibration"], "timeline": timeline}, default=str))
 
 
 def test_a_successor_publishes_the_frozen_cohort_once_after_the_coordinator_dies_before_publication(launch):

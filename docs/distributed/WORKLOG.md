@@ -2220,3 +2220,141 @@ G2 and G3 stay open.
 
 **Next:** T5.4, the second model adapter and incompatible-contribution rejection. T5.5, the AWS overlap
 run, stays open.
+
+## 2026-12-01 — Two model presets end to end; incompatible contributions refused before admission (T5.4)
+
+**Done**
+- `coordinator/engine/adapters.py`:
+  - `ModelAdapter` (id, version, config);
+  - presets `PATH_CNN_V1` = `path_cnn_v1-group` v1 (the default, equal to `MODEL_CONFIG`) and
+    `PATH_CNN_V2` = `path_cnn_v2-group` v1;
+  - `resolve`, and `adapter_of(manifest)`, which checks the manifest's shared tensors and boundaries
+    against the preset (`AdapterError`).
+- `session_manifest(..., adapter=)` pins the preset's id, version, schema and boundaries. Genesis uses
+  `adapter_of`.
+- `load_institution(..., model)`.
+- `Hospital(manifests=)` with `run_model`: the preset and split-step schema come from the run's
+  manifest for provide, own and checkpoint loading. An assignment naming another manifest is refused.
+- `SyncBackboneFedAvg.offer` now refuses, before anything is replicated or admitted:
+  - an assignment of another manifest;
+  - an assignment the store did not record for that attempt.
+  The schema check from T5.2 remains.
+- **Four-process harness:**
+  - `--adapter v1` or `v2`; only the coordinator is configured with the preset;
+  - hospitals read the manifest from etcd (`manifests=store.run`);
+  - the coordinator reports the manifest it pinned;
+  - the bridge has a `layout` call (conv layers of the committed private checkpoint);
+  - the reference trains with the launcher's preset;
+  - the evidence compares the conv layers of the published Backbone and of every private checkpoint
+    with the preset's.
+- **Tests:**
+  - `tests/unit/engine/test_adapters.py` (9);
+  - `tests/unit/session/test_incompatible.py` (3);
+  - `test_four_process.py` overlap parametrized over v1 and v2 (2 jobs) plus the kill run;
+  - `session_world`: `build_world(adapter=)`, hospitals with `manifests=`, `train_alone`.
+
+**Adapter identities**
+
+| Preset | Adapter id, version | Manifest id (four-process run) | Backbone convs / params | Head convs / params | Tail params | Cut shapes |
+|---|---|---|---|---|---|---|
+| v1 | `path_cnn_v1-group`, `1` | `79340f2c9c88…` | 2 / 92,736 | 1 / 960 | 1,161 | 32×14×14, 128×7×7 |
+| v2 | `path_cnn_v2-group`, `1` | `f8da37411c33…` | 4 / 277,632 | 2 / 10,272 | 1,161 | 32×14×14, 128×7×7 |
+
+The v1 manifest built by `session_manifest` has the same id as before T5.4 (test). The two presets
+have equal `StepSchema`s and different shared-tensor schemas.
+
+**Commands**
+- **Real-data jobs, one per preset** (PathMNIST partitions, seed 0, 16 batches per owner, batch 4,
+  batch-v2, sample-weighted sync policy, floor 3, one torch thread per hospital, the T5.1 ring):
+
+      MEDWEAVE_ETCD_BIN=<etcd.exe> venv/Scripts/python.exe -m experiments.distributed.four_process \
+        --data-dir .medweave_local/t21-data --certs .medweave_local/t53/certs \
+        --out .medweave_local/t54/<preset>-run-<timestamp> --budget 16 --adapter <v1 or v2> --scenario overlap
+
+  The runs: `.medweave_local/t54/v1-run-20261201T111020/` and `.medweave_local/t54/v2-run-20261201T111035/`
+  (`evidence.json`, traces, coordinator report). Console output and exit status (0 each) are in
+  `.medweave_local/logs/t54-cli-v1-20261201T111020.log` and `t54-cli-v2-20261201T111035.log`.
+- **Live tests:** `MEDWEAVE_ETCD_BIN=... venv/Scripts/python.exe -m pytest tests/unit/session/test_four_process.py -s`
+  (synthetic data, 4 batches; 3 passed, exit status 0, `.medweave_local/logs/t54-four-process-*.log`).
+
+**Evidence: each preset end to end** (separate jobs: own five-voter cluster, own processes, own namespace)
+
+| | v1 job | v2 job |
+|---|---|---|
+| Coordinator's pinned manifest | `path_cnn_v1-group` v1 | `path_cnn_v2-group` v1 |
+| Distinct pids (launcher, coordinator, 4 hospitals) | 231236, 124500, 227580 / 206288 / 232832 / 224904 | 237652, 229204, 218832 / 200652 / 219128 / 221864 |
+| Clock offsets (max, all within bound) | 1.9 µs | 1.1 µs |
+| All-four owner overlap | 402.2 ms | 497.5 ms |
+| Window | complete, published v1, none excluded | complete, published v1, none excluded |
+| Published Backbone = same-work reference | `7e53e1f91b54…` = reference | `1143bc04ea33…` = reference |
+| Private checkpoints = reference | all 4 | all 4 |
+| Cursors | 16 each | 16 each |
+| Published Backbone conv layers | `layers.0` 64×32×3×3, `layers.4` 128×64×3×3 | `layers.0` 64×32, `layers.3` 64×64, `layers.7` 128×64, `layers.10` 128×128 (3×3) |
+| Committed Head conv layers (every site) | `layers.0` 32×3×3×3 | `layers.0` 32×3×3×3, `layers.3` 32×32×3×3 |
+
+- Each reference was trained alone in the launcher from that job's v0, at one thread, with the
+  launcher's preset, not the one the processes resolved. Each was merged with T2.1's sample-weighted
+  delta average (64 samples each).
+- The v2 job's layers come from the published artifact and from each hospital's committed checkpoint,
+  so a v1 run under a v2 label would fail the `layers` match. The test asserts 4 Backbone and 2 Head
+  convs for v2, against 2 and 1 for v1, from literals rather than from the preset.
+- **A hospital that ignores the manifest.** Forcing `Hospital.run_model` to v1 made the v2 job fail:
+  the provider cannot load the v2 parent, and nothing is published. The test failed (restored after).
+
+**Evidence: incompatible contributions** (`test_incompatible.py`; memory store; four v2 owners trained
+concurrently; window open on v0; reasons printed in `.medweave_local/logs/t54-incompatible-20261201T111205.log`)
+- **A valid v1 contribution offered to the v2 window.** The v1 run's own assignment, result and
+  update have the same run, task and attempt ids as the v2 contributions. All four were refused
+  `REJECTED`, with "assignment is for manifest 989f22c34ae5, the run's is 2de0e5b9754f".
+- **A valid v2 assignment with a correctly hashed artifact holding a v1 Backbone.** The base version is
+  right, and the cut shapes and boundaries are equal. All four were refused `REJECTED`, with
+  "tensors do not match the schema: missing ['layers.10.bias', … ], unknown ['layers.5.bias', …]".
+- **After each refusal:**
+  - the control-store snapshot is identical to before (no attempt admitted, no window change);
+  - the artifact regions hold the same files (nothing replicated);
+  - `admitted(...)` is None for every contribution id;
+  - head is v0 and version 1 does not exist;
+  - every cursor is 0;
+  - reconcile promoted nothing, and no hospital has a committed checkpoint.
+- **Then the same window took the four valid v2 contributions** and published v1:
+  - cursors are 4 each;
+  - every committed private checkpoint equals its attempt's digest;
+  - the published Backbone equals the sample-weighted merge of the four attempts trained alone with
+    the v2 preset (`train_alone`), whose private and update fingerprints also match;
+  - parent and published Backbone have 4 convs.
+- **A v2 hospital asked to provide or own a v1 assignment** raised "names manifest" before building
+  any model, and has no committed checkpoint.
+- **Each guard is decisive** (mutation checks, code restored afterwards):
+  - with the manifest check off, test 1 fails: the v1 contribution is still refused, but by schema;
+  - with the schema check off, test 2 fails: the v1 Backbone was `ACCEPTED` into the v2 window.
+
+**Flower baseline:** `coordinator/flower_app/` and `split_learning/` are unchanged, and the v1 manifest
+id is unchanged. `tests/unit/coordinator` (Flower session, roles, handlers): 97 passed, exit status 0
+(`.medweave_local/logs/t54-flower-20261201T110918.log`). The multi-process Flower smoke is still T0.8.
+
+**Not shown:** a second preset on AWS (T5.5); presets other than these two; a preset change inside a
+run (refused by construction: the manifest is fixed); mixed-preset evaluation.
+
+**Tests**
+- Focused live (engine, control, policy, session) with `MEDWEAVE_ETCD_BIN` set: **352 passed, exit
+  status 0** (`.medweave_local/logs/t54-focused-20261201T110438.log`).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: **890 passed, 0 failed, 0 skipped, exit status 0** in 6 min 56 s
+  (`.medweave_local/logs/full-suite-t5.4-20261201T111313.log`, complete output and exit status). The 5
+  warnings are third-party deprecations.
+- Ruff is clean on all 15 changed Python files (`.medweave_local/logs/t54-ruff.log`, exit status 0).
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, live artifact durability, the four-hospital
+  + witness boot, T5.5 (explicit yes before any spend).
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval, now also covering the adapter ids and `path_cnn_v2_config` in the manifest contract.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+- C6's intermittent failures: consistent with the lease leak, not confirmed.
+
+G2 and G3 stay open.
+
+**Next:** T5.5, the four-region AWS overlap run. It needs explicit spend authorization before any
+`tofu apply` or resource creation.

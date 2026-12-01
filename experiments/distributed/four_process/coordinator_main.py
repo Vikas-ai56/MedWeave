@@ -3,7 +3,7 @@
     python -m experiments.distributed.four_process.coordinator_main <config.json>
 
 1. Take the MedWeave leadership for `leader` (an etcd-leased fence, renewed in this process only), open
-   the run, build round 1's assignments (the T5.1 ring, all from v0).
+   the run under a manifest pinning the `adapter` preset (id, version), build round 1's assignments (the T5.1 ring, all from v0).
 2. Open the durable aggregation window on v0 (`SyncBackboneFedAvg.open`).
 3. Reserve every owner/provider slot pair on etcd (`EtcdSlotLedger`) and train all four attempts at once
    (`run_concurrently`, real hospitals in their own processes).
@@ -26,6 +26,7 @@ from pathlib import Path
 from coordinator.control.etcd_slots import EtcdSlotLedger
 from coordinator.control.etcd_store import EtcdControlStore
 from coordinator.control.records import WindowRecord
+from coordinator.engine.adapters import resolve
 from coordinator.session.aggregation import SyncBackboneFedAvg
 from coordinator.session.concurrent import round_assignments, run_concurrently
 from coordinator.session.driver import SessionDriver
@@ -60,8 +61,10 @@ def main(config_path: str) -> None:
     fence = store.acquire_leadership(config["leader"])
     report("leader", fence=asdict(fence))
     hospitals = remote_hospitals(config["hospitals"])
-    driver = SessionDriver(plan(config["budget"]), manifest(config["floor"], config["deadline"]), store, fence, artifacts(root / "regions"), hospitals)
+    adapter = resolve(*config["adapter"])
+    driver = SessionDriver(plan(config["budget"]), manifest(config["floor"], config["deadline"], adapter), store, fence, artifacts(root / "regions"), hospitals)
     driver.open()
+    report("manifest", adapter=driver.manifest.adapter, adapter_version=driver.manifest.adapter_version, manifest_id=driver.manifest.manifest_id)
     assignments = round_assignments(driver, 1)
 
     def at_barrier(record: WindowRecord) -> None:

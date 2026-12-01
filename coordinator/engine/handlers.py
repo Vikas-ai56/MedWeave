@@ -56,7 +56,7 @@ from institution_data.augment import Augment, augmented_batches
 from privacy import GaussianActivationNoise, derive_seed
 from split_learning.checkpoint import load_institution_checkpoint
 from split_learning.compute_peer import BackboneUpdate, ComputePeer
-from split_learning.config import set_learning_rate
+from split_learning.config import SplitModelConfig, set_learning_rate
 from split_learning.institution import Institution
 from split_learning.training import Summary, evaluate
 
@@ -151,9 +151,12 @@ def evaluate_held_out(
     return evaluate(institution, peer, evaluation_loader(held_out, request.batch_size))
 
 
-def load_institution(site: Site, settings: RunSettings, learning_rate: float) -> Institution:
-    """The institution's Head and Tail from its committed checkpoint, or fresh ones before its first commit."""
-    institution = Institution(site.institution_id, MODEL_CONFIG, settings.optimizer_at(learning_rate))
+def load_institution(site: Site, settings: RunSettings, learning_rate: float, model: SplitModelConfig = MODEL_CONFIG) -> Institution:
+    """The institution's Head and Tail from its committed checkpoint, or fresh ones before its first commit.
+
+    `model` is the run's preset (`adapters.adapter_of`); a checkpoint of another preset does not load.
+    """
+    institution = Institution(site.institution_id, model, settings.optimizer_at(learning_rate))
     if site.checkpoint.exists():
         load_institution_checkpoint(site.checkpoint, institution)
         for optimizer in (institution.head_optimizer, institution.tail_optimizer):

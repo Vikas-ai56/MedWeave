@@ -61,6 +61,7 @@ def main(config_path: str) -> None:
         artifacts(root / "regions"),
         RETRY,
         Trace(root / "trace" / f"{site_id}.jsonl", site_id),
+        manifests=store.run,  # the preset comes from the run's manifest in etcd, never from this config
     )
     host = HospitalHost(hospital, store)
     ready = {"site": site_id, "pid": os.getpid(), "bridge": list(host.address), "authkey": host.authkey.hex(), "split_step": hospital.address}

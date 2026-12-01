@@ -8,8 +8,11 @@ every offset is within its bound (the processes share one clock, on Windows Quer
 the larger bound is reported with the overlap.
 
 **Same-work reference.** Each assignment is trained alone in this process from the same parent, data,
-learning rate, noise and batch-v2 randomness at the hospitals' thread count. The merge is T2.1's
-sample-weighted delta average of those updates.
+learning rate, noise and batch-v2 randomness at the hospitals' thread count, with the preset the launcher
+selected (`Launch.adapter`, not the manifest the processes resolved it from). The merge is T2.1's
+sample-weighted delta average of those updates. The evidence also lists the convolution layers of the
+published Backbone and of every committed private checkpoint, against the ones the preset builds, so a
+v1 run carrying a v2 label cannot pass on its manifest id alone.
 """
 
 import json
@@ -26,10 +29,10 @@ import torch
 
 from coordinator.control.etcd_store import EtcdControlStore
 from coordinator.control.records import LeadershipHeld, Publication
+from coordinator.engine.adapters import DEFAULT_ADAPTER, ModelAdapter
 from coordinator.engine.fingerprint import fingerprint, institution_state
 from coordinator.engine.handlers import Site, load_institution, owner_batches
 from coordinator.engine.manifest import Assignment
-from coordinator.engine.turn import MODEL_CONFIG
 from coordinator.session.aggregation import SyncBackboneFedAvg
 from coordinator.session.driver import SessionDriver
 from coordinator.session.hospital import OwnerResult
@@ -40,12 +43,16 @@ from experiments.distributed.four_process.common import (
     RUN,
     SETTINGS,
     artifacts,
+    conv_layout,
     manifest,
     plan,
 )
 from experiments.distributed.sync_backbone_avg import average_backbone_deltas
 from privacy import GaussianActivationNoise, derive_seed
+from split_learning.backbone import build_backbone
 from split_learning.compute_peer import ComputePeer
+from split_learning.config import SplitModelConfig
+from split_learning.institution import Institution
 from split_learning.training import Summary, train_batches
 
 REPO = Path(__file__).resolve().parents[3]
@@ -62,6 +69,7 @@ class Launch:
     endpoints: list[str]
     namespace: str
     threads: int = 1
+    adapter: ModelAdapter = DEFAULT_ADAPTER  # the preset only the coordinator is told
     hospitals: dict[str, dict] = field(default_factory=dict)  # site -> ready record
     remotes: dict[str, RemoteHospital] = field(default_factory=dict)
     processes: dict[str, subprocess.Popen] = field(default_factory=dict)
@@ -94,7 +102,7 @@ class Launch:
         self._spawn(name, "coordinator_main", {
             "root": str(self.root), "endpoint": self.endpoints[-1], "namespace": self.namespace, "leader": leader,
             "hospitals": self.hospitals, "budget": budget, "floor": floor, "deadline": deadline, "lease_ttl": 3,
-            "slot_ttl": 120, "report": str(report), **options,
+            "slot_ttl": 120, "adapter": list(self.adapter.key), "report": str(report), **options,
         })  # fmt: skip
         return report
 
@@ -192,16 +200,16 @@ def timeline(events: list[dict], leases: dict[str, int]) -> dict:
     return {"hospitals": by_site, "latest_start_ms": ms(latest_start), "earliest_finish_ms": ms(earliest_finish), "all_four_overlap_ms": round((earliest_finish - latest_start) * 1000, 1)}
 
 
-def reference(data_dir: Path, scratch: Path, assignments: Sequence[Assignment], parent: dict, threads: int) -> dict:
-    """Each assignment trained alone in this process from `parent`, and their sample-weighted merge."""
+def reference(data_dir: Path, scratch: Path, assignments: Sequence[Assignment], parent: dict, threads: int, model: SplitModelConfig) -> dict:
+    """Each assignment trained alone in this process from `parent` with preset `model`, and their sample-weighted merge."""
     previous = torch.get_num_threads()
     torch.set_num_threads(threads)
     try:
         trained = {}
         for assignment in assignments:
             site = Site(assignment.owner_id, scratch / assignment.contribution_id.replace("/", "_"), data_dir)
-            institution = load_institution(site, SETTINGS, assignment.learning_rate)
-            peer = ComputePeer(MODEL_CONFIG, SETTINGS.optimizer_at(assignment.learning_rate))
+            institution = load_institution(site, SETTINGS, assignment.learning_rate, model)
+            peer = ComputePeer(model, SETTINGS.optimizer_at(assignment.learning_rate))
             peer.load_backbone(parent, assignment.base_version)
             noise = GaussianActivationNoise(SETTINGS.noise_std, derive_seed(SETTINGS.noise_seed, assignment.owner_id, assignment.round_number))
             summary = train_batches(institution, peer, owner_batches(site, SETTINGS, assignment.as_turn(30.0), institution), perturb=noise)
@@ -213,12 +221,24 @@ def reference(data_dir: Path, scratch: Path, assignments: Sequence[Assignment], 
     return {"private": {owner: private for owner, (private, _, _) in trained.items()}, "backbone": fingerprint(merged), "samples": {o: s for o, (_, _, s) in trained.items()}}
 
 
+def preset_layers(adapter: ModelAdapter) -> dict:
+    """The convolution layers `adapter` builds, from the preset itself rather than from the run."""
+    institution = Institution("reference", adapter.config)
+    return {
+        "backbone": conv_layout(build_backbone(adapter.config).state_dict()),
+        "private": {"head": conv_layout(institution.head.state_dict()), "tail": conv_layout(institution.tail.state_dict())},
+    }
+
+
 def committed(store: EtcdControlStore, launch: Launch, version: int) -> dict:
     head = store.head(RUN)
     record = store.version(RUN, version)
     backbone = read_backbone(artifacts(launch.root / "regions").read(record.artifact.digest), RUN, version)
+    manifest = store.run(RUN)
     return {
         "head": head.version, "backbone": fingerprint(backbone), "consumed": list(record.consumed),
+        "adapter": {"id": manifest.adapter, "version": manifest.adapter_version, "manifest_id": manifest.manifest_id},
+        "layers": {"backbone": conv_layout(backbone), "private": {site: remote.layout() for site, remote in launch.remotes.items()}},
         "private": {site: remote.committed_fingerprint() for site, remote in launch.remotes.items()},
         "cursors": {site: store.cursor(RUN, site) for site in HOSPITALS},
     }  # fmt: skip
@@ -244,18 +264,21 @@ def overlap_run(launch: Launch, budget: int, etcd_pids: dict[str, int], deadline
     finally:
         store.close()
     assignments = [Assignment.from_dict(attempts[o]["assignment"]) for o in HOSPITALS]
-    expected = reference(launch.data_dir, launch.root / "reference", assignments, parent, launch.threads)
+    expected = reference(launch.data_dir, launch.root / "reference", assignments, parent, launch.threads, launch.adapter.config)
+    layers = preset_layers(launch.adapter)
     outcome = next(json.loads(line) for line in report.read_text(encoding="utf-8").splitlines() if json.loads(line)["kind"] == "outcome")
     return {
         "layout": {"launcher_pid": os.getpid(), "coordinator_pid": done["pid"], "hospitals": {s: e["pid"] for s, e in launch.hospitals.items()},
                    "split_step": {s: e["split_step"] for s, e in launch.hospitals.items()}, "etcd_voters": etcd_pids, "threads_per_hospital": launch.threads},
         "calibration": {"before": before, "after": after},
         "timeline": timeline(read_traces(launch.root), leases),
-        "outcome": outcome, "committed": result, "reference": expected,
+        "outcome": outcome, "committed": result, "reference": expected, "preset_layers": layers,
         "matches": {
             "backbone": result["backbone"] == expected["backbone"],
             "private": result["private"] == expected["private"],
             "cursors": result["cursors"] == dict.fromkeys(HOSPITALS, budget),
+            "adapter": (result["adapter"]["id"], result["adapter"]["version"]) == launch.adapter.key,
+            "layers": result["layers"] == {"backbone": layers["backbone"], "private": dict.fromkeys(HOSPITALS, layers["private"])},
         },
     }  # fmt: skip
 
@@ -278,7 +301,7 @@ def kill_run(launch: Launch, budget: int, deadline: float = 15.0, withheld: str 
             except LeadershipHeld:
                 time.sleep(0.1)
         lapse = time.monotonic() - killed_at
-        driver = SessionDriver(plan(budget), manifest(3, deadline), store, fence, artifacts(launch.root / "regions"), launch.remotes)
+        driver = SessionDriver(plan(budget), manifest(3, deadline, launch.adapter), store, fence, artifacts(launch.root / "regions"), launch.remotes)
         recovered = SyncBackboneFedAvg.recover(driver, 0)
         recovered_record = json.loads(json.dumps(asdict(recovered.record)))  # as the dead leader reported it: JSON
         outcome = recovered.close_if_due()
@@ -301,7 +324,7 @@ def kill_run(launch: Launch, budget: int, deadline: float = 15.0, withheld: str 
     finally:
         store.close()
     included = [Assignment.from_dict(attempts[o]["assignment"]) for o in HOSPITALS if o != withheld]
-    expected = reference(launch.data_dir, launch.root / "reference", included, parent, launch.threads)
+    expected = reference(launch.data_dir, launch.root / "reference", included, parent, launch.threads, launch.adapter.config)
     return {
         "killed_pid": frozen["pid"], "frozen_by_old_leader": frozen["window"], "recovered_window": recovered_record,
         "old_fence_epoch": json.loads(report.read_text(encoding="utf-8").splitlines()[0])["fence"]["epoch"], "successor_fence": asdict(fence),

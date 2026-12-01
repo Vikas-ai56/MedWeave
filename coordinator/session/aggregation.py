@@ -7,10 +7,13 @@ floor and deadline length. Opening it again is `ALREADY`; it never resets the wi
 
 Each owner's reply (`offer`) goes through, in order:
 
-1. the update payload is read and checked against the manifest's tensor schema and the parent;
+1. an assignment of another manifest (another run or preset) is refused; then the update payload is
+   read and checked against the manifest's shared-tensor schema (T5.4: an update of another preset's
+   Backbone is refused here, even when its cut shapes match) and the parent;
 2. the window screens it (`policy.window`). A refused arrival writes nothing anywhere: no artifact
    copy, no control record;
-3. the update is replicated through C4 and admitted under the leader's fence;
+3. the assignment must be exactly the one the store authorized for that attempt; then the update is
+   replicated through C4 and admitted under the leader's fence;
 4. the window accepts it.
 
 **The deadline is the store's.** It runs on the control store's clock (in etcd, a lease granted for the
@@ -159,6 +162,8 @@ class SyncBackboneFedAvg:
         """One owner's reply: screened, then admitted and accepted. Publishes if this closes the window."""
         with self._lock:
             self._check_deadline()
+            if assignment.manifest_id != self.driver.manifest.manifest_id:
+                return Offered(Screen.REJECTED, f"assignment is for manifest {assignment.manifest_id[:12]}, the run's is {self.driver.manifest.manifest_id[:12]}", self.window.state)
             try:
                 update = read_update(payload, assignment.contribution_id)
                 check_schema(self.driver.manifest.shared_tensors, update.state_dict, assignment.contribution_id)
@@ -170,6 +175,9 @@ class SyncBackboneFedAvg:
             if (refused := self.window.screen(contribution)) is not None:
                 self._finish_if_closed()
                 return self._refreshed(refused)
+            recorded = self.driver.control.attempt(self.driver.run_id, AttemptRef(assignment.task_id, assignment.attempt))
+            if recorded is None or recorded.assignment != assignment:
+                return Offered(Screen.REJECTED, "not the assignment the store authorized for this attempt", self.window.state)
             evidence = self.driver.artifacts.replicate("contribution", payload).evidence()
             admitted = self.driver.control.admit(self.driver.fence, contribution, evidence)
             if admitted.verdict not in (Verdict.RECORDED, Verdict.ALREADY):
