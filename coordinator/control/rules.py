@@ -15,6 +15,7 @@ from dataclasses import dataclass, field, replace
 
 from coordinator.control.fence import Fence
 from coordinator.control.records import (
+    CLOSURES,
     MIN_ARTIFACT_REGIONS,
     SETTLED,
     USABLE,
@@ -29,6 +30,7 @@ from coordinator.control.records import (
     Result,
     Verdict,
     VersionRecord,
+    WindowRecord,
 )
 from coordinator.engine.manifest import Assignment, Contribution, RunManifest
 from coordinator.engine.staging import ABORTED, UNKNOWN, Outcome, committed
@@ -42,6 +44,7 @@ class RunState:
     contributions: Mapping[str, AdmittedContribution]  # contribution id -> admitted contribution
     cursors: Mapping[str, int]  # owner -> committed sampler cursor
     collections: Mapping[str, Collection] = field(default_factory=dict)  # digest -> garbage-collection record
+    windows: Mapping[int, WindowRecord] = field(default_factory=dict)  # parent version -> aggregation window (T5.3)
 
     @property
     def head(self) -> VersionRecord:
@@ -145,6 +148,9 @@ def check_admit(state: RunState | None, contribution: Contribution, evidence: Ar
         return _no(Verdict.SUPERSEDED, f"attempt is {recorded.status}", attempt=recorded)
     if assignment.base_version != str(state.head.version):
         return _no(Verdict.SUPERSEDED, f"trained from {assignment.base_version}, head is {state.head.version}", attempt=recorded)
+    window = state.windows.get(state.head.version)
+    if window is not None and window.is_frozen:
+        return _no(Verdict.SUPERSEDED, f"the window on {window.parent_version} is frozen", attempt=recorded)
     if not 0 < contribution.steps <= assignment.work_budget:
         return _no(Verdict.REJECTED, f"steps {contribution.steps} outside 1..{assignment.work_budget}")
     if evidence.digest != contribution.shared_digest:
@@ -167,6 +173,12 @@ def check_publish(state: RunState | None, publication: Publication, hospitals: I
         return _no(Verdict.PARENT_MOVED, f"expected parent {publication.parent_version}, head is {head}", version=state.head)
     if publication.new_version != head + 1:
         return _no(Verdict.REJECTED, f"new version must be {head + 1}")
+    window = state.windows.get(head)
+    if window is not None:
+        if window.closure is None or window.closure == "below_floor":
+            return _no(Verdict.REJECTED, f"the window on {head} has no cohort to publish ({window.closure})")
+        if tuple(publication.consumed) != window.frozen:
+            return _no(Verdict.REJECTED, f"a windowed publication consumes exactly the frozen cohort {list(window.frozen)}")
     if not publication.consumed or len(set(publication.consumed)) != len(publication.consumed):
         return _no(Verdict.REJECTED, "consumed contributions must be non-empty and distinct")
     used = []
@@ -196,6 +208,85 @@ def check_publish(state: RunState | None, publication: Publication, hospitals: I
     if blocked := collection_block(state, publication.artifact.digest):
         return _no(Verdict.REJECTED, blocked)
     return None
+
+
+# Aggregation windows (T5.3). A window pins its terms when it opens on the head; its deadline runs on
+# the store's own clock (etcd: a lease), so no client clock value is ever stored or compared. Freezing
+# records the cohort once: exactly the window's pinned attempts admitted at that moment, in owner order.
+# A publication on a windowed parent must consume exactly that cohort, and nothing more is admitted
+# to a frozen window, so a replacement leader reads which contributions count from these records.
+
+
+def _attempt_of(state: RunState, contribution_id: str) -> AttemptState | None:
+    _, task_id, attempt = contribution_id.rsplit("/", 2)
+    return state.attempts.get(task_id, {}).get(int(attempt))
+
+
+def window_cohort(state: RunState, window: WindowRecord) -> tuple[str, ...]:
+    """The pinned attempts admitted now, in owner order: what a freeze must record."""
+    admitted = []
+    for _, contribution_id in window.eligible:
+        recorded = _attempt_of(state, contribution_id)
+        if recorded is not None and recorded.status is AttemptStatus.ADMITTED:
+            admitted.append(contribution_id)
+    return tuple(admitted)
+
+
+def check_open_window(state: RunState | None, window: WindowRecord) -> Result | None:
+    if state is None:
+        return _no(Verdict.UNKNOWN, f"run {window.run_id} is not open")
+    existing = state.windows.get(window.parent_version)
+    if existing is not None:
+        if existing.terms == window.terms:
+            return _no(Verdict.ALREADY, "window already open", window=existing)
+        return _no(Verdict.CONFLICT, "a window with other terms is open on this parent", window=existing)
+    if window.is_frozen or window.frozen:
+        return _no(Verdict.REJECTED, "a window opens without a cohort")
+    if window.parent_version != state.head.version:
+        return _no(Verdict.PARENT_MOVED, f"a window opens on the head {state.head.version}", version=state.head)
+    owners = [owner for owner, _ in window.eligible]
+    problems = [
+        (not owners or owners != sorted(set(owners)), "eligible owners must be distinct and in order"),
+        (not set(owners) <= set(state.manifest.participants), "eligible owners must be participants"),
+        (any(len(cid.split("/")) != 3 or cid.split("/")[0] != window.run_id for _, cid in window.eligible), "pinned attempts must be run/task/attempt of this run"),
+        (not 1 <= window.floor <= len(owners), f"floor must be 1..{len(owners)}"),
+        (window.work_budget < 1 or not window.deadline_seconds > 0, "budget and deadline must be positive"),
+    ]  # fmt: skip
+    for failed, reason in problems:
+        if failed:
+            return _no(Verdict.REJECTED, reason)
+    return None
+
+
+def check_freeze_window(
+    state: RunState | None, parent: int, closure: str, frozen: tuple[str, ...], deadline_passed: bool
+) -> Result | None:
+    window = None if state is None else state.windows.get(parent)
+    if window is None:
+        return _no(Verdict.UNKNOWN, f"no window on {parent}")
+    if window.is_frozen:
+        if (window.closure, window.frozen) == (closure, tuple(frozen)):
+            return _no(Verdict.ALREADY, "window already frozen", window=window)
+        return _no(Verdict.CONFLICT, "window already frozen with another cohort", window=window)
+    if closure not in CLOSURES:
+        return _no(Verdict.REJECTED, f"closure must be one of {list(CLOSURES)}")
+    if state.head.version != parent:
+        return _no(Verdict.PARENT_MOVED, f"the head is {state.head.version}", version=state.head)
+    cohort = window_cohort(state, window)
+    if tuple(frozen) != cohort:
+        return _no(Verdict.REJECTED, f"the cohort is the pinned attempts admitted now: {list(cohort)}")
+    complete = len(cohort) == len(window.eligible)
+    problems = {
+        "complete": (not complete, "not every eligible owner is admitted"),
+        "deadline": (not deadline_passed or len(cohort) < window.floor, "a deadline closure needs the deadline passed and the floor met"),
+        "below_floor": (not deadline_passed or len(cohort) >= window.floor, "a below-floor closure needs the deadline passed and the floor missed"),
+    }
+    failed, reason = problems[closure]
+    return _no(Verdict.REJECTED, reason) if failed else None
+
+
+def freeze_record(window: WindowRecord, closure: str, frozen: tuple[str, ...]) -> WindowRecord:
+    return replace(window, closure=closure, frozen=tuple(frozen))
 
 
 # Garbage collection of artifacts (C4). Objects live in regional stores and references in this store;

@@ -9,6 +9,8 @@ a rejected one.
 
 import copy
 import threading
+import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -28,6 +30,7 @@ from coordinator.control.records import (
     StaleLeader,
     Verdict,
     VersionRecord,
+    WindowRecord,
 )
 from coordinator.engine.manifest import Assignment, Contribution, RunManifest
 from coordinator.engine.staging import UNKNOWN, Outcome
@@ -41,16 +44,18 @@ class _Run:
     contributions: dict[str, AdmittedContribution] = field(default_factory=dict)
     cursors: dict[str, int] = field(default_factory=dict)
     collections: dict[str, Collection] = field(default_factory=dict)
+    windows: dict[int, WindowRecord] = field(default_factory=dict)
+    deadlines: dict[int, float] = field(default_factory=dict)  # parent -> deadline on the cluster's clock
 
     def state(self) -> rules.RunState:
-        return rules.RunState(self.manifest, self.versions, self.attempts, self.contributions, self.cursors, self.collections)
+        return rules.RunState(self.manifest, self.versions, self.attempts, self.contributions, self.cursors, self.collections, self.windows)
 
 
 class MemoryCluster:
     """Shared authoritative state. `hospitals` may lead; `generation` names this control cluster."""
 
-    def __init__(self, hospitals: frozenset[str], generation: str = "g1") -> None:
-        self.hospitals, self.generation = frozenset(hospitals), generation
+    def __init__(self, hospitals: frozenset[str], generation: str = "g1", clock: Callable[[], float] = time.monotonic) -> None:
+        self.hospitals, self.generation, self.clock = frozenset(hospitals), generation, clock
         self.lock = threading.RLock()
         self.revision = 0
         self.last_epoch = 0
@@ -63,7 +68,7 @@ class MemoryCluster:
     def backup(self) -> "MemoryCluster":
         """A copy of the authoritative state, as an etcd snapshot would hold it."""
         with self.lock:
-            copied = MemoryCluster(self.hospitals, self.generation)
+            copied = MemoryCluster(self.hospitals, self.generation, self.clock)
             copied.revision, copied.last_epoch, copied.leader = self.revision, self.last_epoch, self.leader
             copied.runs = copy.deepcopy(self.runs)
             return copied
@@ -77,6 +82,11 @@ class MemoryCluster:
         restored.generation, restored.leader = generation, None
         restored.revision += 1
         return restored
+
+    def expire_window_deadline(self, run_id: str, parent: int) -> None:
+        """The window's deadline passes now (in etcd: its deadline lease is revoked)."""
+        with self.lock:
+            self.runs[run_id].deadlines[parent] = float("-inf")
 
     def expire_leader(self) -> None:
         """The leader's lease lapses (in etcd: the lease expires and its record is deleted)."""
@@ -204,6 +214,28 @@ class InMemoryControlStore:
     def rearm(self, fence: Fence, run_id: str, digest: str, collections: int) -> Result:
         return self._collection(fence, run_id, lambda s: rules.check_rearm(s, digest, collections), lambda s: rules.rearm_record(s, digest))
 
+    def open_window(self, fence: Fence, window: WindowRecord) -> Result:
+        with self.cluster.lock:
+            self._check(fence)
+            if refusal := rules.check_open_window(self._state(window.run_id), window):
+                return refusal
+            run = self.cluster.runs[window.run_id]
+            run.windows[window.parent_version] = window
+            run.deadlines[window.parent_version] = self.cluster.clock() + window.deadline_seconds
+            self.cluster.revision += 1
+            return Result(Verdict.RECORDED, window=window)
+
+    def freeze_window(self, fence: Fence, run_id: str, parent: int, closure: str, frozen: tuple[str, ...]) -> Result:
+        with self.cluster.lock:
+            self._check(fence)
+            remaining = self.window_remaining(run_id, parent)
+            if refusal := rules.check_freeze_window(self._state(run_id), parent, closure, frozen, remaining == 0):
+                return refusal
+            run = self.cluster.runs[run_id]
+            run.windows[parent] = rules.freeze_record(run.windows[parent], closure, frozen)
+            self.cluster.revision += 1
+            return Result(Verdict.RECORDED, window=run.windows[parent])
+
     # authoritative reads
 
     def run(self, run_id: str) -> RunManifest | None:
@@ -245,6 +277,18 @@ class InMemoryControlStore:
             run = self.cluster.runs.get(run_id)
             return {} if run is None else dict(run.collections)
 
+    def window(self, run_id: str, parent: int) -> WindowRecord | None:
+        with self.cluster.lock:
+            run = self.cluster.runs.get(run_id)
+            return None if run is None else run.windows.get(parent)
+
+    def window_remaining(self, run_id: str, parent: int) -> float | None:
+        with self.cluster.lock:
+            run = self.cluster.runs.get(run_id)
+            if run is None or parent not in run.deadlines:
+                return None
+            return max(0.0, run.deadlines[parent] - self.cluster.clock())
+
     def snapshot(self) -> dict[str, Any]:
         with self.cluster.lock:
             cluster = self.cluster
@@ -260,6 +304,7 @@ class InMemoryControlStore:
                         "contributions": {c: asdict(a) for c, a in sorted(run.contributions.items())},
                         "cursors": dict(sorted(run.cursors.items())),
                         "collections": {d: asdict(c) for d, c in sorted(run.collections.items())},
+                        "windows": {n: asdict(w) for n, w in sorted(run.windows.items())},
                     }
                     for run_id, run in sorted(cluster.runs.items())
                 },

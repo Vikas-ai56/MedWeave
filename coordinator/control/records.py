@@ -145,6 +145,36 @@ class Collection:
 USABLE = frozenset({CollectionStatus.LIVE})
 
 
+CLOSURES = ("complete", "deadline", "below_floor")  # how an aggregation window closed (policy.window.Closure)
+
+
+@dataclass(frozen=True)
+class WindowRecord:
+    """One aggregation window's durable record (T5.3): its pinned terms and, once closed, its frozen cohort.
+
+    The terms never change after opening. The deadline is `deadline_seconds` after opening on the
+    control store's own clock (in etcd: a lease); no client clock value is stored. `frozen` lists the
+    contribution ids the merge must consume, in owner order; `closure` says how the window closed.
+    """
+
+    run_id: str
+    parent_version: int
+    eligible: tuple[tuple[str, str], ...]  # (owner id, contribution id of its pinned attempt), by owner
+    work_budget: int
+    floor: int
+    deadline_seconds: float
+    closure: str | None = None
+    frozen: tuple[str, ...] = ()
+
+    @property
+    def terms(self) -> "WindowRecord":
+        return WindowRecord(self.run_id, self.parent_version, self.eligible, self.work_budget, self.floor, self.deadline_seconds)
+
+    @property
+    def is_frozen(self) -> bool:
+        return self.closure is not None
+
+
 class Verdict(StrEnum):
     RECORDED = "recorded"  # this call changed the history
     ALREADY = "already"  # an identical request was applied before: its recorded outcome, nothing changed
@@ -166,6 +196,7 @@ class Result:
     attempt: AttemptState | None = None  # assign, abort, admit
     outcome: Outcome | None = None  # admit: the contribution's outcome as recorded
     collection: Collection | None = None  # condemn, collected, rearm
+    window: WindowRecord | None = None  # open_window, freeze_window
 
     @property
     def changed(self) -> bool:

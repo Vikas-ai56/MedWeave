@@ -159,8 +159,34 @@ class AggregationWindow:
     def close_if_due(self) -> Closure | None:
         """At or after the deadline, close an open window: with the accepted owners, or below the floor."""
         if self.state is WindowState.OPEN and self.clock() >= self.terms.deadline:
+            self.close_at_deadline()
+        return self.closure
+
+    def close_at_deadline(self) -> Closure | None:
+        """The deadline has passed by an authority other than this window's clock (the control store's)."""
+        if self.state is WindowState.OPEN:
             self._close(Closure.DEADLINE if len(self._accepted) >= self.terms.floor else Closure.BELOW_FLOOR)
         return self.closure
+
+    def restore(self, contribution: Contribution) -> None:
+        """Count a contribution the authoritative records already accepted (a recovering leader)."""
+        if self.state is not WindowState.OPEN:
+            raise PolicyError(f"only an open window takes recovered contributions; this one is {self.state}")
+        if dict(self.terms.eligible).get(contribution.assignment.owner_id) != contribution.contribution_id:
+            raise PolicyError(f"{contribution.contribution_id} is not a pinned attempt of this window")
+        self._accepted[contribution.assignment.owner_id] = contribution
+        if len(self._accepted) == len(self.terms.eligible):
+            self._close(Closure.COMPLETE)
+
+    def adopt(self, closure: Closure, frozen: Sequence[Contribution]) -> None:
+        """Take the cohort the authoritative records froze, whatever this window had accepted locally."""
+        if self.state is not WindowState.OPEN and (self.closure, self.frozen) == (closure, tuple(frozen)):
+            return
+        if self.state is WindowState.PUBLISHED:
+            raise PolicyError("the window already published")
+        self._accepted = {c.assignment.owner_id: c for c in frozen}
+        self.state, self.reason = WindowState.OPEN, ""
+        self._close(closure)
 
     def published(self, version: int) -> None:
         if self.state is not WindowState.CLOSED:

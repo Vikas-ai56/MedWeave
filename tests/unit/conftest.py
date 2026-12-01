@@ -50,15 +50,30 @@ class EtcdBackend:
         if kvs:
             self._lease.LeaseRevoke(rpc_pb2.LeaseRevokeRequest(ID=kvs[0].lease), timeout=5)
 
+    def expire_window_deadline(self, run_id: str, parent: int) -> None:
+        """Revoke the window's deadline lease now, as its expiry would."""
+        key = f"/medweave/{self.namespace}/deadlines/{run_id}/{parent:012d}".encode()
+        kvs = self._kv.Range(rpc_pb2.RangeRequest(key=key), timeout=5).kvs
+        if kvs:
+            self._lease.LeaseRevoke(rpc_pb2.LeaseRevokeRequest(ID=kvs[0].lease), timeout=5)
+
+    def revoke_leases(self) -> None:
+        """Revoke every lease a key of this namespace is bound to (leader, window deadlines, slots)."""
+        prefix = f"/medweave/{self.namespace}/".encode()
+        kvs = self._kv.Range(rpc_pb2.RangeRequest(key=prefix, range_end=prefix[:-1] + b"0"), timeout=5).kvs
+        for lease in sorted({kv.lease for kv in kvs if kv.lease}):
+            self._lease.LeaseRevoke(rpc_pb2.LeaseRevokeRequest(ID=lease), timeout=5)
+
     def close(self) -> None:
-        # Closing a store stops its keepalive but leaves the leader key's lease to expire LEASE_TTL later.
-        # On the module's shared cluster that deletion would land inside a later test and move the
-        # cluster-wide revision its snapshot comparisons read, so it is revoked here, at teardown.
+        # Closing a store stops its keepalive but leaves its leases (leader, window deadlines, slot
+        # reservations) to expire later. On the module's shared cluster that deletion would land inside
+        # a later test and move the cluster-wide revision its snapshot comparisons read, so every lease
+        # of the namespace is revoked here, at teardown.
         if self.closed:
             return
         self.closed = True
         try:
-            self.expire_leader()
+            self.revoke_leases()
         except grpc.RpcError:  # a cluster the test left without a quorum: nothing later can read it either
             pass
         for store in self.stores:

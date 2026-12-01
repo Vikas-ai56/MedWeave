@@ -8,11 +8,13 @@ client handles are spread over the five members. Needs an etcd 3.6 server binary
 
 import os
 import threading
+import time
 
 import pytest
 from collection_contract import CollectionContract
 from contract import (
     BUDGET,
+    HOSPITALS,
     MANIFEST,
     RUN,
     ControlStoreContract,
@@ -24,6 +26,7 @@ from contract import (
     publication,
 )
 from recovery_contract import RecoveryContract
+from window_contract import WindowContract, window
 
 from coordinator.control.etcdpb import rpc_pb2
 from coordinator.control.fence import FenceCheck
@@ -46,6 +49,12 @@ class TestEtcdCollections(CollectionContract):
 
 
 class TestEtcdRecoveryReads(RecoveryContract):
+    @pytest.fixture
+    def backend(self, etcd_backend):
+        return etcd_backend
+
+
+class TestEtcdWindows(WindowContract):
     @pytest.fixture
     def backend(self, etcd_backend):
         return etcd_backend
@@ -164,13 +173,53 @@ def test_a_condemnation_held_before_its_transaction_loses_to_an_admission_that_r
     assert cleaner.collections(RUN) == {}
 
 
-def test_a_closed_backend_leaves_no_leader_lease_to_expire_inside_a_later_test(etcd_namespace):
-    """The shared cluster's revision is global: a leftover lease expiring later moved a later test's snapshot."""
-    backend = etcd_namespace(("hospital-a",))
-    backend.connect().acquire_leadership("hospital-a")
-    observer = etcd_namespace(("hospital-a",))
+def test_a_closed_backend_leaves_no_lease_to_expire_inside_a_later_test(etcd_namespace):
+    """The shared cluster's revision is global: a leftover lease expiring later moved a later test's snapshot.
+
+    Leader and window-deadline leases alike are revoked when the backend closes, not TTL seconds later.
+    """
+    backend = etcd_namespace(HOSPITALS)
+    store = backend.connect()
+    fence = store.acquire_leadership(HOSPITALS[0])
+    store.open_run(fence, MANIFEST, artifact("v0"))
+    store.open_window(fence, window())
+    observer = etcd_namespace(HOSPITALS)
+    prefix = f"/medweave/{backend.namespace}/".encode()
+    leased = [kv for kv in observer._kv.Range(rpc_pb2.RangeRequest(key=prefix, range_end=prefix[:-1] + b"0"), timeout=5).kvs if kv.lease]
+    assert len(leased) == 2  # the leader record and the window's deadline key
     before = observer.connect().snapshot()["revision"]
     backend.close()
-    leader_key = f"/medweave/{backend.namespace}/leader".encode()
-    assert observer._kv.Range(rpc_pb2.RangeRequest(key=leader_key), timeout=5).kvs == []  # gone at teardown, not 10 s later
-    assert observer.connect().snapshot()["revision"] == before + 1  # the one deletion, now
+    left = [kv for kv in observer._kv.Range(rpc_pb2.RangeRequest(key=prefix, range_end=prefix[:-1] + b"0"), timeout=5).kvs if kv.lease]
+    assert left == []  # gone at teardown, not when their TTLs run out
+    assert observer.connect().snapshot()["revision"] == before + 2  # the two deletions, now
+
+
+def test_a_window_deadline_runs_out_on_etcds_clock(etcd_backend):
+    """No revocation: the deadline lease simply expires, and only then does a deadline closure commit."""
+    store = etcd_backend.connect()
+    fence = store.acquire_leadership(HOSPITALS[0])
+    store.open_run(fence, MANIFEST, artifact("v0"))
+    store.open_window(fence, window(deadline=2.0))
+    made = [admitted(store, fence, owner) for owner in HOSPITALS[:3]]
+    cohort = tuple(c.contribution_id for c in made)
+    assert 0 < store.window_remaining(RUN, 0) <= 2
+    assert store.freeze_window(fence, RUN, 0, "deadline", cohort).verdict is Verdict.REJECTED
+    started = time.monotonic()
+    while store.window_remaining(RUN, 0) > 0:
+        assert time.monotonic() - started < 15, "the deadline lease did not expire"
+        time.sleep(0.1)
+    assert store.freeze_window(fence, RUN, 0, "deadline", cohort).verdict is Verdict.RECORDED
+
+
+def test_a_second_client_reads_the_original_deadline_and_reopening_does_not_reset_it(etcd_backend):
+    """The deadline is etcd's lease: another process learns the time left, never a timestamp of ours."""
+    store = etcd_backend.connect()
+    fence = store.acquire_leadership(HOSPITALS[0])
+    store.open_run(fence, MANIFEST, artifact("v0"))
+    store.open_window(fence, window(deadline=8.0))
+    time.sleep(3)
+    successor = etcd_backend.connect()
+    left = successor.window_remaining(RUN, 0)
+    assert 0 < left <= 6  # about 5 s left: the original deadline, not a fresh 8 s
+    assert successor.open_window(fence, window(deadline=8.0)).verdict is Verdict.ALREADY
+    assert successor.window_remaining(RUN, 0) <= left

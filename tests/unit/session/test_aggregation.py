@@ -14,9 +14,8 @@ import torch
 from session_world import HOSPITALS, RUN, SETTINGS, FakeClock, build_world
 
 from coordinator.control.memory import MemoryCluster
-from coordinator.control.records import AttemptRef, AttemptStatus
+from coordinator.control.records import AttemptRef, AttemptStatus, Publication, Verdict
 from coordinator.control.slots import MemorySlotLedger
-from coordinator.engine.fingerprint import fingerprint
 from coordinator.engine.manifest import Contribution
 from coordinator.engine.randomness import ROUND_V1
 from coordinator.policy.fedavg import WEIGHTING
@@ -42,8 +41,12 @@ def world_of(tmp_path, provisioned_data_dir, certs):
     made = []
 
     def make(rounds: int = 1, floor: int = 3, policy: str | None = None):
+        """The control store's clock is a `FakeClock` (`world.clock`): window deadlines run on it."""
         key = policy or SyncFedAvgPolicy(WEIGHTING, floor, DEADLINE).key
-        made.append(build_world(tmp_path / f"session{len(made)}", provisioned_data_dir, certs, MemoryCluster(frozenset(HOSPITALS)).connect(), rounds, budget=BUDGET, policy=key))
+        clock = FakeClock()
+        control = MemoryCluster(frozenset(HOSPITALS), clock=clock).connect()
+        made.append(build_world(tmp_path / f"session{len(made)}", provisioned_data_dir, certs, control, rounds, budget=BUDGET, policy=key))
+        made[-1].clock = clock
         return made[-1]
 
     yield make
@@ -58,8 +61,8 @@ def train_round(world, round_number: int) -> dict:
     return {a.assignment.owner_id: a for a in attempts}
 
 
-def window(world, attempts: dict, clock=None) -> SyncBackboneFedAvg:
-    return SyncBackboneFedAvg(world.driver, [attempts[o].assignment for o in sorted(attempts)], clock or FakeClock())
+def window(world, attempts: dict) -> SyncBackboneFedAvg:
+    return SyncBackboneFedAvg.open(world.driver, [attempts[o].assignment for o in sorted(attempts)])
 
 
 def offer(aggregation: SyncBackboneFedAvg, attempt):
@@ -100,7 +103,7 @@ def test_four_concurrent_owners_merge_into_one_version_whatever_the_delivery_ord
     world = world_of()
     parent = backbone_at(world, 0)
     attempts = train_round(world, 1)
-    windows = {order: window(world, attempts) for order in itertools.permutations(HOSPITALS)}  # all open on v0
+    windows = {order: window(world, attempts) for order in itertools.permutations(HOSPITALS)}  # all on v0's one window
     for order, aggregation in windows.items():
         for owner in order:
             assert offer(aggregation, attempts[owner]).counted
@@ -131,9 +134,9 @@ def test_the_deadline_publishes_a_partial_cohort_and_leaves_the_excluded_owner_u
     settled_private(world)
     kept_private, kept_cursor = world.hospitals["inst-4"].committed_fingerprint(), world.control.cursor(RUN, "inst-4")
 
-    parent, clock = backbone_at(world, 1), FakeClock()
+    parent, clock = backbone_at(world, 1), world.clock
     second = train_round(world, 2)
-    aggregation = window(world, second, clock)
+    aggregation = window(world, second)
     for owner in ("inst-3", "inst-1", "inst-2"):
         assert offer(aggregation, second[owner]).verdict is Screen.ACCEPTED
     assert aggregation.close_if_due() is None and aggregation.window.state is WindowState.OPEN
@@ -162,9 +165,9 @@ def test_the_deadline_publishes_a_partial_cohort_and_leaves_the_excluded_owner_u
 
 def test_below_the_floor_nothing_is_published_and_every_pinned_attempt_is_aborted(world_of):
     world = world_of()
-    clock = FakeClock()
+    clock = world.clock
     attempts = train_round(world, 1)
-    aggregation = window(world, attempts, clock)
+    aggregation = window(world, attempts)
     offer(aggregation, attempts["inst-1"])
     offer(aggregation, attempts["inst-2"])
     clock.advance(DEADLINE)
@@ -220,27 +223,60 @@ def test_a_conflicting_or_second_attempt_is_never_counted_twice(world_of):
     assert_merge_of(world, 1, aggregation.outcome, parent, [attempts[o] for o in HOSPITALS])
 
 
-def test_a_stale_parent_publication_cannot_overwrite_a_newer_head(world_of):
-    """A delayed window on v0 (say, a former leader's) closes after another window published v1."""
+def test_a_delayed_coordinator_adopts_the_recorded_cohort_and_a_stale_parent_cannot_publish(world_of):
+    """Two coordinators on v0's one durable window: the late one cannot freeze or publish another cohort."""
     world = world_of()
-    clock = FakeClock()
+    clock = world.clock
+    parent = backbone_at(world, 0)
     attempts = train_round(world, 1)
-    stale, current = window(world, attempts, clock), window(world, attempts, clock)
+    delayed, current = window(world, attempts), window(world, attempts)
+    assert delayed.record == current.record  # reopening is ALREADY: the same terms, the same deadline
     for owner in ("inst-1", "inst-2", "inst-3"):
-        assert offer(stale, attempts[owner]).verdict is Screen.ACCEPTED
+        assert offer(delayed, attempts[owner]).verdict is Screen.ACCEPTED
     for owner in HOSPITALS:
         offer(current, attempts[owner])
     head = world.control.head(RUN)
-    assert (head.version, current.outcome.state) == (1, WindowState.PUBLISHED)
+    assert (head.version, current.outcome.state, current.record.closure) == (1, WindowState.PUBLISHED, "complete")
 
     control_before = world.control.snapshot()
     clock.advance(DEADLINE)
-    outcome = stale.close_if_due()
-    assert (outcome.state, outcome.closure, outcome.version) == (WindowState.ABANDONED, "deadline", None)
-    assert "parent_moved" in outcome.detail
+    outcome = delayed.close_if_due()  # it would close with three at the deadline; the store froze four
+    assert (outcome.state, outcome.closure, outcome.version) == (WindowState.PUBLISHED, "complete", head)
+    assert world.control.snapshot() == control_before and world.control.version(RUN, 2) is None
+
+    three = [attempts[o] for o in ("inst-1", "inst-2", "inst-3")]
+    stale = Publication(
+        run_id=RUN, parent_version=0, new_version=1,
+        accepted=tuple(sorted(AttemptRef(a.assignment.task_id, 1) for a in three)),
+        consumed=tuple(a.assignment.contribution_id for a in three), artifact=head.artifact,
+        cursors=tuple(sorted((a.assignment.owner_id, BUDGET) for a in three)),
+    )  # fmt: skip
+    assert world.control.publish(world.driver.fence, stale).verdict is Verdict.PARENT_MOVED
     assert world.control.snapshot() == control_before and world.control.head(RUN) == head
-    assert world.control.version(RUN, 2) is None
-    assert fingerprint(backbone_at(world, 1)) == fingerprint(read_backbone(world.artifacts.read(current.outcome.version.artifact.digest), RUN, 1))
+    assert_merge_of(world, 1, current.outcome, parent, [attempts[o] for o in HOSPITALS])
+
+
+def test_a_successor_keeps_the_original_deadline_and_the_accepted_cohort(world_of):
+    """The leader dies with the window open: a successor neither resets nor extends it (T5.3)."""
+    world = world_of()
+    clock, cluster = world.clock, world.control.cluster
+    attempts = train_round(world, 1)
+    first = window(world, attempts)
+    for owner in ("inst-1", "inst-2", "inst-3"):
+        offer(first, attempts[owner])
+    clock.advance(40)  # 20 s of the 60 s window left
+    cluster.expire_leader()
+    successor = replace(world.driver, fence=cluster.connect().acquire_leadership("inst-1"), trace=[])
+
+    recovered = SyncBackboneFedAvg.recover(successor, 0)
+    assert recovered.remaining == 20 and recovered.window.accepted_ids == tuple(attempts[o].assignment.contribution_id for o in ("inst-1", "inst-2", "inst-3"))
+    reopened = SyncBackboneFedAvg.open(successor, [attempts[o].assignment for o in HOSPITALS])
+    assert reopened.record == first.record and reopened.remaining == 20  # opening again does not reset the deadline
+    assert recovered.close_if_due() is None
+    clock.advance(20)
+    outcome = recovered.close_if_due()
+    assert (outcome.state, outcome.closure, outcome.excluded, outcome.version.version) == (WindowState.PUBLISHED, "deadline", ("inst-4",), 1)
+    assert outcome.version.published_by == ("inst-1", successor.fence.epoch)
 
 
 def test_concurrent_training_needs_batch_v2():
@@ -255,7 +291,7 @@ def test_each_policy_keeps_its_own_publication_path(world_of):
     sequential = world_of(policy="sequential")
     assignments = round_assignments(sequential.driver, 1)
     with pytest.raises(SessionError, match="not synchronous averaging"):
-        SyncBackboneFedAvg(sequential.driver, assignments)
+        SyncBackboneFedAvg.open(sequential.driver, assignments)
 
     synchronous = world_of()
     contribution = Contribution(round_assignments(synchronous.driver, 1)[0], "a" * 64, "b" * 64, BUDGET, 16)

@@ -13,6 +13,9 @@ Keys, under `/medweave/<namespace>/`:
     runs/<run>/contributions/<task>/<attempt:06d> AdmittedContribution
     runs/<run>/cursors/<owner>               committed sampler cursor
     runs/<run>/collections/<digest>          artifact garbage-collection record (C4)
+    runs/<run>/windows/<parent:012d>         WindowRecord: pinned terms, then the frozen cohort (T5.3)
+    deadlines/<run>/<parent:012d>            bound to the window's deadline lease; etcd deletes it at the
+                                             deadline, on its own clock
 
 Every protected write is one etcd transaction. It reads the leader record and the run's records in one
 read-only transaction (a single revision R), checks the fence and the shared rule (`rules.py`) on what
@@ -29,6 +32,7 @@ reads again and decides again, so a deposed leader then gets `StaleLeader` and a
 `PARENT_MOVED`. The fence is never established by a separate read.
 """
 
+import math
 import threading
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -55,6 +59,7 @@ from coordinator.control.records import (
     StaleLeader,
     Verdict,
     VersionRecord,
+    WindowRecord,
     WrongGeneration,
 )
 from coordinator.engine.manifest import Assignment, Contribution, RunManifest
@@ -164,6 +169,13 @@ class EtcdControlStore:
     def collection_key(self, run_id: str, digest: str) -> bytes:
         return self._key(run_id, "collections", digest)
 
+    def window_key(self, run_id: str, parent: int) -> bytes:
+        return self._key(run_id, "windows", f"{parent:012d}")
+
+    def deadline_key(self, run_id: str, parent: int) -> bytes:
+        """Bound to the window's deadline lease; outside the run range, so its expiry moves no run record."""
+        return self.prefix + f"deadlines/{run_id}/{parent:012d}".encode()
+
     # reading
 
     def _range(self, key: bytes, range_end: bytes = b"") -> rpc.RequestOp:
@@ -186,7 +198,7 @@ class EtcdControlStore:
         manifest = read.records.get(self.manifest_key(run_id))
         if manifest is None:
             return None
-        versions, attempts, contributions, cursors, collections = {}, {}, {}, {}, {}
+        versions, attempts, contributions, cursors, collections, windows = {}, {}, {}, {}, {}, {}
         base = self.run_prefix(run_id)
         for key, (value, _) in read.records.items():
             kind, _, rest = key[len(base) :].decode().partition("/")
@@ -202,7 +214,9 @@ class EtcdControlStore:
                 cursors[rest] = codec.decode(value)
             elif kind == "collections":
                 collections[rest] = codec.decode_collection(value)
-        return rules.RunState(codec.decode_manifest(manifest[0]), versions, attempts, contributions, cursors, collections)
+            elif kind == "windows":
+                windows[int(rest)] = codec.decode_window(value)
+        return rules.RunState(codec.decode_manifest(manifest[0]), versions, attempts, contributions, cursors, collections, windows)
 
     # transactions
 
@@ -218,10 +232,11 @@ class EtcdControlStore:
         each = [rpc.Compare(result=rpc.Compare.EQUAL, target=rpc.Compare.MOD, key=key, mod_revision=read.mod(key)) for key in dict.fromkeys(used)]
         return [whole_run, *each]
 
-    def _commit(self, operation: str, compares: list[rpc.Compare], puts: list[tuple[bytes, bytes]]) -> bool:
+    def _commit(self, operation: str, compares: list[rpc.Compare], puts: list[tuple]) -> bool:
+        """`puts`: (key, value) or (key, value, lease id)."""
         if self.before_commit is not None:
             self.before_commit(operation)
-        success = [rpc.RequestOp(request_put=rpc.PutRequest(key=key, value=value)) for key, value in puts]
+        success = [rpc.RequestOp(request_put=rpc.PutRequest(key=put[0], value=put[1], lease=put[2] if len(put) > 2 else 0)) for put in puts]
         succeeded = self._kv.Txn(rpc.TxnRequest(compare=compares, success=success), timeout=self.timeout).succeeded
         self.commits.append((operation, succeeded))
         return succeeded
@@ -237,7 +252,7 @@ class EtcdControlStore:
             if isinstance(decision, Result):
                 return decision  # refused or already applied: nothing to write
             puts, used, result = decision
-            compares = [*self._fence_compares(fence), *self._unchanged_since(read, run_id, [*used, *(key for key, _ in puts)])]
+            compares = [*self._fence_compares(fence), *self._unchanged_since(read, run_id, [*used, *(put[0] for put in puts)])]
             if self._commit(operation, compares, puts):
                 return result
         raise ControlError(f"{operation}: {MAX_TRIES} transactions in a row lost a comparison")
@@ -427,6 +442,53 @@ class EtcdControlStore:
             "rearm", fence, run_id, digest, lambda s: rules.check_rearm(s, digest, collections), lambda s: rules.rearm_record(s, digest)
         )
 
+    # aggregation windows (T5.3)
+
+    def open_window(self, fence: Fence, window: WindowRecord) -> Result:
+        """The window record and its deadline key in one transaction; the key carries a lease granted for
+        the deadline, so etcd's clock ends it. etcd rounds a TTL up to whole seconds and to its minimum."""
+        run_id, parent = window.run_id, window.parent_version
+        lease = self._lease.LeaseGrant(rpc.LeaseGrantRequest(TTL=max(1, math.ceil(window.deadline_seconds))), timeout=self.timeout).ID
+
+        def decide(state):
+            if refusal := rules.check_open_window(state, window):
+                return refusal
+            puts = [(self.window_key(run_id, parent), codec.encode_window(window)), (self.deadline_key(run_id, parent), codec.encode(window.deadline_seconds), lease)]
+            used = [self.version_key(run_id, parent), self.version_key(run_id, parent + 1)]
+            return puts, used, Result(Verdict.RECORDED, window=window)
+
+        result = None
+        try:
+            result = self._write("open_window", fence, run_id, decide)
+            return result
+        finally:
+            if result is None or result.verdict is not Verdict.RECORDED:
+                self._lease.LeaseRevoke(rpc.LeaseRevokeRequest(ID=lease), timeout=self.timeout)
+
+    def freeze_window(self, fence: Fence, run_id: str, parent: int, closure: str, frozen: tuple[str, ...]) -> Result:
+        """A deadline closure commits only if etcd had already ended the deadline lease, whatever any
+        client's clock says; the deadline key is compared as read, so a window cannot be reopened under it."""
+        deadline = self.deadline_key(run_id, parent)
+        for _ in range(MAX_TRIES):
+            created, remaining = self._deadline(run_id, parent)
+            read = self._read(run_id)
+            check = fencing.check_fence(fence, read.leader)
+            if check is not FenceCheck.HOLDS:
+                raise StaleLeader(check, fence)
+            state = self._state(run_id, read)
+            if refusal := rules.check_freeze_window(state, parent, closure, frozen, deadline_passed=remaining == 0):
+                return refusal
+            record = rules.freeze_record(state.windows[parent], closure, frozen)
+            key = self.window_key(run_id, parent)
+            compares = [
+                *self._fence_compares(fence),
+                *self._unchanged_since(read, run_id, [key, self.version_key(run_id, parent + 1)]),
+                rpc.Compare(result=rpc.Compare.EQUAL, target=rpc.Compare.CREATE, key=deadline, create_revision=created),
+            ]
+            if self._commit("freeze_window", compares, [(key, codec.encode_window(record))]):
+                return Result(Verdict.RECORDED, window=record)
+        raise ControlError(f"freeze_window: {MAX_TRIES} transactions in a row lost a comparison")
+
     # authoritative reads
 
     def _run_state(self, run_id: str) -> rules.RunState | None:
@@ -462,6 +524,26 @@ class EtcdControlStore:
     def collections(self, run_id: str) -> dict[str, Collection]:
         state = self._run_state(run_id)
         return {} if state is None else dict(state.collections)
+
+    def window(self, run_id: str, parent: int) -> WindowRecord | None:
+        state = self._run_state(run_id)
+        return None if state is None else state.windows.get(parent)
+
+    def window_remaining(self, run_id: str, parent: int) -> float | None:
+        """The deadline lease's remaining TTL as etcd reports it (whole seconds); 0 once etcd ended it."""
+        if self.window(run_id, parent) is None:
+            return None
+        return self._deadline(run_id, parent)[1]
+
+    def _deadline(self, run_id: str, parent: int) -> tuple[int, float]:
+        """(creation revision of the deadline key or 0, seconds left). The deadline has passed once etcd
+        ended its lease: the key is gone, or its lease reports no time left (etcd deletes the key just
+        after). An ended lease never comes back, so that answer cannot be undone."""
+        kvs = self._kv.Range(rpc.RangeRequest(key=self.deadline_key(run_id, parent)), timeout=self.timeout).kvs
+        if not kvs:
+            return 0, 0.0
+        ttl = self._lease.LeaseTimeToLive(rpc.LeaseTimeToLiveRequest(ID=kvs[0].lease), timeout=self.timeout).TTL
+        return kvs[0].create_revision, float(max(0, ttl))
 
     def snapshot(self) -> dict[str, Any]:
         response = self._kv.Range(rpc.RangeRequest(key=self.prefix, range_end=prefix_end(self.prefix)), timeout=self.timeout)

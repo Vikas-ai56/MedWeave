@@ -1535,3 +1535,103 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
     expire, as C5 relies on.
   - C6's two intermittent `TestEtcdCollections` failures use the same whole-snapshot comparison: they
     are consistent with this cause but not confirmed.
+
+## [2026-12-01] Four hospital processes: slot leases and aggregation windows in etcd (T5.3)
+
+**Decision:**
+- **The aggregation window is a control record** (`WindowRecord`, in both backends, shared contract
+  `tests/unit/control/window_contract.py`).
+  - `open_window` is create-only per parent, on the head. It pins the parent, one attempt per eligible
+    owner, the work budget, the floor and the deadline length. Opening it again with the same terms is
+    `ALREADY`: the record and the deadline stay as they were.
+  - `freeze_window` is create-only. It records how the window closed and the frozen cohort, which must
+    be exactly the window's pinned attempts admitted at that moment, in owner order.
+  - A publication on a windowed parent must consume exactly that cohort. Nothing more is admitted to a
+    frozen window (`SUPERSEDED`), though an identical redelivery still gets `ALREADY`.
+- **The deadline is the store's clock, never a process clock.**
+  - In etcd, `open_window` grants a lease with TTL = the deadline (rounded up to whole seconds and to
+    etcd's minimum) and binds a deadline key to it, in the same transaction as the window record.
+  - The deadline has passed once etcd has ended that lease: the key is gone, or the lease reports no
+    time left.
+  - `window_remaining` returns the lease's remaining TTL. A `deadline` or `below_floor` freeze commits
+    only if etcd says the lease has ended.
+  - In memory, the deadline is opening time plus the length, on the cluster's injected clock.
+  - **Recovering the deadline:** a coordinator, the first or a successor, never stores, sends or
+    compares a monotonic timestamp. `SyncBackboneFedAvg` asks the store whether the deadline has
+    passed before every offer and poll, and its own window object's deadline is infinite. A successor
+    therefore inherits the original deadline: about 5 s left of an 8 s window opened 3 s earlier, and
+    reopening does not reset it.
+- **Recovery from records** (`SyncBackboneFedAvg.recover`) rebuilds a window from the store alone:
+  - its terms;
+  - the accepted contributions (pinned attempts the store admitted, with their updates read back from
+    C4 by the admitted evidence digest);
+  - the frozen cohort, if one is recorded.
+
+  A frozen window publishes its recorded cohort, so the successor never re-decides which contributions
+  count. If another coordinator froze it first, a local closure adopts the stored cohort (`CONFLICT` →
+  adopt).
+- **The slot ledger on etcd** (`coordinator/control/etcd_slots.py`, `EtcdSlotLedger`) keeps T5.1's
+  rules across processes.
+  - `reserve` grants one etcd lease and, in one transaction, creates both slot keys bound to it if
+    both are absent; otherwise it revokes the grant and answers `BUSY`.
+  - The etcd lease id is the never-reused `lease_id`. Expiry is etcd deleting both keys at once.
+  - `check_lease` (the project owner's, unchanged) decides renew, release and complete on the stored
+    records. A write also requires etcd to still run the lease, then commits with both keys compared
+    as bound to it.
+  - `run_concurrently` takes any `SlotLedger`.
+- **Process layout** (`experiments/distributed/four_process/`):
+  - five etcd voters;
+  - four hospital processes, each with its own state directory (committed and staged private
+    checkpoints, optimizer state), its own certificate and mutual-TLS split-step port, and its own
+    store connection for outcomes, at one torch thread each;
+  - one coordinator process: leader fence, slot ledger, window, publication;
+  - the launcher: process start, clock calibration, traces, the same-work reference.
+
+  Coordinator-to-hospital calls use an authenticated loopback `multiprocessing.connection` harness
+  (one connection per calling thread). The data path is hospital-to-hospital gRPC over mutual TLS.
+- **Timing basis.** Every hospital records `time.monotonic()` in its own process. The launcher
+  calibrates each process before and after the run: it keeps the fastest of 40 round trips to the
+  remote clock, so `offset = remote − midpoint` holds within ±rtt/2. Times are comparable when every
+  offset is within its bound. That held in every run (offsets of a few µs within bounds of 20–70 µs),
+  so the overlap is computed on the shared clock and reported with the largest bound.
+- **Teardown revokes every namespace lease** (leader, window deadlines, slot reservations) on the
+  shared test cluster, extending the T5.2 fix.
+
+**Why:**
+- **"A replacement coordinator must be able to determine which contributions count from stored
+  records."** A cohort kept in memory dies with its coordinator. A recorded cohort plus "publish
+  exactly the frozen cohort" makes the successor's publication the same one the dead leader would have
+  made, and the merge is deterministic, so a replay is `ALREADY`.
+- **Freezing exactly the admitted pinned attempts** leaves the leader no choice to make wrongly, and
+  lets the store check the cohort with no extra state.
+- **A lease as the deadline.** It is the one clock all coordinators already trust (etcd's), it needs no
+  wall-clock synchronisation (which T5.5 across regions could not assume), and a successor reads the
+  time left instead of computing it from another process's timestamp.
+- **A lease per slot pair** gives "both or neither" and "expire together" from etcd itself, with no
+  client clock, as T5.1 planned.
+
+**Rejected alternatives:**
+- **Storing the deadline as a wall-clock time.** It needs synchronised clocks across hosts and
+  regions; on one host it would still be a second clock basis to trust.
+- **Storing the opening time from the coordinator's `time.monotonic()`.** Another process's monotonic
+  clock has an unrelated origin in general (it only coincides here on one Windows host).
+- **Keeping the window in memory and re-deriving the cohort after a takeover.** A successor could then
+  pick a different set than the one the dead leader had decided on.
+- **Fencing slot reservations with the leader fence.** Unchanged from T5.1: assignments are fenced, and
+  an orphaned reservation only holds capacity until its lease ends.
+- **The C5 single-host bridge** (all hospitals in one process). It cannot show separate processes.
+
+**Risks / edge cases found:**
+- **etcd lease granularity.** TTLs are whole seconds with a minimum (2 s here), and a deadline can end
+  up to about a second after its nominal length. etcd also renews leases when its own leader changes,
+  which can extend a deadline but never shorten it.
+- **A snapshot read every key under the namespace as JSON.** The slot ledger's first completion records
+  stored a bare contribution id and broke `snapshot()`. Completion records are JSON now.
+- **One host, one clock.** On Windows every process's `time.monotonic()` is QueryPerformanceCounter,
+  which the calibration confirms. Across hosts (T5.5) the same calibration gives offsets and bounds
+  but no shared basis; the overlap would then carry the larger bound.
+- **What runs in process 0.** The launcher computes the reference and acts as the successor
+  coordinator in the kill scenario. The successor is still a separate process from the killed leader,
+  and the hospitals stay in their own processes.
+- **Etcd load.** The coordinator asks etcd for the deadline before every offer and every 0.2 s while
+  waiting; fine for four owners, to be measured on WAN links (P5).

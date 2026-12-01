@@ -3,7 +3,8 @@
 `round_assignments` builds one assignment per task of a round, all from the current head, each at
 its owner's committed cursor and its task's learning rate. `run_concurrently`:
 
-1. reserves an owner slot and a provider slot for every assignment (`slots.MemorySlotLedger`). If any
+1. reserves an owner slot and a provider slot for every assignment (a `slots.SlotLedger`: in process
+   or on etcd). If any
    reservation is refused, the ones already granted are released and nothing runs;
 2. records the assignments in the control store under the leader's fence;
 3. runs one thread per attempt: the provider opens the attempt on its port, all attempts start their
@@ -23,7 +24,7 @@ import threading
 from dataclasses import dataclass
 
 from coordinator.control.records import AttemptRef
-from coordinator.control.slots import Lease, MemorySlotLedger, SlotResult, SlotVerdict
+from coordinator.control.slots import Lease, SlotLedger, SlotResult, SlotVerdict
 from coordinator.engine.manifest import Assignment
 from coordinator.policy.spec import PolicyError, require_batch_v2
 from coordinator.session.driver import SessionDriver, SessionError, logical_tasks
@@ -62,7 +63,7 @@ def round_assignments(driver: SessionDriver, round_number: int) -> list[Assignme
 
 def run_concurrently(
     driver: SessionDriver,
-    ledger: MemorySlotLedger,
+    ledger: SlotLedger,
     assignments: list[Assignment],
     ttl: float,
     start_together: bool = True,
@@ -108,7 +109,7 @@ def run_concurrently(
     return [outcomes[i] for i in range(len(assignments))]
 
 
-def _reserve_all(ledger: MemorySlotLedger, assignments: list[Assignment], ttl: float) -> list[Lease]:
+def _reserve_all(ledger: SlotLedger, assignments: list[Assignment], ttl: float) -> list[Lease]:
     leases: list[Lease] = []
     for assignment in assignments:
         result = ledger.reserve(assignment.contribution_id, assignment.owner_id, assignment.provider_id, ttl)

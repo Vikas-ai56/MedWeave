@@ -19,6 +19,7 @@ from coordinator.control.records import (
     Collection,
     CollectionStatus,
     VersionRecord,
+    WindowRecord,
 )
 from coordinator.engine.manifest import Assignment, Contribution, RunManifest
 
@@ -99,3 +100,21 @@ def encode_admitted(admitted: AdmittedContribution) -> bytes:
 def decode_admitted(raw: bytes) -> AdmittedContribution:
     data = decode(raw)
     return AdmittedContribution(Contribution.from_dict(data["contribution"]), _artifact(data["evidence"]))
+
+
+def encode_window(window: WindowRecord) -> bytes:
+    return encode(asdict(window))
+
+
+def decode_window(raw: bytes) -> WindowRecord:
+    data = decode(raw)
+    return WindowRecord(
+        run_id=data["run_id"],
+        parent_version=data["parent_version"],
+        eligible=tuple((owner, cid) for owner, cid in data["eligible"]),
+        work_budget=data["work_budget"],
+        floor=data["floor"],
+        deadline_seconds=data["deadline_seconds"],
+        closure=data["closure"],
+        frozen=tuple(data["frozen"]),
+    )

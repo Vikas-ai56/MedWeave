@@ -4,6 +4,7 @@ import pytest
 from collection_contract import CollectionContract
 from contract import HOSPITALS, ControlStoreContract
 from recovery_contract import RecoveryContract
+from window_contract import WindowContract
 
 from coordinator.control.memory import MemoryCluster
 
@@ -21,6 +22,12 @@ class TestInMemoryCollections(CollectionContract):
 
 
 class TestInMemoryRecoveryReads(RecoveryContract):
+    @pytest.fixture
+    def backend(self) -> MemoryCluster:
+        return MemoryCluster(frozenset(HOSPITALS))
+
+
+class TestInMemoryWindows(WindowContract):
     @pytest.fixture
     def backend(self) -> MemoryCluster:
         return MemoryCluster(frozenset(HOSPITALS))

@@ -2063,3 +2063,160 @@ G2 and G3 stay open.
 
 **Next:** T5.3, the localhost four-process concurrent run (the four-process overlap milestone). T5.5,
 AWS overlap, stays open.
+
+## 2026-12-01 — Four hospital processes on localhost: slot leases and aggregation windows in etcd (T5.3)
+
+**Done**
+- **Durable aggregation window** (both backends):
+  - `WindowRecord`; `open_window`, `freeze_window`, `window`, `window_remaining` on `ControlStore`;
+  - rules `check_open_window`, `check_freeze_window`, `window_cohort`; `check_publish` consumes exactly
+    the frozen cohort; `check_admit` refuses a frozen window;
+  - etcd: a window record, plus a deadline key bound to a lease granted for the deadline; the memory
+    cluster takes an injected clock.
+- `coordinator/control/etcd_slots.py`: `EtcdSlotLedger`; `slots.SlotLedger` protocol.
+- `SyncBackboneFedAvg.open` / `.recover`: the deadline is asked of the store; recovery is from records;
+  an `on_frozen` hook. `AggregationWindow.close_at_deadline`, `restore`, `adopt`.
+- `experiments/distributed/four_process/` (`common`, `bridge`, `hospital_main`, `coordinator_main`,
+  `harness`, `__main__`).
+- `tests/unit/conftest.py`: teardown revokes every lease of a namespace.
+- **Tests:**
+  - window contract × 2 backends (`window_contract.py`);
+  - etcd: natural deadline expiry, a second client reading the original deadline, and lease teardown;
+  - `test_etcd_slots.py` (6);
+  - `test_aggregation.py`: successor keeps the original deadline, delayed coordinator adopts the
+    recorded cohort;
+  - `test_four_process.py` (2).
+
+**Commands**
+- **Reproduce** (real PathMNIST partitions, seed 0; certificates from `make_certs.sh --site inst-1 ..
+  --site inst-4`):
+
+      MEDWEAVE_ETCD_BIN=<etcd.exe> venv/Scripts/python.exe -m experiments.distributed.four_process \
+        --data-dir .medweave_local/t21-data --certs .medweave_local/t53/certs \
+        --out .medweave_local/t53/run-<timestamp> --budget 32 --scenario both
+
+  The recorded run: `.medweave_local/t53/run-20261201T103016/`, holding `evidence.json` (the command,
+  layout, calibration, timeline, outcomes, reference), `overlap/trace/<site>.jsonl` and
+  `kill/trace/<site>.jsonl` (every hospital event with pid and time), the coordinator report
+  `*.report.jsonl`, and the per-process configs and logs. Exit status 0.
+- **Live tests:** `MEDWEAVE_ETCD_BIN=... venv/Scripts/python.exe -m pytest tests/unit/session/test_four_process.py -s`
+  (synthetic data, 4 batches).
+
+**Evidence: four-process overlap** (recorded run; real PathMNIST, 32 batches per owner, batch 4,
+batch-v2, one torch thread per hospital, sample-weighted policy, the T5.1 ring)
+- **Processes** (all distinct, 11):
+
+| Process | PID |
+|---|---|
+| Launcher | 119048 |
+| Coordinator | 121532 |
+| inst-1 | 120644 |
+| inst-2 | 119952 |
+| inst-3 | 120340 |
+| inst-4 | 120716 |
+| etcd voters | 119612, 120172, 120580, 119724, 120008 |
+
+  Each hospital's trace events carry only its own pid.
+- **Timing basis.** Every hospital process reports `time.monotonic()` as `QueryPerformanceCounter()`.
+  Calibration took the fastest of 40 round trips per process (offset / ±bound, in µs):
+
+| Hospital | Before | After |
+|---|---|---|
+| inst-1 | −0.9 / 65.0 | −1.7 / 40.1 |
+| inst-2 | 10.8 / 69.0 | −1.8 / 24.1 |
+| inst-3 | 0.6 / 25.5 | 0.0 / 32.1 |
+| inst-4 | −0.3 / 20.6 | 0.1 / 30.7 |
+
+  Every offset was within its bound, so the four processes share one clock basis to within 69 µs.
+- **Owner batch work and provider steps** (ms from the first owner's first batch; lease ids are etcd
+  lease ids):
+
+| Hospital | Owner batch work | Provider steps (first–last, count) | Owner-slot lease | Provider-slot lease (serving) |
+|---|---|---|---|---|
+| inst-1 | 5.9–1035.1 | 216.8–1062.9, 64 | …233630 | …233639 (r1-inst-4) |
+| inst-2 | 3.8–2534.4 | 215.2–1021.9, 64 | …233633 | …233630 (r1-inst-1) |
+| inst-3 | 0.0–1071.2 | 217.4–2521.0, 64 | …233636 | …233633 (r1-inst-2) |
+| inst-4 | 3.8–1074.8 | 216.2–1057.3, 64 | …233639 | …233636 (r1-inst-3) |
+
+  The lease ids in full are 2903592711706233630, 2903592711706233633, 2903592711706233636 and
+  2903592711706233639.
+  - **All four owners were in batch work together from 5.9 ms to 1035.1 ms: 1029.1 ms (±0.07 ms).**
+  - Each site served one attempt with all 64 steps while training its own.
+  - inst-2 finished last because its provider, inst-3, served its last steps late (2521.0 ms).
+- **Same-work reference.** Each attempt was trained alone in the launcher at one thread from v0, and
+  merged with T2.1's sample-weighted delta average (128 samples each, weights 0.25).
+  - The window closed `COMPLETE` and published v1.
+  - The merged Backbone (`7676858683fe…`) equals the reference.
+  - Every private checkpoint equals its reference (inst-1 `85e45f7f0175…`, inst-2 `e76fab94853e…`,
+    inst-3 `a98d80fa0746…`, inst-4 `c69a86f00bf4…`).
+  - Every cursor is 32.
+- The live test repeated this on synthetic data (4 batches): 137.7 ms all-four overlap, offsets ≤ 1.6 µs
+  within bounds of 19.7–32.9 µs, every match true.
+
+**Evidence: coordinator death between freeze and publication** (recorded run; floor 3, deadline 15 s,
+inst-4's reply withheld)
+- The window opened before training. The coordinator offered inst-1, inst-2 and inst-3, waited for etcd
+  to end the deadline lease, and froze `deadline` with those three. Its `on_frozen` barrier then
+  reported and blocked, before any merge or publication, and the launcher killed it (pid 123632,
+  `Popen.kill`). Nothing was published at that point (head v0).
+- The leader lease lapsed after 3.27 s. inst-1 took a fresh fence (epoch 2, old epoch 1), and
+  `SyncBackboneFedAvg.recover` read the window back from etcd. It is identical to what the dead leader
+  reported: parent 0, the same four pinned attempts, closure `deadline`, frozen
+  `r1-inst-1/1, r1-inst-2/1, r1-inst-3/1`.
+- The successor published v1 once, consuming exactly that cohort, with inst-4 excluded and aborted.
+- **Late contribution:** inst-4's update, fetched from its provider process, was `LATE` ("window
+  published (deadline)"), with the control-store snapshot unchanged.
+- **Replay:** a second `recover(...).close_if_due()` ended `PUBLISHED` on the same version, and a
+  direct re-publish of the head's publication was `ALREADY`. The store was unchanged both times.
+- **Result:** versions are exactly [0, 1]. Cursors are inst-1..3 = 32 (one advance each) and inst-4 = 0.
+  Settlement promoted inst-1..3 and discarded inst-4. The merged Backbone (`e279ae30c687…`) and the
+  three private checkpoints equal the same-work reference of those three. inst-4 has no committed
+  checkpoint.
+- **The deadline without a freeze before death:**
+  - memory store: a successor 40 s into a 60 s window reads 20 s left; reopening leaves it at 20 s; it
+    publishes the three accepted contributions at the original deadline under its own fence;
+  - etcd: a second client reads about 5 s left of an 8 s deadline opened 3 s earlier, and reopening is
+    `ALREADY`.
+
+**Found on the way**
+- The slot ledger's completion records were not JSON, so `snapshot()` of the namespace failed. They
+  are JSON now.
+- etcd reports an ended lease as TTL 0 slightly before it deletes the key, so a freeze read "time left
+  0" while the key still existed. "Passed" now means the lease has ended, which cannot be undone.
+- The first focused live run (`.medweave_local/logs/focused-t5.3-20261201T103122.log`: 254 passed, 1
+  error, exit status 1) errored at setup of
+  `test_four_process.py::test_a_successor_publishes_the_frozen_cohort_once_after_the_coordinator_dies_before_publication`:
+  a `PermissionError` reading `ready/inst-2.json`. On Windows the launcher opened the file at the instant
+  the hospital renamed it into place. The launcher now retries the read until it gives a whole record.
+  The traceback is kept in `.medweave_local/logs/t53-focused-error.txt`.
+- The CLI's first two attempts failed before starting anything (output directory not created; relative
+  paths), leaving `.medweave_local/t53/run-20261201T102929*` and `run-20261201T102950*`. An automated
+  safety check blocked removing them, so they are still there.
+
+**Not shown:** AWS overlap (T5.5), speedup, a deadline across an etcd leader change, cross-host clock
+bases, provider replacement inside a window (G4), and a coordinator killed while it is still admitting.
+
+**Tests**
+- Focused live (control, policy, session) with `MEDWEAVE_ETCD_BIN` set, after that fix: **255 passed, exit
+  status 0** (`.medweave_local/logs/focused-t5.3-20261201T103525.log`; its four-process overlap on
+  synthetic data was 119.9 ms).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: **877 passed, 0 failed, 0 skipped, exit status 0** in 6 min 34 s
+  (`.medweave_local/logs/full-suite-t5.3-20261201T103928.log`, complete output and exit status). The 5
+  warnings are third-party deprecations.
+- Ruff is clean on all 25 changed Python files.
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, live artifact durability, the four-hospital
+  + witness boot.
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+- C6's intermittent failures: consistent with the lease leak, not confirmed.
+
+G2 and G3 stay open.
+
+**Next:** T5.4, the second model adapter and incompatible-contribution rejection. T5.5, the AWS overlap
+run, stays open.

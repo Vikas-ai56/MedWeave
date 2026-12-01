@@ -16,8 +16,9 @@ slots are freed). An attempt whose completion is refused must not be offered for
 session also aborts it in the control store.
 
 The ledger reads time from an injected clock, so expiry is tested without waiting. This in-process
-ledger is the reference for T5.1. A cross-process ledger (T5.3) maps naturally onto etcd: both slot
-keys put in one transaction, bound to one etcd lease, created only if absent; expiry deletes them.
+ledger is the reference for T5.1; `etcd_slots.EtcdSlotLedger` is the cross-process ledger (T5.3) with
+the same rules: both slot keys in one transaction, bound to one etcd lease, created only if absent;
+expiry deletes them.
 """
 
 import itertools
@@ -26,6 +27,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from typing import Protocol
 
 Clock = Callable[[], float]
 
@@ -87,6 +89,22 @@ class SlotResult:
     lease: Lease | None = None
     checks: tuple[LeaseCheck, ...] = ()  # per slot, for refused operations
     reason: str = ""
+
+
+class SlotLedger(Protocol):
+    """What a session needs from a slot ledger: in process (`MemorySlotLedger`) or on etcd (`etcd_slots`)."""
+
+    def reserve(self, contribution_id: str, owner_id: str, provider_id: str, ttl: float) -> SlotResult: ...
+
+    def renew(self, lease: Lease, ttl: float) -> SlotResult: ...
+
+    def release(self, lease: Lease) -> SlotResult: ...
+
+    def complete(self, lease: Lease) -> SlotResult: ...
+
+    def holder(self, slot: Slot) -> Lease | None: ...
+
+    def live(self) -> dict[Slot, Lease]: ...
 
 
 class MemorySlotLedger:

@@ -255,6 +255,16 @@ Member 2's coordination track (T4.1), behind the Phase 4 proposal; the Flower pa
   admitted contribution names it; admission and publication refuse a condemned or collected digest
   until it is replicated again and `rearm`ed with the collection count observed. Shared suite:
   `tests/unit/control/collection_contract.py`.
+- Aggregation windows (T5.3): `open_window(fence, WindowRecord)` is create-only per parent on the head
+  (parent, one pinned attempt per eligible owner, budget, floor, deadline length; reopening identical
+  terms is `ALREADY`). `freeze_window(fence, run, parent, closure, frozen)` is create-only and `frozen`
+  must be exactly the pinned attempts admitted then, in owner order. A publication on a windowed
+  parent consumes exactly the frozen cohort; a frozen window admits nothing more. The deadline runs
+  on the store's clock (etcd: a lease); `window_remaining` gives the seconds left, never a client
+  timestamp. Shared suite: `tests/unit/control/window_contract.py`.
+- Slot ledger on etcd (T5.3, `etcd_slots.EtcdSlotLedger`): both slot keys of an assignment in one
+  transaction, bound to one etcd lease, created only if absent; the etcd lease id is the `lease_id`;
+  `check_lease` decides renew / release / complete. Every value under the namespace is JSON.
 - Source: `coordinator/control/`; contract tests: `tests/unit/control/contract.py`.
 
 ## 14. Shared artifact store (distributed path)

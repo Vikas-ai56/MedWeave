@@ -5,18 +5,17 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**T5.3** — localhost four-process concurrent run (the four-process overlap milestone):
-- four hospital processes plus a coordinator process on one machine, each owner and provider in its own
-  process, trained concurrently from one parent under reserved slot pairs;
-- the cross-process slot ledger on etcd (both slot keys in one transaction, bound to one etcd lease,
-  created only if absent; DECISIONS T5.1), and a durable record of the aggregation window;
-- an overlap timeline from per-process monotonic events, aligned and reported with its uncertainty;
-- the merged version published by `SyncBackboneFedAvg` and equal to its in-process reference.
-- exit: overlap evidence across processes.
+**T5.4** — second model adapter and incompatible-contribution rejection:
+- a second model preset (adapter) with its own manifest identity, run end to end in its own job;
+- a contribution, window or publication whose adapter, tensor schema or manifest does not match the
+  run is refused before anything is merged;
+- exit: two presets end to end, and incompatible contributions rejected.
 
-T5.1 and T5.2 are done, as in-process G3 evidence only: four owners overlapped under reserved slot
-pairs (T5.1), and their same-base updates merge into one version per window (T5.2). Four-process
-overlap (T5.3) and AWS overlap (T5.5) stay open.
+T5.1–T5.3 are done. Four owners overlapped in process (T5.1), and their same-base updates merge into
+one version per window (T5.2). In four separate hospital processes plus a coordinator process, they
+overlapped for 1029.1 ms (±0.07 ms) on real PathMNIST, with the window and slot leases in etcd and a
+successor publishing the frozen cohort after the coordinator died (T5.3). These are local results. AWS
+overlap (T5.5) is the G3 gate run and stays open.
 
 C5 and C6 are done. Locally evidenced for G2:
 - the short session;
@@ -40,7 +39,7 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 | G0 | Suite and short Flower smoke pass on this branch; baseline manifest and C1 reproduction recorded; regions, budget and witness-leadership choice confirmed | doing |
 | G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | doing: loopback parity (T3.5), duplicate / out-of-order / drop / delay evidence (T3.2, T3.3, T3.6) and the localhost transport baseline (T3.7) done; two-region smoke and regional measurements pending (need AWS) |
 | G2 | Five-member local cluster runs a short session and survives leader death before and after commit; one model transition; no owner checkpoint ahead of the outcome; four sites + witness boot from repeatable deployment | doing: local session, coordinator death before and after commit (process kill), one transition and no owner checkpoint ahead evidenced (T4.2, C5); restore from a real snapshot into a fresh generation (C6); repeatable four-hospital + witness boot (AWS), Compose harness and coordinator death with voter loss open |
-| G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | doing: four owners overlapped in process with per-site capacity held and every attempt equal to its isolated reference (T5.1); their same-base updates merge into one traceable version per window, independent of delivery order (T5.2); four-process overlap (T5.3), second adapter (T5.4) and the AWS run (T5.5) open |
+| G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | doing: four owners overlapped in process with per-site capacity held and every attempt equal to its isolated reference (T5.1); their same-base updates merge into one traceable version per window, independent of delivery order (T5.2); four hospital processes overlapped locally for 1029.1 ms with the window and slot leases in etcd, matched the same-work reference, and recovered a frozen cohort after coordinator death (T5.3); second adapter (T5.4) and the AWS run (T5.5) open |
 | G4 | Partition, region loss, retry, replacement, catch-up evidence; adaptive budgets and drift/normalization measured; winning config frozen | todo |
 | G5 | Release hand-off; final fault and scaling campaign; eight-dimension report with cost, limitations, runbook | todo |
 
@@ -106,7 +105,7 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 |---|---|---|---|---|
 | T5.1 | Owner / provider slot reservation with a common lease | done | this commit | in process, one monotonic clock, ring inst-1→2→3→4→1 over loopback mutual TLS, 4 batches per owner: all four owners in batch work together for 208.2 ms (latest start before earliest finish); every owner completed and its lease completed; each site provided for one attempt (8 steps) while training its own; every ledger sample held at most one lease per slot, all 8 slots by 4 leases while running; a fifth reservation `BUSY`; every attempt's private state and update equal its isolated reference. Expiry race (fake clock): the expired attempt's renew / release / complete refused (superseded), it could not collect the update or publish, ledger and store unchanged, the successor published. The full suite exposed a random-stream race (a DataLoader's base-seed draw changing another owner's seeded construction); fixed for batch-v2, regression-tested, 0/80 failing trials after (17/100 before). `check_lease` written by the project owner. Full suite with live etcd: 783 passed, 0 skipped, exit 0 (log in WORKLOG). |
 | T5.2 | Per-run policy interface and synchronous Backbone FedAvg | done | this commit | per-run policy key pinned in the manifest (`sync-backbone-fedavg:weights=samples,floor,deadline`; batch-v2 required); one window per parent pins parent, eligible attempts, budget, floor and deadline, freezes accepted ids before reducing and publishes at most once; T2.1 float64 delta merge in sorted owner order, schema-checked, non-floating tensors kept only if every update agrees. Hand-calculated unequal samples (10/30/20/40): weights 0.1/0.3/0.2/0.4, merge [1.4, 1.1] (equal-owner would give [2.0, 0.5]). T5.1 ring, four concurrent owners: 24 delivery orders give one identical publication, one v0→v1 transition, bit-equal to T2.1's averaging; one cursor advance per owner; each owner promoted its own Head/Tail. Deadline (fake clock) with 3 of 4: v2 from three, excluded owner's cursor and committed checkpoint unchanged, its late reply `LATE`; below the floor nothing published, all attempts aborted. Identical redelivery `ALREADY` (recorded outcome), conflict / second attempt never counted, stale-parent publish `PARENT_MOVED` with the head unchanged. Weights written by the project owner. The full suite also exposed a test-fixture lease leak (a closed etcd store's leader lease expiring inside a later test); the fixture now revokes it at teardown, regression-tested. Full suite with live etcd: 840 passed, 0 skipped, exit 0 (log in WORKLOG). |
-| T5.3 | Localhost four-process concurrent run | todo | | |
+| T5.3 | Localhost four-process concurrent run | done | this commit | four hospital processes plus a coordinator process and five etcd voters (11 distinct pids); aggregation window durable in the control store (pinned terms, store-clock deadline as an etcd lease, frozen cohort the publication must consume) and the slot ledger on etcd (one lease per pair, T5.1 rules); clocks calibrated before and after (QueryPerformanceCounter, offsets within ±69 µs); real PathMNIST, 32 batches per owner: all four owners in batch work together for 1029.1 ms, each site serving 64 provider steps, merged Backbone, every private checkpoint and cursor equal to the same-work reference. Coordinator killed after freezing a deadline cohort and before publication: successor (fresh fence, epoch 2) read the exact frozen ids and parent from etcd and published v1 once; late contribution `LATE`, replay `ALREADY`, store unchanged, versions [0, 1], one cursor advance each, excluded owner untouched. Command and traces in WORKLOG. Full suite with live etcd: 877 passed, 0 skipped, exit 0; focused live 255 passed (logs in WORKLOG). |
 | T5.4 | Second model adapter and incompatible-contribution rejection | todo | | |
 | T5.5 | Four-region AWS run | todo | | |
 
@@ -141,7 +140,8 @@ final report. Broken into items when G3 is in progress.
   `run_concurrently` and every synchronous-averaging run refuse round-v1.
 - T5.2 pins a run's aggregation policy in the existing `RunManifest.aggregation_policy` string
   (`sync-backbone-fedavg:weights=samples,floor=<n>,deadline=<s>`); part of the T1.3 record contract under
-  T0.5 review. Weights by samples (project owner's choice). The window lives in the leader's memory until T5.3.
+  T0.5 review. Weights by samples (project owner's choice). Since T5.3 the window is a control record
+  (`open_window` / `freeze_window`), also part of the §13 contract under T0.5 review.
 - The T1.3 records are a cross-member contract; add them to `docs/shared_interfaces.md` once T0.5 is
   approved (that document asks for agreement before shared contracts change).
 - T1.1 changed Member 1's `coordinator/flower_app/` (`client_app.py`, `protocol.py`). Done on Member 2's
