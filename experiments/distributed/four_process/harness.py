@@ -33,6 +33,7 @@ from coordinator.engine.adapters import DEFAULT_ADAPTER, ModelAdapter
 from coordinator.engine.fingerprint import fingerprint, institution_state
 from coordinator.engine.handlers import Site, load_institution, owner_batches
 from coordinator.engine.manifest import Assignment
+from coordinator.engine.turn import RunSettings
 from coordinator.session.aggregation import SyncBackboneFedAvg
 from coordinator.session.driver import SessionDriver
 from coordinator.session.hospital import OwnerResult
@@ -200,7 +201,8 @@ def timeline(events: list[dict], leases: dict[str, int]) -> dict:
     return {"hospitals": by_site, "latest_start_ms": ms(latest_start), "earliest_finish_ms": ms(earliest_finish), "all_four_overlap_ms": round((earliest_finish - latest_start) * 1000, 1)}
 
 
-def reference(data_dir: Path, scratch: Path, assignments: Sequence[Assignment], parent: dict, threads: int, model: SplitModelConfig) -> dict:
+def reference(data_dir: Path, scratch: Path, assignments: Sequence[Assignment], parent: dict, threads: int, model: SplitModelConfig,
+              settings: RunSettings = SETTINGS) -> dict:
     """Each assignment trained alone in this process from `parent` with preset `model`, and their sample-weighted merge."""
     previous = torch.get_num_threads()
     torch.set_num_threads(threads)
@@ -208,11 +210,11 @@ def reference(data_dir: Path, scratch: Path, assignments: Sequence[Assignment], 
         trained = {}
         for assignment in assignments:
             site = Site(assignment.owner_id, scratch / assignment.contribution_id.replace("/", "_"), data_dir)
-            institution = load_institution(site, SETTINGS, assignment.learning_rate, model)
-            peer = ComputePeer(model, SETTINGS.optimizer_at(assignment.learning_rate))
+            institution = load_institution(site, settings, assignment.learning_rate, model)
+            peer = ComputePeer(model, settings.optimizer_at(assignment.learning_rate))
             peer.load_backbone(parent, assignment.base_version)
-            noise = GaussianActivationNoise(SETTINGS.noise_std, derive_seed(SETTINGS.noise_seed, assignment.owner_id, assignment.round_number))
-            summary = train_batches(institution, peer, owner_batches(site, SETTINGS, assignment.as_turn(30.0), institution), perturb=noise)
+            noise = GaussianActivationNoise(settings.noise_std, derive_seed(settings.noise_seed, assignment.owner_id, assignment.round_number))
+            summary = train_batches(institution, peer, owner_batches(site, settings, assignment.as_turn(30.0), institution), perturb=noise)
             trained[assignment.owner_id] = (fingerprint(institution_state(institution)), peer.backbone_update().state_dict, summary.num_samples)
     finally:
         torch.set_num_threads(previous)

@@ -27,9 +27,8 @@ from coordinator.control.etcd_slots import EtcdSlotLedger
 from coordinator.control.etcd_store import EtcdControlStore
 from coordinator.control.records import WindowRecord
 from coordinator.engine.adapters import resolve
-from coordinator.session.aggregation import SyncBackboneFedAvg
-from coordinator.session.concurrent import round_assignments, run_concurrently
 from coordinator.session.driver import SessionDriver
+from coordinator.session.round import run_round
 from experiments.distributed.four_process.bridge import RemoteHospital
 from experiments.distributed.four_process.common import (
     HOSPITALS,
@@ -65,39 +64,13 @@ def main(config_path: str) -> None:
     driver = SessionDriver(plan(config["budget"]), manifest(config["floor"], config["deadline"], adapter), store, fence, artifacts(root / "regions"), hospitals)
     driver.open()
     report("manifest", adapter=driver.manifest.adapter, adapter_version=driver.manifest.adapter_version, manifest_id=driver.manifest.manifest_id)
-    assignments = round_assignments(driver, 1)
+    ledger = EtcdSlotLedger(config["endpoint"], config["namespace"])
 
     def at_barrier(record: WindowRecord) -> None:
-        report("frozen", window=asdict(record))
         if config.get("barrier") == "frozen":
             threading.Event().wait()  # blocked after the freeze committed, before any merge or publication
 
-    window = SyncBackboneFedAvg.open(driver, assignments, on_frozen=at_barrier)
-    report("window-opened", window=asdict(window.record), remaining=window.remaining)
-
-    ledger = EtcdSlotLedger(config["endpoint"], config["namespace"])
-    attempts = run_concurrently(driver, ledger, assignments, ttl=config["slot_ttl"])
-    report("trained", attempts=[
-        {
-            "contribution": a.assignment.contribution_id, "owner": a.assignment.owner_id, "provider": a.assignment.provider_id,
-            "lease_id": a.lease.lease_id, "completion": None if a.completion is None else str(a.completion.verdict), "error": a.error,
-            "assignment": a.assignment.to_dict(), "private_digest": None if a.result is None else a.result.private_digest,
-            "summary": None if a.result is None else asdict(a.result.summary),
-        }
-        for a in attempts
-    ])  # fmt: skip
-
-    for attempt in sorted(attempts, key=lambda a: a.assignment.owner_id):
-        if attempt.assignment.owner_id in config.get("withhold", []) or not attempt.completed:
-            continue
-        offered = window.offer(attempt.assignment, attempt.result, attempt.payload)
-        report("offered", contribution=attempt.assignment.contribution_id, verdict=str(offered.verdict), reason=offered.reason)
-    while (outcome := window.close_if_due()) is None:
-        time.sleep(0.2)
-    report("outcome", state=str(outcome.state), closure=outcome.closure, included=list(outcome.included), excluded=list(outcome.excluded),
-           version=None if outcome.version is None else outcome.version.version, weights=outcome.weights, detail=outcome.detail)  # fmt: skip
-    settled = {site: hospital.reconcile() for site, hospital in hospitals.items()}
-    report("settled", settled=settled)
+    run_round(driver, ledger, report, slot_ttl=config["slot_ttl"], withhold=config.get("withhold", []), on_frozen=at_barrier)
     report("done")
 
 

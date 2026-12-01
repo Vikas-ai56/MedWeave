@@ -1701,3 +1701,76 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   old manifests would resolve to a different model. Unknown ids or versions are refused.
 - **`path_cnn_v2_config` and the adapter ids are part of the T1.3 manifest contract** under T0.5
   review. They are not yet in `docs/shared_interfaces.md`.
+
+## [2026-12-01] Cross-host path through site agents; etcd on its own PKI; one OpenTofu root per stage (T5.5 readiness)
+
+**Decision:**
+- **Coordinator-to-hospital calls go through a site agent** (`coordinator/agent`). It is a unary gRPC
+  service over the site's mutual-TLS certificate, with a length-prefixed JSON header and raw bytes; nothing
+  is pickled. Callers:
+  - `Provide` and `Own`: the **live leader** only (`ControlStore.leader`), and only for the assignment the
+    store recorded for that attempt, still `open`, under the leader's current epoch;
+  - `DeliverUpdate`, `RegionPut` and `RegionDelete`: the live leader;
+  - reads (`RegionGet`, `RegionList`, `Clock`, `Describe`, `Reconcile`, digests, layer layout, audit): any
+    hospital.
+  Region keys must stay under `runs/`.
+- **Shared-artifact regions are reached through their hospital's agent** (`RemoteRegionStore`), backed by
+  the site's `region/` directory locally or its regional S3 bucket on AWS (C4 `S3RegionStore`). A remote
+  region's `location()` is `agent://<hospital>`: every call is verified against that hospital's
+  certificate, and the name needs no call while hospitals are still starting.
+- **etcd uses mutual TLS on client and peer URLs with its own CA** (`infra/pki/make_etcd_certs.sh`,
+  `coordinator/control/etcd_tls.py`). Hospitals hold a client pair; every voter, the witness included,
+  holds a member pair. A split-step certificate cannot open etcd, and the witness's certificate cannot
+  open an agent.
+- **`Hospital(listen=, advertise=)`**: the split-step port binds the given address and advertises the
+  host's private address. The default remains `127.0.0.1`.
+- **The two-region smoke is the data path only** (`experiments/distributed/remote_turn.py`): one owner
+  turn from a deterministic genesis, compared with the in-process reference. It has no publication,
+  because two regions cannot meet the three-region rule.
+- **The four-owner overlap across hosts is reported as a lower bound** (`overlap_bound.py`): each host's
+  offset range comes from round-trip calibrations every 10 s, widened by a stated slew (chrony
+  `maxslewrate 500`). Calibrations that contradict the slew void the bound.
+- **One OpenTofu root** (`infra/tofu/deployment`): a site catalog and `smoke-2r` / `full-4r` var files,
+  providers `for_each` over the whole catalog, every resource tagged with the run, stage, owner and expiry.
+  Egress goes through an internet gateway with a public IPv4 per instance and no inbound rule; access is
+  SSM only.
+
+**Why:**
+- **The T5.3 bridge cannot cross hosts safely.** It unpickles whatever arrives on a loopback socket, and
+  its authkey travels through a shared directory. mTLS with the deployment's certificates gives each
+  call a verified caller. Binding `Provide`/`Own` to the recorded assignment and the live epoch implements
+  "workers use the authoritative record before changing externally visible state": a stale leader, a
+  replayed message or a forged budget cannot start work.
+- **JSON frames instead of new protobuf messages:** no codegen step or new pinned stubs for a small
+  control surface. Tensors still travel in the typed split-step contract (T3.1).
+- **A separate etcd PKI** keeps the witness's credentials useless anywhere but etcd's peer and client
+  ports, and keeps hospital split-step keys out of the control plane.
+- **Data path first.** It isolates network, TLS and placement from durability, which needs three regions
+  by design.
+- **A lower bound** is the only overlap claim that survives clock uncertainty across regions; a point
+  estimate could report overlap that never happened.
+- **Egress through an IGW with public IPv4 and no inbound rule** costs about $0.005/h per address. The
+  alternatives are a NAT gateway (hourly per region plus per-GB) or three interface endpoints per region,
+  either of which would dominate a one-hour smoke.
+
+**Rejected alternatives:**
+- **Hospitals pulling assignments from etcd.** It would need a new dispatch protocol, and the driver's
+  semantics (reassignment, lost sites) are proven with push calls.
+- **Exposing the T5.3 bridge over TLS.** Pickle stays unsafe even behind TLS.
+- **One CA for split-step and etcd**, which would give every credential every door.
+- **Private DNS zones for names.** Peers verify the site id in the certificate, not the address.
+- **One root per stage.** Two copies of the topology would drift apart.
+- **A NAT gateway or interface endpoints for the smoke.** See Why.
+
+**Risks / edge cases found:**
+- **etcd peer client-cert auth checks the dialling member's source address.** On one machine every member
+  dials from `127.0.0.1`, so local member certificates also name it. On AWS a member dials from its own
+  private address.
+- **Provider `for_each` and module `for_each` over the same set** let shrinking `sites` remove a provider
+  with the resources it must destroy (OpenTofu warned). Providers now iterate over the whole catalog.
+- **`CLOCK_MONOTONIC` is slewed by NTP**, and chrony can adjust faster than 500 ppm unless configured. The
+  slew is a stated, configured assumption, checked against the calibrations.
+- **The S3-backed region on AWS has run only against the C4 offline double** (boto3 is not installed
+  here). It is untested live until the smoke or the four-region run.
+- **The account-wide budget counts all of the account's spend.** It is a lagging backstop; expiry and
+  teardown are the controls.

@@ -81,12 +81,17 @@ class Hospital:
         policy: RetryPolicy,
         events: Events | None = None,
         manifests: Manifests | None = None,
+        listen: str = "127.0.0.1:0",
+        advertise: str | None = None,
     ) -> None:
+        """`listen` is the split-step port's bind address (`host:port`, port 0 for any); `advertise` is the
+        host other sites dial, by default the bind host. Peers check the certificate's site id, not the address."""
         if tls.site_id != site.institution_id:
             raise ValueError(f"certificate is for {tls.site_id}, the site is {site.institution_id}")
         self.site, self.tls, self.settings, self.artifacts, self.policy = site, tls, settings, artifacts, policy
         self.events = events or (lambda point, assignment, value: None)
         self.manifests = manifests
+        self.listen, self.advertise = listen, advertise or listen.rsplit(":", 1)[0]
         self._runs: dict[str, RunManifest] = {}
         self.schema = StepSchema(settings.batch_size, MODEL_CONFIG.head_output_shape, MODEL_CONFIG.backbone_output_shape)
         self.provider = SplitStepPeer(site_id=site.institution_id)
@@ -102,12 +107,12 @@ class Hospital:
 
     @property
     def address(self) -> str:
-        return f"127.0.0.1:{self.port}"
+        return f"{self.advertise}:{self.port}"
 
     def restore(self) -> None:
         """Reachable again: serve split steps on a fresh port."""
         if self._server is None:
-            self._server, self.port = start_server(self.provider, tls=self.tls)
+            self._server, self.port = start_server(self.provider, address=self.listen, tls=self.tls)
         self.up = True
 
     def lose(self) -> None:

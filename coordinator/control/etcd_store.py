@@ -42,6 +42,7 @@ import grpc
 
 from coordinator.control import codec, rules
 from coordinator.control import fence as fencing
+from coordinator.control.etcd_tls import EtcdTLS, etcd_channel
 from coordinator.control.etcdpb import rpc_pb2 as rpc
 from coordinator.control.etcdpb import rpc_pb2_grpc
 from coordinator.control.fence import Fence, FenceCheck
@@ -118,10 +119,11 @@ class EtcdControlStore:
         generation: str = "g1",
         lease_ttl: int = LEASE_TTL,
         timeout: float = 5.0,
+        tls: EtcdTLS | None = None,
     ) -> None:
         self.hospitals, self.generation, self.lease_ttl, self.timeout = frozenset(hospitals), generation, lease_ttl, timeout
         self.prefix = f"/medweave/{namespace}/".encode()
-        self._channel = grpc.insecure_channel(endpoint)
+        self._channel = etcd_channel(endpoint, tls)
         self._kv = rpc_pb2_grpc.KVStub(self._channel)
         self._lease = rpc_pb2_grpc.LeaseStub(self._channel)
         self._keeper: _Keeper | None = None

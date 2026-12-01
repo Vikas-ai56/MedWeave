@@ -1,0 +1,15 @@
+#!/bin/bash
+# First boot of a MedWeave ${role} host (${site}). Installs the runtime only; it starts nothing. The operator
+# runs each step through SSM (docs/distributed/aws-readiness.md), so every command is in the SSM history.
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive
+apt-get update -q
+apt-get install -y -q python3-venv python3-pip unzip jq iputils-ping
+snap install aws-cli --classic
+install -d -m 0750 /opt/medweave
+%{ if role == "hospital" ~}
+# The bundle (source archive at the pinned commit, this site's certificate pair and shard) is copied from
+# this site's private bucket by the operator's first SSM step, after verifying its SHA-256 listing:
+#   aws s3 cp s3://${private_bucket}/bootstrap/ /opt/medweave/bootstrap/ --recursive
+%{ endif ~}
+echo "medweave ${role} ${site} bootstrap done" > /opt/medweave/bootstrap.done

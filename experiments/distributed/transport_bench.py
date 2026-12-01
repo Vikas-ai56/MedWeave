@@ -147,7 +147,7 @@ def state_fingerprints(institution: Institution, peer: ComputePeer) -> dict[str,
 class OwnerClock:
     """Times Forward and Backward at the owner's boundaries by wrapping the noise and two owner methods."""
 
-    def __init__(self, record: PathRun, institution: Institution, noise: GaussianActivationNoise, peer: ComputePeer) -> None:
+    def __init__(self, record: PathRun, institution: Institution, noise: GaussianActivationNoise, peer: ComputePeer | None) -> None:
         self.record, self._forward_start, self._backward_start = record, 0.0, 0.0
         record.threads = {"owner": [], "provider": []}
         tail_step, head_backward = institution.tail_step, institution.head_backward
@@ -164,6 +164,9 @@ class OwnerClock:
             return head_backward(*args)
 
         institution.tail_step, institution.head_backward = timed_tail_step, timed_head_backward
+        self.noise = noise
+        if peer is None:  # the provider runs in another process (remote_turn)
+            return
         forward = peer.forward
 
         def observed_forward(*args):
@@ -171,7 +174,6 @@ class OwnerClock:
             return forward(*args)
 
         peer.forward = observed_forward
-        self.noise = noise
 
     def __call__(self, activations: torch.Tensor) -> torch.Tensor:
         noisy = self.noise(activations)

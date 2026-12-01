@@ -13,6 +13,7 @@ Working area for the phase 4 distributed training track. Read in this order:
 | [../DECISIONS.md](../DECISIONS.md) | Decision log. Every distributed design choice gets an entry here. |
 | [spec-phase4-proposal.md](spec-phase4-proposal.md) | **Proposed** SPEC amendment and approval checklist for all four members. |
 | [baseline.md](baseline.md) | Pinned reference: revision, data hash, settings, test count, smoke-run result. |
+| [aws-readiness.md](aws-readiness.md) | T5.5 readiness: P1–P6 status, the cross-host path, the regional evidence, and the request for the first billable stage. |
 
 ## Working rules
 

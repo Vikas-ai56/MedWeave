@@ -2358,3 +2358,155 @@ G2 and G3 stay open.
 
 **Next:** T5.5, the four-region AWS overlap run. It needs explicit spend authorization before any
 `tofu apply` or resource creation.
+
+## 2026-12-01 — T5.5 readiness: the cross-host path, the deployment, the regional evidence, T0.8 closed
+
+Scope: local preparation and non-billable, read-only preflight only. **Nothing was provisioned, nothing
+was spent, nothing was pushed.** This machine has no AWS profile or credentials (`~/.aws` holds only an
+empty SSO cache) and boto3 is not installed, so no account-specific call ran. The full record, including
+the first billable request, is in `docs/distributed/aws-readiness.md`.
+
+**Done**
+- **Cross-host path** (`coordinator/agent/`):
+  - `SiteAgent` / `serve_agent`: mutual-TLS gRPC with JSON-header frames and no pickle. `Provide`/`Own` are
+    taken only from the live leader, for the recorded `open` assignment of its epoch; updates and region
+    writes come from the leader only; reads come from any hospital.
+  - `RemoteSite` and `RemoteRegionStore`.
+  - `Deployment` / `Host` records.
+  - `site_main` (one hospital host, its region as a directory or its S3 bucket).
+  - `coordinator_main` (on the leader's host).
+  - `FileAudit`.
+- **etcd over mutual TLS:** `EtcdTLS` / `etcd_channel` for `EtcdControlStore` and `EtcdSlotLedger`
+  (plaintext stays the default for the local harnesses), and `infra/pki/make_etcd_certs.sh`, a separate CA.
+- **Smaller changes:**
+  - `Hospital(listen=, advertise=)`;
+  - `coordinator/session/round.py`, one round shared by the T5.3 harness (refactored onto it) and the
+    cross-host coordinator;
+  - `four_process.harness.reference(settings=)`;
+  - `transport_bench.OwnerClock` works without a local peer.
+- **Two-region smoke:** `experiments/distributed/remote_turn.py` (provide / own / compare / local) and
+  `site_bundle.py`.
+- **Cross-host rehearsal:** `experiments/distributed/cross_host/` (`etcd_tls.py`, `launcher.py`,
+  `__main__.py`).
+- **Overlap bound and AWS checks:** `overlap_bound.py` (with `check_slew`); `aws_preflight.py` (P1) and
+  `aws_inventory.py` (P2), both read-only with injected clients.
+- **OpenTofu:** `infra/tofu/modules/{region,node,peering,budget}`, `infra/tofu/deployment` (`smoke-2r`,
+  `full-4r`), `.gitignore`, and a provider lock.
+- **Tests:**
+  - `tests/unit/agent/test_site_agent.py` (6);
+  - `tests/unit/session/test_cross_host.py` (1, live);
+  - `tests/unit/transport/test_remote_turn.py` (3);
+  - `tests/unit/session/test_overlap_bound.py` (6);
+  - `tests/unit/experiments/test_aws_scripts.py` (5).
+
+**One assignment, traced.** See aws-readiness.md §2: twelve hops from leadership to private settlement.
+Each dependency was named and replaced:
+- the plaintext loopback etcd;
+- the shared `regions/` directory;
+- the pickled loopback bridge and its authkey in a shared `ready/` directory;
+- the `127.0.0.1` split-step address;
+- same-host process start, kill and calibration.
+
+What remains same-host, by design of the rehearsal: one CPU and one clock; the operator reads region
+directories and computes the reference; local member certificates also name 127.0.0.1.
+
+**Evidence: cross-host rehearsal** (`.medweave_local/t55/cross-host-20261201T120335/evidence.json`; log
+`.medweave_local/logs/t55-cross-host-20261201T120335.log`, exit 0; real PathMNIST, 4 batches, v1)
+- **Hosts:** inst-1..4 on 127.0.0.11–14 and the witness on 127.0.0.15. There are five TLS etcd voters,
+  four `site_main` processes (pids 380292, 380356, 380336, 380372) and `coordinator_main` on inst-3's host
+  (pid 381056).
+- **Outcome:** published v1, `complete`, all four included. Object `71d47a8cf6ea…`, SHA-256 verified, is
+  in all four regions. The published Backbone, the four private checkpoints, the cursors (4 each) and the
+  Head layer layout equal the same-work reference. All four settled `promoted`.
+- **Isolation (from each process's `open` audit):**
+  - every site opened only files in its own host directory: its own pair and CA, its own shard and the
+    manifest, its own etcd client pair, its own region, and its own committed and pending checkpoints;
+  - the coordinator opened only inst-3's certificates, etcd pair and its report;
+  - no region holds a file outside `runs/cross-host-1/`.
+- **Witness:** its directory holds `etcd/ca.crt`, `etcd/members/witness-w.*`, `etcd-data/` and `etcd.log`.
+  The keyspace held 25 records, all JSON, the largest 1,401 bytes.
+- **Refusals:**
+  - etcd without TLS: `UNAVAILABLE`;
+  - etcd with a split-step certificate: `UNAVAILABLE`;
+  - an agent with the witness's certificate: handshake refused;
+  - `Provide` from a non-leader hospital: `PERMISSION_DENIED`.
+- **First attempt:** the voters never became healthy (`.medweave_local/t55/cross-host-20261201T120040`,
+  exit 1). etcd's peer client-cert check compares the dialling member's source address (127.0.0.1 on one
+  machine) with its certificate. Local member certificates now also name 127.0.0.1; on AWS a member dials
+  from its own private address.
+
+**Evidence: two-region smoke rehearsal** (`.medweave_local/t55/smoke-local-20261201T114251/smoke.json`,
+log `.medweave_local/logs/t55-smoke-local-smoke-local-20261201T114251.log`, exit 0)
+- **Setup:** owner inst-1 and provider inst-2 as separate processes, each from its own bundle; the
+  provider bound to 127.0.0.3. Real shards, v1, 12 batches of 64, 2 threads.
+- **State:** the update (`9e620a898217…`) and the private state (`54af199a5c6a…`) are hash-identical to
+  the in-process reference (max |Δ| 0).
+- **Measurements:**
+  - TCP RTT p50 0.30 ms, p95 14.7 ms (20 samples);
+  - channel setup 55.0 ms;
+  - Forward p50 63.4 ms, p95 94.7 ms; Backward p50 71.0 ms, p95 82.8 ms;
+  - provider compute: Forward p50 11.1 ms, Backward p50 16.6 ms;
+  - 3,211,443 bytes owner→provider and 3,211,439 bytes back per batch (3,211,264 of them tensor bytes).
+- **Isolation:** the owner opened its own pair, shard and manifest only. The provider opened its own pair
+  only, and no data.
+- **First attempt:** the owner failed writing its output, because the output directory did not exist
+  (`smoke-local-20261201T114213`); the turn itself had completed. Fixed by creating it.
+
+**T0.8 closed** (`.medweave_local/t55/t08/run_t08.sh`; logs
+`.medweave_local/logs/t08-flower-smoke-20261201T113901.log` and
+`t08-flower-smoke-20261201T114515-repeat.log`)
+- **Setup:** WSL Ubuntu (Linux 6.18, 24 CPUs), a clean clone of `7a3696b`, a Linux venv (Python 3.12.3;
+  torch 2.15.0+cpu, flwr 1.43.0, numpy 2.5.4, grpcio 1.85.4, protobuf 6.33.6, mlflow 3.18.0). zsh 5.9 was
+  unpacked without root: sudo needs a password here.
+- **Command:** `zsh coordinator/flower_app/run_local.sh --run-config "num-rounds=1"`, unchanged.
+- **Results:**
+  - run 13544875724040082492: `finished:completed`, exit 0, 5 min 06 s;
+  - repeat run 3842264038304450498: `finished:completed`, exit 0, 3 min 32 s.
+- **Earlier failed attempts (no run started):**
+  - WSL re-joined the command line, so the outer shell expanded `$PATH` (which contains `(x86)`);
+  - Git Bash rewrote the `/mnt/c` path;
+  - zsh unpacks to `bin/`, not `usr/bin/`.
+  Each fix was made in the script.
+
+**OpenTofu** (`.medweave_local/logs/t55-tofu-validate-20261201T121848.log`): OpenTofu 1.13.11 for Windows,
+downloaded and checked against the release's SHA256SUMS (signature not verified). `tofu fmt -check
+-recursive infra/tofu` passes, and `init -backend=false` and `validate` pass for `smoke-2r` and `full-4r`.
+The provider is hashicorp/aws 6.74.0, signed; the lock holds linux_amd64, windows_amd64 and darwin_arm64.
+The first validation warned that providers and modules shared one `for_each`, which could strand
+resources on teardown; providers now iterate over the whole catalog. **`tofu plan` was not run (needs the
+account).**
+
+**Not run (account-specific):**
+- the P1 preflight;
+- `tofu plan`;
+- quotas, AMI and prices in the account;
+- the budget and its alert;
+- the inventory against AWS.
+Prices in the request come from third-party aggregators (cited in aws-readiness.md) and must be confirmed.
+
+**Tests**
+- Focused live (agent, control, engine, policy, session, transport, artifacts, AWS scripts) with `MEDWEAVE_ETCD_BIN`
+  set: **558 passed, exit status 0** (`.medweave_local/logs/t55-focused-20261201T123224.log`).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: **911 passed, 0 failed, 0 skipped, exit status 0** in 8 min 05 s
+  (`.medweave_local/logs/full-suite-t5.5-readiness-20261201T123900.log`, complete output and exit status). The
+  5 warnings are third-party deprecations.
+- Ruff is clean on every changed Python file (`.medweave_local/logs/t55-ruff.log`).
+
+**Still pending:**
+- AWS:
+  - approval of the first billable stage (smoke-2r);
+  - then the ten regional paths, live artifact durability, the four-hospital + witness boot, and T5.5
+    (full-4r), each with its own explicit yes;
+  - a read-only AWS profile on this machine for P1 and `tofu plan`.
+- The container image by digest (Docker engine).
+- The first hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+- C6's intermittent failures: consistent with the lease leak, not confirmed.
+
+G1, G2 and G3 stay open.
+
+**Next:** with approval, the smoke-2r stage (aws-readiness.md §7). Without it, the remaining local items
+(the Compose validation of C2, coordinator death with voter loss).
