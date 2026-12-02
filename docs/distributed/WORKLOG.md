@@ -2510,3 +2510,74 @@ G1, G2 and G3 stay open.
 
 **Next:** with approval, the smoke-2r stage (aws-readiness.md §7). Without it, the remaining local items
 (the Compose validation of C2, coordinator death with voter loss).
+
+## 2026-12-02 — P1 offline preparation for smoke-2r: pins, paginated inventory, an operational cutoff, official prices
+
+**Scope (user's request):** P1 read-only preflight for smoke-2r only, from `14f3514`. Local preparation and
+non-billable account reads were authorized. Not authorized: `tofu apply`, region enablement, resource
+creation, push, spend.
+
+**Account access:** no read-only profile exists on this machine. There is no `~/.aws/config`, no AWS CLI and no
+`AWS_*` variable, and boto3 lists no profiles. So no account call ran, and the offline fixes were finished
+instead. The sign-in steps are in aws-readiness.md §8.
+
+**Done**
+- **Preflight aligned with the deployment.**
+  - Each site's zone is pinned **by zone id** from the zones offering c7i.xlarge.
+  - The Ubuntu 24.04 AMI from Canonical's public SSM parameter is verified with `DescribeImages` (owner,
+    architecture, state, root device) and pinned.
+  - vCPU headroom: the L-1216C47A quota minus the running and pending standard-family On-Demand vCPUs; it
+    needs 4.
+  - VPC and internet gateway headroom: needs at least 1.
+  - A check the profile cannot read is `unknown`, with the reason, never a pass.
+  - It writes a pins file (`*.pins.tfvars.json`, now ignored). The deployment requires `ami_ids` and
+    `availability_zone_ids` and no longer looks either up.
+- **Inventory pagination.** Every list is read to its last page. A failed call goes under `errors`, and the
+  result is then not clean. Mutation check: dropping the next-page token makes
+  `test_a_leftover_on_a_later_page_is_still_found` fail.
+- **The cutoff is operational** (aws-readiness.md §7.1).
+  - The watchdog is started before `apply`. At +180 min it runs `tofu destroy` in `TF_WORKSPACE=<stage>`,
+    then the inventory, up to 3 times, 2 and 4 min apart.
+  - It refuses to arm without tofu, the var files and `TF_VAR_alert_email`, or with a deadline beyond 6 h.
+  - The on-host deadline is set as the first lines of the first-boot script: poweroff at boot + 180 min,
+    and shutdown terminates the instance.
+  - The expiry tag is a label only, and the budget is an alert only.
+  - Found while writing the runbook: without the workspace, destroy would run in the default workspace and
+    remove nothing. A test now covers it.
+- **A peering bug fixed.** `tofu validate` passed a string `<` comparison in the peering pairs, but
+  `tofu console` showed it fails. Pairs now use sorted-key indices: smoke-2r = `a-b`; full-4r = 10 links.
+  `test_tofu_config.py` evaluates both stages, checks the refusal without pins, and parses the rendered
+  first-boot script (deadline before `apt-get`): 4 passed in 144 s.
+- **Official prices.** `aws_pricing.py` streams AWS's public price-list files (no account) and takes
+  exactly one row per rate. The record keeps the SKU, rate code, offer version, publication date and the
+  file's SHA-256 (`.medweave_local/pricing/smoke-2r-20261202.json`; log
+  `.medweave_local/logs/t55-p1-pricing-20261202.log`).
+  - Mumbai: c7i.xlarge $0.1785/h; gp3 $0.0912/GB-mo; transfer to Singapore $0.086/GB.
+  - Singapore: c7i.xlarge $0.2058/h; gp3 $0.096/GB-mo; transfer to Mumbai $0.09/GB.
+  - Both regions: public IPv4 $0.005/h; KMS $1/key-month.
+  - Estimate (both sites, free tiers ignored):
+
+    | Scenario | Total |
+    |---|---|
+    | Expected run | $0.55 |
+    | Cutoff at 3 h | $1.36 |
+    | Watchdog failed, destroyed a day later | $1.52 |
+    | Watchdog failed, destroyed a week later | $1.92 |
+    | Each further compute hour, if every cutoff failed | $0.40 |
+
+  - KMS keys pending deletion are not billed (AWS KMS pricing page), and budgets without actions are free.
+- `infra/requirements-operator.txt` pins boto3 1.44.17, which is installed in the venv.
+
+**Tests**
+- Targeted: `test_aws_scripts.py` 8, `test_teardown_watchdog.py` 7, `test_aws_pricing.py` 6:
+  21 passed.
+- `test_tofu_config.py` with `MEDWEAVE_TOFU_BIN`: 4 passed.
+- `tofu fmt -check` and `validate` after the fix: clean (`.medweave_local/logs/t55-p1-tofu-validate-20261202T2.log`).
+- Full suite with `MEDWEAVE_ETCD_BIN` and `MEDWEAVE_TOFU_BIN` set: **931 passed, 0 failed, 0 skipped, exit status 0** in 10 min 33 s (`.medweave_local/logs/full-suite-t55-p1-20261202.log`); the 5 warnings are third-party deprecations.
+- Ruff on the changed Python files: clean (`.medweave_local/logs/t55-p1-ruff-20261202.log`).
+
+**Not run (needs the sign-in):** the preflight, the pins file, `tofu plan`, the account's quotas and AMIs.
+
+**Next:** the user signs in (`medweave-readonly`, ReadOnlyAccess). Then run P1, then `tofu plan` for smoke-2r
+only, saved locally and identified by its SHA-256. Then one approval request covering that plan, 180 min at
+most, and the teardown. full-4r and G1–G3 stay open.

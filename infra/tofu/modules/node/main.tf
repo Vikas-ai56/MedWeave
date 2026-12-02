@@ -43,19 +43,22 @@ variable "root_volume_gb" {
 }
 
 variable "ami_id" {
-  description = "pinned AMI; empty resolves the current Ubuntu 24.04 image from the public SSM parameter"
+  description = "AMI pinned by the preflight (Ubuntu 24.04, Canonical, x86_64)"
   type        = string
-  default     = ""
+  validation {
+    condition     = can(regex("^ami-[0-9a-f]{8,17}$", var.ami_id))
+    error_message = "ami_id must be a pinned AMI id"
+  }
+}
+
+variable "max_runtime_minutes" {
+  description = "minutes after first boot at which the host powers itself off; shutdown terminates it"
+  type        = number
 }
 
 locals {
   hospital = var.role == "hospital"
   prefix   = "mw-${var.run_id}-${var.site}"
-}
-
-data "aws_ssm_parameter" "ubuntu" {
-  count = var.ami_id == "" ? 1 : 0
-  name  = "/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id"
 }
 
 data "aws_partition" "current" {}
@@ -174,13 +177,13 @@ resource "aws_iam_role_policy" "site" {
 }
 
 resource "aws_instance" "this" {
-  ami                    = var.ami_id != "" ? var.ami_id : nonsensitive(data.aws_ssm_parameter.ubuntu[0].value)
+  ami                    = var.ami_id
   instance_type          = var.instance_type
   subnet_id              = var.subnet_id
   vpc_security_group_ids = [var.security_group_id]
   iam_instance_profile   = aws_iam_instance_profile.this.name
 
-  instance_initiated_shutdown_behavior = "terminate"
+  instance_initiated_shutdown_behavior = "terminate" # the on-host deadline's poweroff ends the instance and its disk
 
   metadata_options {
     http_tokens = "required" # IMDSv2 only
@@ -194,9 +197,10 @@ resource "aws_instance" "this" {
   }
 
   user_data = templatefile("${path.module}/bootstrap.sh.tftpl", {
-    site           = var.site
-    role           = var.role
-    private_bucket = local.hospital ? aws_s3_bucket.private[0].id : ""
+    site                = var.site
+    role                = var.role
+    private_bucket      = local.hospital ? aws_s3_bucket.private[0].id : ""
+    max_runtime_minutes = var.max_runtime_minutes
   })
 
   tags = { Name = "${local.prefix}-${var.role}" }

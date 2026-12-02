@@ -2,6 +2,39 @@
 # First boot of a MedWeave ${role} host (${site}). Installs the runtime only; it starts nothing. The operator
 # runs each step through SSM (docs/distributed/aws-readiness.md), so every command is in the SSM history.
 set -euxo pipefail
+
+# The deadline comes first, before anything that can fail: ${max_runtime_minutes} minutes after first boot the
+# host powers itself off, and instance_initiated_shutdown_behavior=terminate ends the instance, its disk and
+# its public IPv4 address. It needs no operator, no credentials and no network, and a timer re-checks it every
+# minute, across reboots.
+if [ ! -f /etc/medweave-deadline ]; then
+  echo $(( $(date +%s) + ${max_runtime_minutes} * 60 )) > /etc/medweave-deadline
+fi
+cat > /usr/local/sbin/medweave-deadline <<'CHECK'
+#!/bin/sh
+[ "$(date +%s)" -ge "$(cat /etc/medweave-deadline)" ] && exec /usr/bin/systemctl poweroff
+exit 0
+CHECK
+chmod 0755 /usr/local/sbin/medweave-deadline
+cat > /etc/systemd/system/medweave-deadline.service <<'UNIT'
+[Unit]
+Description=MedWeave run deadline
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/medweave-deadline
+UNIT
+cat > /etc/systemd/system/medweave-deadline.timer <<'UNIT'
+[Unit]
+Description=MedWeave run deadline, checked every minute
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+[Install]
+WantedBy=timers.target
+UNIT
+systemctl daemon-reload
+systemctl enable --now medweave-deadline.timer
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q python3-venv python3-pip unzip jq iputils-ping

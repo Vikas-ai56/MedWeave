@@ -7,8 +7,11 @@ Teardown is verified when this exits 0. It looks two ways, so a resource missed 
 - by tag: every resource the Resource Groups Tagging API still lists with `medweave:run=<run>` in each
   region (the tagging API can list recently deleted resources, so EC2 and S3 are rechecked directly);
 - by kind: EC2 instances not terminated, volumes, VPCs, peering connections not deleted/rejected, and
-  KMS keys, in each region; then account-wide S3 buckets and IAM roles named `mw-<run>-` and the budget
-  `medweave-<run>`.
+  KMS keys, in each region; then account-wide S3 buckets, IAM roles and instance profiles named
+  `mw-<run>-` and the budget `medweave-<run>`.
+
+Every list is read to its last page. A call that fails (for example, access denied) is reported under
+`errors` and the run is not `clean`: an unanswered check never counts as an empty one.
 
 A KMS key in `PendingDeletion` (deleted keys wait 7 days) is reported as `scheduled`, not remaining.
 Calls go through `client(service, region)`; production passes boto3 clients.
@@ -25,23 +28,32 @@ TAG = "medweave:run"
 GONE_PEERING = {"deleted", "rejected", "failed", "expired"}
 
 
-def tagged(client: Client, region: str, run_id: str) -> list[str]:
-    api, arns, token = client("resourcegroupstaggingapi", region), [], ""
+def pages(call: Callable[..., dict], key: str, token: str = "NextToken", request_token: str | None = None, **kwargs) -> list[Any]:
+    """Every item under `key` across all pages: a truncated first page must never read as "nothing left"."""
+    items, next_token = [], None
     while True:
-        response = api.get_resources(TagFilters=[{"Key": TAG, "Values": [run_id]}], **({"PaginationToken": token} if token else {}))
-        arns += [r["ResourceARN"] for r in response.get("ResourceTagMappingList", [])]
-        if not (token := response.get("PaginationToken", "")):
-            return arns
+        response = call(**kwargs, **({request_token or token: next_token} if next_token else {}))
+        items += response.get(key, [])
+        next_token = response.get(token)
+        if not next_token:
+            return items
+
+
+def tagged(client: Client, region: str, run_id: str) -> list[str]:
+    api = client("resourcegroupstaggingapi", region)
+    mappings = pages(api.get_resources, "ResourceTagMappingList", "PaginationToken", TagFilters=[{"Key": TAG, "Values": [run_id]}])
+    return [m["ResourceARN"] for m in mappings]
 
 
 def region_inventory(client: Client, region: str, run_id: str) -> tuple[list[str], list[str]]:
     ec2, by_tag = client("ec2", region), [{"Name": f"tag:{TAG}", "Values": [run_id]}]
     remaining = [f"{region} instance {i['InstanceId']} {i['State']['Name']}"
-                 for r in ec2.describe_instances(Filters=by_tag)["Reservations"] for i in r["Instances"] if i["State"]["Name"] != "terminated"]  # fmt: skip
-    remaining += [f"{region} volume {v['VolumeId']}" for v in ec2.describe_volumes(Filters=by_tag)["Volumes"]]
-    remaining += [f"{region} vpc {v['VpcId']}" for v in ec2.describe_vpcs(Filters=by_tag)["Vpcs"]]
+                 for r in pages(ec2.describe_instances, "Reservations", Filters=by_tag) for i in r["Instances"]
+                 if i["State"]["Name"] != "terminated"]  # fmt: skip
+    remaining += [f"{region} volume {v['VolumeId']}" for v in pages(ec2.describe_volumes, "Volumes", Filters=by_tag)]
+    remaining += [f"{region} vpc {v['VpcId']}" for v in pages(ec2.describe_vpcs, "Vpcs", Filters=by_tag)]
     remaining += [f"{region} peering {p['VpcPeeringConnectionId']} {p['Status']['Code']}"
-                  for p in ec2.describe_vpc_peering_connections(Filters=by_tag)["VpcPeeringConnections"]
+                  for p in pages(ec2.describe_vpc_peering_connections, "VpcPeeringConnections", Filters=by_tag)
                   if p["Status"]["Code"] not in GONE_PEERING]  # fmt: skip
     scheduled = []
     kms = client("kms", region)
@@ -54,27 +66,35 @@ def region_inventory(client: Client, region: str, run_id: str) -> tuple[list[str
     return remaining, scheduled
 
 
+def account_inventory(client: Client, run_id: str, region: str) -> list[str]:
+    prefix = f"mw-{run_id}-"
+    buckets = pages(client("s3", region).list_buckets, "Buckets", "ContinuationToken")
+    remaining = [f"s3 bucket {b['Name']}" for b in buckets if b["Name"].startswith(prefix)]
+    iam = client("iam", region)
+    for kind, call, key, name in (("role", iam.list_roles, "Roles", "RoleName"),
+                                  ("instance profile", iam.list_instance_profiles, "InstanceProfiles", "InstanceProfileName")):  # fmt: skip
+        remaining += [f"iam {kind} {item[name]}" for item in pages(call, key, "Marker") if item[name].startswith(prefix)]
+    account = client("sts", region).get_caller_identity()["Account"]
+    budgets = pages(client("budgets", "us-east-1").describe_budgets, "Budgets", AccountId=account)
+    remaining += [f"budget {b['BudgetName']}" for b in budgets if b["BudgetName"] == f"medweave-{run_id}"]
+    return remaining
+
+
 def inventory(client: Client, run_id: str, regions: list[str]) -> dict[str, Any]:
-    remaining, scheduled = [], []
-    for region in regions:
-        left, waiting = region_inventory(client, region, run_id)
+    """`clean` only when every call answered and nothing of the run is left; a failed call is never "clean"."""
+    remaining, scheduled, errors = [], [], []
+    checks = [(region, lambda r=region: region_inventory(client, r, run_id)) for region in regions]
+    checks.append(("account", lambda: (account_inventory(client, run_id, regions[0]), [])))
+    for scope, check in checks:
+        try:
+            left, waiting = check()
+        except Exception as error:  # noqa: BLE001 - an unanswered check is reported as unknown, not as empty
+            errors.append(f"{scope}: {type(error).__name__}: {error}")
+            continue
         remaining += left
         scheduled += waiting
-    prefix = f"mw-{run_id}-"
-    remaining += [f"s3 bucket {b['Name']}" for b in client("s3", regions[0]).list_buckets()["Buckets"] if b["Name"].startswith(prefix)]
-    iam = client("iam", regions[0])
-    roles, marker = [], None
-    while True:
-        response = iam.list_roles(**({"Marker": marker} if marker else {}))
-        roles += [r["RoleName"] for r in response["Roles"]]
-        if not response.get("IsTruncated"):
-            break
-        marker = response["Marker"]
-    remaining += [f"iam role {name}" for name in roles if name.startswith(prefix)]
-    account = client("sts", regions[0]).get_caller_identity()["Account"]
-    budgets = client("budgets", "us-east-1").describe_budgets(AccountId=account).get("Budgets", [])
-    remaining += [f"budget {b['BudgetName']}" for b in budgets if b["BudgetName"] == f"medweave-{run_id}"]
-    return {"run": run_id, "regions": regions, "remaining": remaining, "scheduled": scheduled, "clean": not remaining}
+    return {"run": run_id, "regions": regions, "remaining": remaining, "scheduled": scheduled, "errors": errors,
+            "clean": not remaining and not errors}  # fmt: skip
 
 
 def main(argv: list[str] | None = None) -> int:

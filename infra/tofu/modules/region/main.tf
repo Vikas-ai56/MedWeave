@@ -26,6 +26,11 @@ variable "cidr" {
   type = string
 }
 
+variable "availability_zone_id" {
+  description = "zone *id* pinned by the preflight (zone names map to different zones in each account)"
+  type        = string
+}
+
 variable "hospital_peer_cidrs" {
   description = "CIDRs of the other hospital VPCs: agent, split-step and etcd peer traffic"
   type        = list(string)
@@ -44,10 +49,6 @@ variable "ports" {
   })
 }
 
-data "aws_availability_zones" "available" {
-  state = "available"
-}
-
 resource "aws_vpc" "this" {
   cidr_block           = var.cidr
   enable_dns_support   = true
@@ -58,7 +59,7 @@ resource "aws_vpc" "this" {
 resource "aws_subnet" "this" {
   vpc_id                  = aws_vpc.this.id
   cidr_block              = cidrsubnet(var.cidr, 8, 1)
-  availability_zone       = data.aws_availability_zones.available.names[0]
+  availability_zone_id    = var.availability_zone_id
   map_public_ip_on_launch = true # egress only: the security group admits no internet traffic
   tags                    = { Name = var.name }
 }

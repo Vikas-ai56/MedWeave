@@ -1,9 +1,9 @@
 # T5.5 readiness: AWS prerequisites, the cross-host path, and the first billable request
 
-Status on 2026-12-01, from `7a3696b` (T5.4) and the T5.5-readiness commit. **Nothing has been provisioned
-and nothing has been spent.** This machine has no AWS profile or credentials (`~/.aws` holds an empty SSO
-cache), so no account-specific call ran: no preflight, no `tofu plan`, no quota or price lookup in the
-account. Every such item below is labelled **not run**.
+Status on 2026-12-02 (P1 offline preparation, on top of `14f3514`). **Nothing has been provisioned and
+nothing has been spent.** This machine still has no AWS profile (no `~/.aws/config`, no AWS CLI, no
+`AWS_*` variables), so no account call has run: no preflight, no `tofu plan`, no quota lookup. Those items
+are labelled **not run**. Prices are now AWS's own public price list (§7), which needs no account.
 
 G1, G2 and G3 stay open until their regional evidence exists.
 
@@ -11,10 +11,10 @@ G1, G2 and G3 stay open until their regional evidence exists.
 
 | Item | Verified | Completed locally in this change | Needs AWS (not run) |
 |---|---|---|---|
-| **P1** preflight: regions, quotas, instance and image availability | All five catalog regions (ap-south-1, ap-southeast-1, ap-northeast-1, ap-southeast-2, ap-northeast-2) predate AWS's 2019 opt-in regions, so they are expected to be enabled; to be confirmed by the preflight | `experiments/distributed/aws_preflight.py`: read-only (Describe/Get/List only, tests assert it). Reports per region: opt-in status, zones offering c7i.xlarge and t3.small, the On-Demand standard vCPU quota (L-1216C47A), the VPC quota (L-F678F1CE) and VPCs in use, the current Ubuntu 24.04 AMI, and the account's budgets; account id masked | `python -m experiments.distributed.aws_preflight --stage smoke-2r --profile <p> --out preflight.json` with a read-only profile |
-| **P2** budget alerts, expiry tags, teardown inventory | — | Budget module (account-wide monthly cost budget, e-mail at 50 % and 100 % actual and 100 % forecast); every resource tagged through provider `default_tags` (`medweave:run`, `medweave:stage`, `medweave:owner`, `medweave:expires-at`, `Project`, `ManagedBy`); `expires_at` required and validated; `experiments/distributed/aws_inventory.py` (read-only teardown inventory by tag and by kind, tests) | Create the budget and confirm the alert e-mail arrives; run the inventory after `destroy` |
-| **P3** OpenTofu: VPCs, peering, security groups, SSM, EC2, regional S3 + KMS | `tofu fmt -check` clean; `tofu init -backend=false` and `tofu validate` succeed for both stages (OpenTofu 1.13.11; hashicorp/aws 6.74.0, signed; lock file with linux_amd64, windows_amd64 and darwin_arm64 hashes) | `infra/tofu/modules/{region,node,peering,budget}`, `infra/tofu/deployment` with `smoke-2r.tfvars` (sites a, b) and `full-4r.tfvars` (a–d and w: 5 VPCs, 6 hospital + 4 witness peering links) | `tofu plan` (the AMI lookup, providers and budget need the account) |
-| **P4** pinned images, per-site certificates, private names | Per-site bundles and the separate etcd PKI are exercised by the local cross-host run | `experiments/distributed/site_bundle.py` (one host's own pair, the CA, its own shard, a SHA-256 listing); `infra/pki/make_etcd_certs.sh` (etcd CA, member pairs with each voter's DNS and IP names, hospital client pairs). Peers verify the **site id** in the certificate, not an address, so private IPs serve as names and no private DNS zone is needed. Source is pinned by commit and archive SHA-256, Python dependencies by `requirements.txt` | A container image by digest (the Docker engine is not running here; the smoke uses the pinned source archive instead); pin the AMI through `ami_ids` from the first plan |
+| **P1** preflight: regions, zones, images, quotas | Fake-client tests (`tests/unit/experiments/test_aws_scripts.py`): only Describe/Get/List calls are made; a check the profile cannot answer is `unknown`, never a pass | `experiments/distributed/aws_preflight.py --stage smoke-2r` checks per site: region opt-in; the zones offering c7i.xlarge **by zone id** (pins the first in sorted order); the current Ubuntu 24.04 AMI from Canonical's public SSM parameter, verified with `DescribeImages` (owner 099720109477, x86_64, available, EBS root) and pinned; vCPU headroom = On-Demand standard quota (L-1216C47A) − vCPUs of running and pending standard-family On-Demand instances, needing 4; VPC (L-F678F1CE) and internet gateway (L-A4707A72) headroom ≥ 1. Writes a local pins file (`*.pins.tfvars.json`, ignored by Git) that `tofu plan` requires: the deployment no longer looks up zones or AMIs itself | **Not run**: needs a read-only profile (§8) |
+| **P2** budget alerts, expiry tags, teardown inventory, cutoff | `aws_inventory` reads every page of every list (a leftover on a later page is found; mutation-checked) and reports a failed call under `errors`, which makes the run not clean. The watchdog's timing, retries and refusals are tested with an injected clock and runner | Budget module; `default_tags` with `medweave:expires-at`; `aws_inventory`; `experiments/distributed/teardown_watchdog.py`; an on-host deadline in the first-boot script (§7.1) | Create the budget and confirm the alert e-mail; run the inventory after destroy |
+| **P3** OpenTofu: VPCs, peering, security groups, SSM, EC2, regional S3 + KMS | `tofu fmt -check`, `init -backend=false` and `validate` pass (OpenTofu 1.13.11, hashicorp/aws 6.74.0). `validate` does not evaluate a stage's locals, so `tests/unit/experiments/test_tofu_config.py` asks `tofu console` for them: it caught a string `<` in the peering pairs (fixed: smoke-2r = `a-b`; full-4r = the 6 hospital pairs and 4 witness links), checks a stage without pins is refused, and parses the rendered first-boot script | `infra/tofu/modules/{region,node,peering,budget}`, `infra/tofu/deployment` with `smoke-2r.tfvars` and `full-4r.tfvars`; `ami_ids`, `availability_zone_ids` and `max_runtime_minutes` are required | `tofu plan` for smoke-2r (needs the account) |
+| **P4** pinned images, per-site certificates, private names | Per-site bundles and the separate etcd PKI are exercised by the local cross-host run | `experiments/distributed/site_bundle.py` (one host's own pair, the CA, its own shard, a SHA-256 listing); `infra/pki/make_etcd_certs.sh` (etcd CA, member pairs with each voter's DNS and IP names, hospital client pairs). Peers verify the **site id** in the certificate, not an address, so private IPs serve as names and no private DNS zone is needed. Source is pinned by commit and archive SHA-256, Python dependencies by `requirements.txt` | A container image by digest (the Docker engine is not running here; the smoke uses the pinned source archive instead); the AMI is pinned by the P1 pins file |
 | **P5** WAN measurement matrix | The tools run on localhost | `remote_turn`: TCP-connect RTT, channel setup, per-step Forward and Backward latency, provider compute time, serialized bytes. Security groups admit ICMP echo from peers for `ping`. `overlap_bound.py`: the clock-offset bound for G3 | The ten regional paths and the five-voter control matrix |
 | **P6** two-region smoke, then four sites + witness | Local rehearsals of both (§3, §4) | `remote_turn` (two hosts); `coordinator.agent` (site agent, `site_main`, cross-host `coordinator_main`) and `experiments/distributed/cross_host` (four sites and the witness, isolated) | Everything on AWS |
 | **T0.8** one-round Flower smoke | **Closed:** `run_local.sh --run-config "num-rounds=1"` ended `finished:completed`, exit 0, twice | — | — |
@@ -136,57 +136,118 @@ Each hospital stamps owner batch work on its own `time.monotonic()`. Implemented
 
 ## 6. Repeatable deployment and teardown
 
+The operator's machine needs OpenTofu 1.13.11, the AWS CLI v2 (sign-in only) and
+`pip install -r infra/requirements-operator.txt` (boto3, pinned). Credentials stay in the AWS CLI's own
+cache; nothing below writes them, and the budget e-mail is passed as `TF_VAR_alert_email`, never on a
+command line or in a file.
 ```
+# read-only profile (P1, plan)
+python -m experiments.distributed.aws_preflight --stage smoke-2r --profile medweave-readonly \
+    --out .medweave_local/aws/preflight-smoke-2r.json --pins .medweave_local/aws/smoke-2r.pins.tfvars.json
+# run.tfvars.json (local): {"run_id": "<id>", "expires_at": "<apply + 6 h, UTC>", "owner": "<owner>"}
 tofu -chdir=infra/tofu/deployment workspace select -or-create smoke-2r
 tofu -chdir=infra/tofu/deployment init -var-file=smoke-2r.tfvars
-tofu -chdir=infra/tofu/deployment plan -var-file=smoke-2r.tfvars -var run_id=<id> -var expires_at=<UTC> \
-     -var owner=<owner> -var alert_email=<email> -out smoke-2r.tfplan          # read-only; needs credentials
-tofu -chdir=infra/tofu/deployment apply smoke-2r.tfplan                          # BILLABLE: needs approval
-...
-tofu -chdir=infra/tofu/deployment destroy -var-file=smoke-2r.tfvars -var run_id=<id> ...   # teardown
+tofu -chdir=infra/tofu/deployment plan -var-file=smoke-2r.tfvars -var-file=<pins> -var-file=<run> -out=<local>/smoke-2r.tfplan
+sha256sum <local>/smoke-2r.tfplan                      # the approval names this digest
+# deploy profile, only after approval
+python -m experiments.distributed.teardown_watchdog --stage smoke-2r --run <id> --minutes 180 \
+    --var-file <pins> --var-file <run> --profile medweave-deploy --log <local>/watchdog.log   # detached, BEFORE apply
+tofu -chdir=infra/tofu/deployment apply <local>/smoke-2r.tfplan                             # BILLABLE
+...  the smoke (§4)  ...
+tofu -chdir=infra/tofu/deployment destroy -var-file=smoke-2r.tfvars -var-file=<pins> -var-file=<run>
 python -m experiments.distributed.aws_inventory --run <id> --regions ap-south-1 ap-southeast-1   # exit 0 = clean
 ```
-The state stays local on the operator's machine (`infra/tofu/deployment/terraform.tfstate.d/<workspace>/`,
-ignored by `infra/tofu/.gitignore`, never committed). Providers
-iterate over the whole site catalog, so dropping a site never removes the provider that must destroy its
-resources.
+On Windows the watchdog is started detached with `Start-Process -WindowStyle Hidden` (the same command),
+so closing the terminal does not stop it. The state stays local (`terraform.tfstate.d/<workspace>/`,
+ignored). Providers iterate over the whole site catalog, so dropping a site never removes the provider
+that must destroy its resources.
 
 ## 7. Request: the first billable stage only (smoke-2r)
 
-**Decision requested:** approve `tofu apply` of `infra/tofu/deployment` with `smoke-2r.tfvars`, run the smoke
-in §4, then destroy. Nothing else (no four-region stage, no image registry).
+**Scope: one remote turn and its measurements (E1–E9 in §4), nothing else.** Two hospital regions cannot
+publish a model: durability needs three verified hospital regions, and `ArtifactStore` refuses fewer
+(E7 records that refusal). No session driver, control store, four-region stage or image registry.
+
+### 7.1 The three-hour cutoff: what actually destroys resources
+
+| Layer | Who or what | When | Removes | Survives a failed run or launcher? | Depends on |
+|---|---|---|---|---|---|
+| 1. Normal teardown | the operator | after the evidence, about 1 h in | everything (`tofu destroy`), checked by `aws_inventory` | — | the operator |
+| 2. **Teardown watchdog** | `teardown_watchdog.py`, started on the operator's machine **before** `apply` | start + 180 min on the wall clock (a machine that wakes late fires at once) | everything: `tofu destroy`, then `aws_inventory`; 3 attempts, 2 and 4 min apart, because the tagging API lists deleted resources for a while; logs `not clean` and exits 2 if it never is | **yes**: it watches only the clock, and destroy is idempotent, so it also fires harmlessly after a normal teardown | the machine awake and online; the deploy profile's sign-in session still valid at the deadline (confirm the IAM Identity Center session length at sign-in); the local state |
+| 3. **On-host deadline** | each EC2 host: the first lines of its first-boot script write boot + `max_runtime_minutes` (180) to `/etc/medweave-deadline`; a systemd timer checks it every minute and powers off | first boot + 180 min (a few minutes after layer 2, since boot follows `apply`) | the instance, its root volume (`delete_on_termination`) and its public IPv4 address: `instance_initiated_shutdown_behavior = "terminate"` turns the power-off into termination | **yes**: no operator, no credentials, no network; survives reboots; training processes cannot stop it (only root through SSM can) | the first-boot script running. It leaves the VPCs, peering, buckets, KMS keys, IAM and budget, which together cost about $0.003/h (keys and stored bytes) until a destroy |
+| — `medweave:expires-at` tag | a label: apply + 6 h | — | **nothing**. No automation reads it; the inventory and a person use it to see what is overdue | — | — |
+| — Budget alert | AWS Budgets e-mail at 50 % / 100 % of $10 actual and 100 % forecast | when billing data arrives, hours late | **nothing**. It reports; it never stops or deletes | — | someone reading the e-mail |
+
+If the watchdog fails (machine off, session expired), layer 3 still ends all compute at boot + 180 min;
+what is left waits for a person to run destroy and the inventory, priced below as delayed teardown.
+
+### 7.2 Resources (smoke-2r)
 
 | Item | Detail |
 |---|---|
 | Regions | ap-south-1 (Mumbai, inst-1, owner) and ap-southeast-1 (Singapore, inst-2, provider); budget in us-east-1 (global service) |
-| Compute | 2 × EC2 c7i.xlarge (4 vCPU, 8 GiB), On-Demand Linux, Ubuntu 24.04, 30 GiB gp3 root encrypted with the EBS default key, IMDSv2, SSM only (no SSH, no inbound internet rule) |
-| Network | 2 VPCs (10.10/16, 10.20/16), 1 subnet each, internet gateway for egress only, public IPv4 per instance for egress (no NAT gateway, no interface endpoints), 1 cross-region peering link with routes both ways, security groups admitting 7400, 7443, 2380 and ICMP only from the peer CIDR |
-| Storage and keys | Per region: private bucket (SSE-KMS, site key, own role only) and shared bucket (SSE-S3, run's hospital roles); 2 KMS keys (7-day deletion window) |
+| Compute | 2 × EC2 c7i.xlarge (4 vCPU, 8 GiB), On-Demand Linux, **AMI pinned by the preflight** (Ubuntu 24.04, Canonical), **zone pinned by id**, 30 GiB gp3 root encrypted, IMDSv2, SSM only (no SSH, no inbound internet rule), terminates itself 180 min after first boot |
+| Network | 2 VPCs (10.10/16, 10.20/16), 1 subnet each, internet gateway for egress only, public IPv4 per instance (no NAT gateway, no interface endpoints), 1 cross-region peering link, security groups admitting 7400, 7443, 2380 and ICMP only from the peer CIDR |
+| Storage and keys | Per region: private bucket (SSE-KMS, site key, own role only) and shared bucket (SSE-S3); 2 KMS keys (7-day deletion window) |
 | IAM | One role and instance profile per host: SSM core, own private bucket and key, the run's shared buckets |
-| Budget | `medweave-<run>`: USD 10 monthly, account-wide, e-mail at 50 % and 100 % actual and 100 % forecast. Billing data lags by hours, so the budget is a backstop: expiry and teardown are the controls |
-| Tags | `Project=medweave`, `ManagedBy=opentofu`, `medweave:run`, `medweave:stage=smoke-2r`, `medweave:owner`, `medweave:expires-at` = apply time + 6 h |
-| Expected runtime | apply 5–10 min; bootstrap (apt, AWS CLI, Python venv, CPU torch) about 10 min; smoke about 2 min (60 batches at roughly 0.2–0.4 s with an RTT of about 60 ms, plus the reference); collection 5 min; destroy 5–10 min; inventory 1 min. **About 45–60 min, capped at 3 h; expiry 6 h** |
-| Teardown | `tofu -chdir=infra/tofu/deployment destroy -var-file=smoke-2r.tfvars -var run_id=<id> ...` (buckets have `force_destroy`) |
-| Teardown verified by | `python -m experiments.distributed.aws_inventory --run <id> --regions ap-south-1 ap-southeast-1` exits 0. It finds nothing tagged with the run and no instance (other than terminated), volume, VPC, peering, bucket, IAM role or budget of the run; KMS keys show as `PendingDeletion` only. The output is recorded in WORKLOG |
+| Budget | `medweave-<run>`: USD 10 monthly, account-wide, notifications only (no actions) |
+| Tags | `Project=medweave`, `ManagedBy=opentofu`, `medweave:run`, `medweave:stage=smoke-2r`, `medweave:owner`, `medweave:expires-at` = apply + 6 h |
+| Expected runtime | apply 5–10 min; bootstrap about 10 min; smoke about 2 min; collection 5 min; destroy 5–10 min; inventory 1 min: **about 45–60 min. Maximum 180 min (watchdog); compute ends by first boot + 180 min (on host)** |
 
-**Estimated cost (list prices from third-party aggregators, collected 2026-12-01; confirm in the AWS
-Pricing Calculator or the account before approving):**
+### 7.3 Estimate from AWS's public price list
 
-| Line | Assumption | Estimate |
+Source: `https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/<offer>/current/<region>/index.csv`, read by
+`experiments/distributed/aws_pricing.py` on 2026-12-02. Every rate matched exactly one row.
+
+| Offer | Version (published) |
+|---|---|
+| AmazonEC2 | 20261201195509 (2026-12-01) |
+| AmazonVPC | 20261130182728 (2026-11-30) |
+| AmazonS3 | 20261129213300 (2026-11-29) |
+| awskms | 20261125150214 (2026-11-25) |
+| AWSDataTransfer | 20261119105841 (2026-11-19) |
+
+| Rate | Mumbai (ap-south-1) | Singapore (ap-southeast-1) |
 |---|---|---|
-| EC2 | c7i.xlarge at about $0.1785/h (Mumbai) and $0.2058/h (Singapore), 3 h each | $1.15 |
-| EBS | 2 × 30 GiB gp3 at about $0.10/GiB-month, 3 h | $0.03 |
-| Public IPv4 | 2 addresses at $0.005/h, 3 h | $0.03 |
-| KMS | 2 keys at $1/month; worst case charged through the 7-day deletion window | ≤ $0.47 |
-| Inter-region transfer | 60 batches × about 6.4 MB ≈ 0.4 GB at about $0.08–0.09/GB (sources disagree; possibly $0.02) | ≤ $0.04 |
-| S3, SSM, budget | Bundles of tens of MB, a few hundred requests; Session Manager sessions to EC2 have no charge; a budget without actions is expected to be free (confirm) | < $0.05 |
-| **Total** | Expected run, about 1 h | **about $1** |
-| **Worst case before expiry** | Left running to the 6 h expiry | **about $3** |
+| c7i.xlarge On-Demand Linux | $0.1785/h | $0.2058/h |
+| gp3 storage | $0.0912/GB-month | $0.096/GB-month |
+| In-use public IPv4 | $0.005/h | $0.005/h |
+| KMS key | $1/key-month (not billed while pending deletion) | $1/key-month |
+| KMS requests | $0.03 per 10,000 | $0.03 per 10,000 |
+| S3 Standard | $0.025/GB-month; $0.005 per 1,000 PUT; $0.004 per 10,000 GET | same |
+| Transfer to the peer region | $0.086/GB | $0.09/GB |
+| Internet egress | $0.1093/GB | $0.12/GB |
 
-Approval covers only this stage. The four-region run (full-4r: four c7i.xlarge, one t3.small, five
-regions, ten peering links) will come as a separate request with its own estimate.
+Assumptions per site: 30 GB disk; 0.1 GB in buckets (the 53 MB shard, source, certificates); 0.5 GB to
+the peer (63 batches × 3.2 MB each way is 0.2 GB); 0.2 GB to the internet; 1,000 KMS requests; 200 PUT and
+200 GET. Month prices are prorated over 730 h. Free tiers are ignored, so these are upper bounds. Budgets
+without actions and Session Manager sessions to EC2 have no charge.
 
-Sources for the prices: [Mumbai c7i.xlarge](https://trucost.cloud/instances/ec2/ap-south-1/c7i.xlarge),
-[Singapore c7i.xlarge](https://cloud.cloudquell.com/aws/ec2/c7i.xlarge/ap-southeast-1/),
-[inter-region transfer](https://redresscompliance.com/aws-inter-region-transfer-costs-multiregion),
-[AWS EC2 pricing](https://aws.amazon.com/ec2/pricing/on-demand/).
+| Scenario (both sites) | EC2 | EBS | Public IPv4 | KMS | S3 | Transfer | **Total** |
+|---|---|---|---|---|---|---|---|
+| Expected: 1 h, destroyed by the operator | $0.384 | $0.008 | $0.010 | $0.009 | $0.002 | $0.134 | **$0.55** |
+| Cutoff: 3 h, destroyed by the watchdog | $1.153 | $0.023 | $0.030 | $0.014 | $0.002 | $0.134 | **$1.36** |
+| Watchdog failed: hosts end at 3 h 15 min, destroy a day later | $1.249 | $0.025 | $0.033 | $0.081 | $0.002 | $0.134 | **$1.52** |
+| Watchdog failed: destroy a week later | $1.249 | $0.025 | $0.033 | $0.475 | $0.003 | $0.134 | **$1.92** |
+
+If every cutoff failed, each further hour of both hosts costs $0.40. The record with SKUs, rate codes and
+the SHA-256 of each file read stays local (`.medweave_local/pricing/smoke-2r-20261202.json`).
+
+**Teardown verified by** `aws_inventory --run <id> --regions ap-south-1 ap-southeast-1` exiting 0: nothing
+tagged with the run; no instance other than terminated; no volume, VPC, peering, bucket, IAM role,
+instance profile or budget of the run; KMS keys only as `scheduled`; and no check left unanswered. The
+output goes into WORKLOG.
+
+Approval covers only this stage. The four-region run (full-4r) comes as a separate request with its own
+plan and estimate.
+
+## 8. Sign-in needed for P1
+
+1. Install the AWS CLI v2 (the Windows MSI from AWS; it needs administrator rights).
+2. `aws configure sso --profile medweave-readonly`, choosing the account and the AWS managed
+   **ReadOnlyAccess** permission set (or a role with only that policy). It asks for the access portal URL
+   and its region; the SSO session it creates lets the CLI refresh credentials.
+3. `aws sso login --profile medweave-readonly`, in the browser.
+
+Then P1, the pins file and the saved plan run with `--profile medweave-readonly`. A separate
+`medweave-deploy` profile is needed only after approval, for `apply`, the watchdog and `destroy`.

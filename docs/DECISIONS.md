@@ -1774,3 +1774,66 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   here). It is untested live until the smoke or the four-region run.
 - **The account-wide budget counts all of the account's spend.** It is a lagging backstop; expiry and
   teardown are the controls.
+
+## [2026-12-02] The three-hour cutoff enforced on the hosts and by a watchdog; pins from the preflight; official prices (P1 preparation)
+
+**Decision:**
+- **The time limit is enforced by two independent destroyers.**
+  - A teardown watchdog (`experiments/distributed/teardown_watchdog.py`) starts on the operator's
+    machine before `apply`. At start + 180 min it runs `tofu destroy` in the stage's workspace and then
+    `aws_inventory`, up to three times.
+  - Each host has its own deadline. Its first-boot script writes boot + `max_runtime_minutes`, and a
+    systemd timer powers it off then. `instance_initiated_shutdown_behavior = "terminate"` turns that
+    power-off into termination, which also deletes the disk and releases the public IPv4 address.
+- **The other two controls only report.** The `medweave:expires-at` tag is a label. The budget is an alert.
+- **The preflight pins the placement and the image.** Zones are pinned by zone id, and the deployment no
+  longer looks up zones or AMIs. `ami_ids` and `availability_zone_ids` are required variables, filled
+  from the preflight's local pins file.
+- **The AMI is verified, not only looked up.** It comes from Canonical's public SSM parameter and is
+  checked with `DescribeImages` for owner, architecture, state and root device.
+- **Unknown is not a pass.**
+  - A preflight check that the profile cannot answer is `unknown`, with the reason.
+  - An inventory call that fails goes under `errors`, and the run is then not clean.
+  - Every list is read to its last page.
+- **Prices come from AWS's public price list files**, read without an account. Each rate must match
+  exactly one row. The record keeps each file's version, publication date and SHA-256.
+- **`validate` is not enough.** `tofu console` evaluates each stage's locals in a test.
+
+**Why:**
+- The request asks for one mechanism that destroys at three hours whatever the run does. The watchdog
+  watches only the clock, so a hung training process or a failed launcher does not delay it. Destroy is
+  idempotent, so the watchdog can fire after a normal teardown without harm.
+- The watchdog still depends on the operator's machine and sign-in session. The host deadline depends on
+  neither, and it covers everything billed by the hour.
+- What the host deadline leaves (VPCs, peering, buckets, keys, IAM, budget) costs about $0.003/h until
+  someone destroys it.
+- Zone names map to different physical zones in each account; zone ids do not. A plan should not
+  change its image because Canonical published one between plan and apply.
+- An `AccessDenied` that reads as "nothing found" would report a dirty account as clean.
+- A first page that reads as "everything" would hide a leftover.
+- The earlier estimate used third-party aggregators.
+- `validate` accepted a string `<` comparison that fails as soon as the peering pairs are evaluated.
+
+**Rejected alternatives:**
+- **The expiry tag as the mechanism.** Nothing acts on a tag unless a scheduled job is deployed, and that
+  job would be one more resource, with its own permissions, to create and tear down.
+- **A budget action.** Budget data lags by hours, and an action can stop instances but cannot destroy the
+  stack.
+- **A scheduled Lambda or EventBridge rule in the account** that terminates by tag. It is credential-free,
+  but it is more infrastructure than a one-hour smoke needs. The host deadline gives the same guarantee
+  for compute.
+- **Relying on `tofu destroy`'s exit status.** The watchdog checks with the inventory.
+- **Pinning zone names.** See Why.
+- **Looking up the AMI at plan time.** See Why.
+
+**Risks / edge cases found:**
+- **The default workspace.** `tofu destroy` there finds no state and removes nothing, exit 0. The
+  watchdog sets `TF_WORKSPACE` to the stage; a test covers it.
+- **The tagging API lists resources for a while after they are deleted.** That is why the watchdog's
+  retries wait 2 and then 4 minutes.
+- **The IAM Identity Center session must outlast the deadline**, or the watchdog's destroy fails. The
+  host deadline still ends compute. The session length is to be confirmed at sign-in.
+- **A host that never runs its first-boot script has no deadline.** The watchdog covers it.
+- **Free tiers are ignored**, so the estimate is an upper bound.
+- **A KMS key pending deletion is not billed** (AWS KMS pricing page). Only a key whose deletion was
+  never scheduled keeps costing.

@@ -29,9 +29,12 @@ locals {
   hospitals = { for key, site in local.sites : key => site if site.role == "hospital" }
   witnesses = { for key, site in local.sites : key => site if site.role == "witness" }
   # Every hospital pair, and every hospital with the witness; never witness with witness.
+  # HCL compares numbers only, so each unordered pair is taken once by its position in the sorted keys.
+  site_keys = sort(keys(local.sites))
   pairs = {
-    for pair in setproduct(keys(local.sites), keys(local.sites)) : "${pair[0]}-${pair[1]}" => { requester = pair[0], accepter = pair[1] }
-    if pair[0] < pair[1] && (local.sites[pair[0]].role == "hospital" || local.sites[pair[1]].role == "hospital")
+    for pair in setproduct(range(length(local.site_keys)), range(length(local.site_keys))) :
+    "${local.site_keys[pair[0]]}-${local.site_keys[pair[1]]}" => { requester = local.site_keys[pair[0]], accepter = local.site_keys[pair[1]] }
+    if pair[0] < pair[1] && (local.sites[local.site_keys[pair[0]]].role == "hospital" || local.sites[local.site_keys[pair[1]]].role == "hospital")
   }
   tags = {
     Project               = "medweave"
@@ -67,12 +70,13 @@ module "region" {
   source    = "../modules/region"
   providers = { aws = aws.by_site[each.key] }
 
-  name                = "mw-${var.run_id}-${each.value.site}"
-  role                = each.value.role
-  cidr                = each.value.cidr
-  hospital_peer_cidrs = [for key, site in local.hospitals : site.cidr if key != each.key]
-  witness_peer_cidrs  = each.value.role == "hospital" ? [for site in values(local.witnesses) : site.cidr] : []
-  ports               = var.ports
+  name                 = "mw-${var.run_id}-${each.value.site}"
+  role                 = each.value.role
+  cidr                 = each.value.cidr
+  availability_zone_id = var.availability_zone_ids[each.key]
+  hospital_peer_cidrs  = [for key, site in local.hospitals : site.cidr if key != each.key]
+  witness_peer_cidrs   = each.value.role == "hospital" ? [for site in values(local.witnesses) : site.cidr] : []
+  ports                = var.ports
 }
 
 module "node" {
@@ -80,14 +84,15 @@ module "node" {
   source    = "../modules/node"
   providers = { aws = aws.by_site[each.key] }
 
-  run_id            = var.run_id
-  site              = each.value.site
-  role              = each.value.role
-  subnet_id         = module.region[each.key].subnet_id
-  security_group_id = module.region[each.key].security_group_id
-  instance_type     = each.value.role == "witness" ? var.witness_instance_type : var.instance_type
-  root_volume_gb    = var.root_volume_gb
-  ami_id            = lookup(var.ami_ids, each.key, "")
+  run_id              = var.run_id
+  site                = each.value.site
+  role                = each.value.role
+  subnet_id           = module.region[each.key].subnet_id
+  security_group_id   = module.region[each.key].security_group_id
+  instance_type       = each.value.role == "witness" ? var.witness_instance_type : var.instance_type
+  root_volume_gb      = var.root_volume_gb
+  ami_id              = var.ami_ids[each.key]
+  max_runtime_minutes = var.max_runtime_minutes
 }
 
 module "peering" {

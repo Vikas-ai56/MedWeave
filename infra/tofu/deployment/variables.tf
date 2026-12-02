@@ -64,9 +64,22 @@ variable "root_volume_gb" {
 }
 
 variable "ami_ids" {
-  description = "catalog key -> pinned AMI; missing keys resolve the current Ubuntu 24.04 image"
+  description = "catalog key -> AMI pinned by the preflight (its pins file); every deployed site needs one"
   type        = map(string)
-  default     = {}
+}
+
+variable "availability_zone_ids" {
+  description = "catalog key -> zone id pinned by the preflight, offering the site's instance type"
+  type        = map(string)
+}
+
+variable "max_runtime_minutes" {
+  description = "each host powers itself off (and so terminates) this long after first boot"
+  type        = number
+  validation {
+    condition     = var.max_runtime_minutes >= 30 && var.max_runtime_minutes <= 360
+    error_message = "max_runtime_minutes must be between 30 and 360"
+  }
 }
 
 variable "ports" {

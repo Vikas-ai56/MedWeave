@@ -5,12 +5,16 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**Awaiting approval: the first billable stage, smoke-2r** (`docs/distributed/aws-readiness.md` §7).
-Two c7i.xlarge in ap-south-1 and ap-southeast-1, one peering link, about 1 h, estimated about $1
-(about $3 worst case before the 6 h expiry); teardown verified by `aws_inventory`. Before approval:
-- a read-only AWS profile on this machine, then the P1 preflight and `tofu plan` (neither has run: no
-  credentials here);
-- confirm the prices in the account.
+**P1 for smoke-2r: waiting for a read-only sign-in on this machine** (aws-readiness.md §8: AWS CLI v2,
+`aws configure sso --profile medweave-readonly` with ReadOnlyAccess, `aws sso login`). Then, read-only:
+1. `aws_preflight --stage smoke-2r` → masked account, pinned zones and AMIs, vCPU and VPC headroom;
+2. `tofu plan` for smoke-2r only with the pins → a saved local plan identified by its SHA-256;
+3. one approval request: that exact plan, at most 180 min, the watchdog and on-host cutoff, and the
+   estimate from AWS's price list (expected $0.55; cutoff $1.36; delayed teardown $1.52–$1.92;
+   aws-readiness.md §7.3).
+
+Offline P1 preparation is done (zones by id, verified AMI, quota and VPC headroom, paginated inventory,
+operational cutoff, official prices). No AWS call, no spend.
 
 After the smoke, **T5.5**: the four-region run (full-4r), a separate spend request.
 
@@ -109,10 +113,10 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
-| P1 | AWS preflight: regions, quotas, instance and image availability | doing | this commit | `experiments/distributed/aws_preflight.py` (read-only, fake-client tests). **Not run:** no AWS profile or credentials on this machine. All five regions predate AWS's opt-in regions (to be confirmed) |
-| P2 | Budget alerts, expiry tags, teardown inventory | doing | this commit | budget module (USD 10 account-wide, 50 %/100 % actual, 100 % forecast); `default_tags` with `medweave:run`, `stage`, `owner`, `expires-at`; `experiments/distributed/aws_inventory.py` (read-only, by tag and by kind, tests). Needs AWS: create the budget and confirm the alert, run the inventory after destroy |
-| P3 | OpenTofu: five VPCs, peering, security groups, SSM, EC2, regional S3 + KMS | doing | this commit | `infra/tofu/{modules,deployment}`; `smoke-2r` and `full-4r` stages; `tofu fmt -check`, `init -backend=false`, `validate` pass (OpenTofu 1.13.11, hashicorp/aws 6.74.0; lock with three platforms). **`tofu plan` not run** (needs the account) |
-| P4 | Pinned images, per-site certificates, private names | doing | this commit | per-site bundles (`site_bundle.py`), a separate etcd PKI (`infra/pki/make_etcd_certs.sh`), identity by site id (private IPs as names). Open: container image by digest (Docker engine not running; the smoke pins a source archive and `requirements.txt`), AMI pinned from the first plan |
+| P1 | AWS preflight: regions, zones, images, quotas | doing | this commit | Offline part done: `aws_preflight.py` pins a zone **by id** offering c7i.xlarge and a **verified** Canonical Ubuntu 24.04 AMI per site, measures vCPU (L-1216C47A) and VPC/IGW headroom, reports what the profile cannot read as `unknown`, writes a local pins file that `tofu plan` now requires. Fake-client tests. **Not run:** no AWS profile on this machine (sign-in steps: aws-readiness.md §8) |
+| P2 | Budget alerts, expiry tags, teardown inventory, cutoff | doing | this commit | budget (USD 10, notifications only); `expires-at` tag (a label only); `aws_inventory.py` reads every page and is never clean with an unanswered call (mutation-checked); the 3 h cutoff is operational: `teardown_watchdog.py` (started before apply, destroys in the stage workspace at +180 min, checks with the inventory, retries) and an on-host deadline (power-off at boot + 180 min, shutdown = terminate). Needs AWS: create the budget and confirm the alert, run the inventory after destroy |
+| P3 | OpenTofu: five VPCs, peering, security groups, SSM, EC2, regional S3 + KMS | doing | this commit | `infra/tofu/{modules,deployment}`; `fmt -check`, `init -backend=false`, `validate` pass (OpenTofu 1.13.11, hashicorp/aws 6.74.0); `test_tofu_config.py` evaluates each stage with `tofu console` (found and fixed a string `<` in the peering pairs; smoke-2r = `a-b`, full-4r = 10 links); zones, AMIs and the runtime cap are required inputs. **`tofu plan` not run** (needs the account) |
+| P4 | Pinned images, per-site certificates, private names | doing | this commit | per-site bundles (`site_bundle.py`), a separate etcd PKI (`infra/pki/make_etcd_certs.sh`), identity by site id (private IPs as names). Open: container image by digest (Docker engine not running; the smoke pins a source archive and `requirements.txt`), AMI pinned by the P1 pins file |
 | P5 | WAN measurement matrix | doing | this commit | tools only: `remote_turn` (TCP RTT, channel setup, step latency, compute, bytes), ICMP open between peers, `overlap_bound.py`. Localhost baseline recorded. Needs AWS: the ten paths |
 | P6 | Two-region smoke, then four sites + witness | doing | this commit | local rehearsals: `remote_turn local` (owner and provider processes, isolated bundles, hash-identical to the reference) and `cross_host` (four sites and the witness, TLS etcd, agents; published v1 equal to the reference). Evidence E1–E9 defined in aws-readiness.md §4. Needs AWS: everything; first stage awaits approval |
 
@@ -172,6 +176,7 @@ final report. Broken into items when G3 is in progress.
   join the T0.5 review with the other phase 4 contracts.
 - T0.8 passed in WSL Ubuntu on Python 3.12.3 (two runs). Not yet run on the image's Python 3.14 or in
   hosted CI.
-- AWS access: this machine has no AWS profile. A read-only profile is needed for the P1 preflight and
-  `tofu plan`; an apply profile only after approval. The budget alert e-mail is passed at apply time and
+- AWS access: this machine has no AWS profile. `medweave-readonly` (ReadOnlyAccess, through IAM Identity
+  Center) is needed for the P1 preflight and `tofu plan`; `medweave-deploy` only after approval. Its
+  sign-in session must outlast the watchdog's deadline. The budget alert e-mail is passed at apply time and
   never committed.
