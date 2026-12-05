@@ -1,0 +1,79 @@
+// Split-step wire contract between a data owner and its compute provider (phase 4, direct gRPC).
+//
+// One batch is two calls, always in this order and with one batch in flight per attempt:
+//   Forward:  request = the owner's noisy Head output    reply = the provider's Backbone output
+//   Backward: request = d loss / d Backbone output        reply = d loss / d Head output
+// They replace the relay kinds ACTIVATIONS -> BACKBONE_OUTPUT and GRADIENT -> INPUT_GRADIENT.
+// There is no DONE call: the provider knows from the assignment's work budget when the
+// attempt's last Backward has been served, and an abandoned attempt is ended by the control plane.
+//
+// Operation identity is (run_id, task_id, attempt, sequence, kind). `delivery` and
+// `base_version` are not part of it: see the README next to this file.
+//
+// The file lives at protos/coordinator/transport/ so the generated modules import each other
+// as `coordinator.transport.split_step_pb2`. Regenerate with the command in protos/README.md.
+
+syntax = "proto3";
+
+package medweave.splitstep.v1;
+
+// Served by the compute provider; called by the data owner.
+service SplitStep {
+  // Run the Backbone forward on the owner's Head output for batch `sequence`.
+  rpc Forward(StepRequest) returns (StepReply);
+  // Backpropagate the owner's gradient for batch `sequence` and step the Backbone.
+  rpc Backward(StepRequest) returns (StepReply);
+}
+
+// The assignment attempt a step belongs to, as written by the control plane.
+// run_id/task_id/attempt joined by "/" is the engine's contribution id
+// (coordinator.engine.manifest.Assignment.contribution_id).
+message AttemptRef {
+  string run_id = 1;
+  string task_id = 2;
+  uint32 attempt = 3;       // 1 for the first attempt; a reassigned task gets the next number
+  string base_version = 4;  // the Backbone version the attempt trains from; checked, not identity
+}
+
+enum StepKind {
+  STEP_KIND_UNSPECIFIED = 0;  // invalid
+  FORWARD = 1;
+  BACKWARD = 2;
+}
+
+enum DType {
+  DTYPE_UNSPECIFIED = 0;  // invalid
+  FLOAT32 = 1;
+}
+
+enum Codec {
+  CODEC_UNSPECIFIED = 0;  // invalid
+  RAW_LE = 1;             // C-contiguous element bytes, little-endian, no compression
+}
+
+// A dense tensor. `data` holds exactly product(shape) elements of `dtype`, encoded by `codec`.
+// `data_sha256` is the SHA-256 of the `data` bytes exactly as sent, and of nothing else:
+// shape, dtype and codec are checked against the run manifest's tensor schema instead.
+message Tensor {
+  repeated uint32 shape = 1;  // outermost first; the batch dimension is shape[0]
+  DType dtype = 2;
+  Codec codec = 3;
+  bytes data = 4;
+  bytes data_sha256 = 5;      // 32 bytes
+}
+
+message StepRequest {
+  AttemptRef attempt = 1;
+  optional uint32 sequence = 2;  // batch index within the attempt, from 0; must be present
+  StepKind kind = 3;             // must match the method: FORWARD for Forward, BACKWARD for Backward
+  uint32 delivery = 4;           // 1 on the first send, +1 for each resend of the same request
+  Tensor tensor = 5;
+}
+
+// Echoes the request's attempt, sequence and kind, so the owner can match it to its request.
+message StepReply {
+  AttemptRef attempt = 1;
+  optional uint32 sequence = 2;
+  StepKind kind = 3;
+  Tensor tensor = 4;
+}

@@ -1,0 +1,74 @@
+# Tests on hosted runners. Dependencies follow the Dockerfile: CPU-only torch from the PyTorch index,
+# then requirements.txt; tests add pytest and scikit-learn (experiments), and the Linux suite the pinned
+# Protobuf generator (protos/requirements.txt) for the stub drift check. No cloud credentials are used.
+name: CI
+
+on:
+  pull_request:
+    branches: [integration/demo, main]
+  push:
+    branches: [feature/distributed-training]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  GIT_PYTHON_REFRESH: quiet
+  TORCH_INDEX: https://download.pytorch.org/whl/cpu
+  TEST_REQUIREMENTS: pytest==9.2.0 scikit-learn==1.9.1
+
+jobs:
+  linux-full-suite:
+    name: Linux full suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.15.0 --index-url "$TORCH_INDEX"
+          python -m pip install -r requirements.txt -r protos/requirements.txt $TEST_REQUIREMENTS
+      - name: Tests
+        run: python -m pytest tests -q
+
+  windows-coordinator:
+    name: Windows coordinator
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Install CPU dependencies
+        run: |
+          python -m pip install torch==2.15.0 --index-url $env:TORCH_INDEX
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pip install -r requirements.txt $env:TEST_REQUIREMENTS.Split(" ")
+      - name: Coordinator tests
+        run: python -m pytest tests/unit/coordinator -q --junitxml=coordinator-junit.xml
+      - name: HTTPS relay tests ran and passed
+        run: >-
+          python .github/scripts/require_passed.py coordinator-junit.xml
+          test_https_round_trip_with_the_deployment_ca
+          test_https_relay_is_refused_without_the_ca_and_over_plain_http

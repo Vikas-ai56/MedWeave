@@ -1,0 +1,21 @@
+venv
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.medweave_local/
+.medweave_verify/
+
+# experiment data and tracking
+data/
+mlflow.db
+mlruns/
+mlartifacts/
+wandb/
+
+# TLS material from make_certs.sh: private keys never go in Git
+certs/
+*.key
+
+# macOS Finder metadata
+.DS_Store

@@ -1,0 +1,4 @@
+# Code generator for protos/. 1.81.2 is the newest grpcio-tools whose output runs on protobuf 6
+# (flwr 1.43 needs protobuf < 7) and on grpcio >= 1.81.2. Change it only together with a
+# regeneration, and keep grpcio / protobuf in requirements.txt at or above what it generates for.
+grpcio-tools==1.81.2
