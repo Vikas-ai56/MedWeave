@@ -1635,3 +1635,365 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
   and the hospitals stay in their own processes.
 - **Etcd load.** The coordinator asks etcd for the deadline before every offer and every 0.2 s while
   waiting; fine for four owners, to be measured on WAN links (P5).
+
+## [2026-12-01] Proposed: MedWeave serves only models it trains
+**Status:** Proposed — needs approval from all four members (`docs/inference/spec-inference-proposal.md`,
+item 1). Not in effect.
+**Decision:** Inference serves only models trained or fine-tuned through MedWeave. An open-weight model
+enters only as a starting point the hospitals fine-tune together. "Any model" means any architecture that
+can be trained through MedWeave and cut into Head, Backbone and Tail as its model contract declares.
+**Why:** Serving an unchanged external model adds nothing over a hospital running it itself; a release
+needs MedWeave training provenance.
+**Rejected alternatives:** a general serving layer for any downloaded model.
+**Risks / edge cases found:** No fine-tuning path from an open-weight start exists yet. Federated LLM
+fine-tuning is usually adapter averaging (LoRA), not U-shaped split learning.
+
+## [2026-12-01] Proposed: split inference as a service
+**Status:** Proposed — needs approval from all four members (proposal item 2). Not in effect.
+**Decision:** Hospital PCs run the hospital's private Head and Tail (stateless, as many instances as
+users). MedWeave runs the shared Backbone as a stateless, multi-version service on AWS. One request is
+one image. The image and the prediction stay on the PC; only the cut tensor travels, over mutual TLS.
+**Why:** Hospitals need no GPU or cloud account; the split mirrors training, so it only works with
+models MedWeave trains; the image and prediction never leave the hospital.
+**Rejected alternatives:** whole-model serving at each hospital (no different from downloading a model,
+`medweave-distributed-inference-plan.md:11`); running the Backbone on other hospitals' machines
+(`medweave-distributed-design.md:256`, breaks per-hospital isolation); hospital-owned cloud cells
+(hospitals will not run cloud accounts).
+**Risks / edge cases found:** The service is one shared failure domain. A shallow Head sends tensors close
+to the image. The cut tensor can be larger than the image (PathMNIST: 25,088 bytes FP32 against 2,352
+raw), so a model's cut should sit after downsampling. The inference plan was superseded before it was
+approved; ownership of `serving/` is open (D1).
+
+## [2026-12-01] Proposed: no activation noise at inference
+**Status:** Proposed — needs approval from all four members, Member 3 first (proposal item 3).
+**Decision:** Inference sends clean cut tensors. Activation noise remains a training setting. Confirms
+the 2026-11-12 entry that evaluation is clean (`:34-36`); supersedes the noisy offload in
+`medweave-distributed-inference-plan.md:42`, `:52`, `:73` and `medweave-distributed-design.md:263`.
+**Why:** Noise costs accuracy (σ = 0.25: 3.5 points; σ = 0.5: 5.7 points,
+`docs/features/data-and-privacy.md:114-117`), and a model not trained with noise cannot take noisy
+inputs. Published inversion attacks still succeed at the noise levels that keep accuracy.
+**Rejected alternatives:** raising σ; new privacy algorithms.
+**Risks / edge cases found:** Clean tensors are readable by the service operator (see the trust-model
+entry). The only finite-value check today is in `privacy/noise.py:37`; the service must check itself.
+
+## [2026-12-01] Proposed: inference trust model and protections
+**Status:** Proposed — needs approval from all four members (proposal items 4 and 7).
+**Decision:** The MedWeave Backbone service is an honest-but-curious party. It is reached only over
+mutual TLS with per-device client certificates whose single DNS name is the hospital's site id; it
+checks a deny-list of certificate fingerprints; it stores and logs no tensors; it keeps each
+hospital's requests apart and enforces a per-site in-flight cap. It runs on AWS only. A Nitro Enclave
+executor (`docs/inference/I7-enclave.md`) later removes MedWeave's operators from the trust base for
+CPU Backbones. AWS itself and physical attacks stay trusted.
+**Why:** The service must read a tensor to compute on it; transport security alone does not hide it.
+AWS is the team's only cloud and offers no confidential GPU.
+**Rejected alternatives:** one shared certificate per hospital (one leak exposes every PC); Azure or Google
+Cloud confidential VMs (not available to the team); a TEE on another hospital's own hardware.
+**Risks / edge cases found:** Extends the 2026-11-29 proposed mutual TLS to inference and needs the
+revocation the T3.4 entry lacks (`:621-623`). One CA key can impersonate any hospital, so it must stay
+off the service. An L7 load balancer would break certificate identity; use TCP passthrough.
+
+## [2026-12-01] Proposed: release approval in the control store; adoption and rollback are local
+**Status:** Proposed — needs approval from all four members (proposal item 5).
+**Decision:** A `ReleaseRecord` is a fenced control-store write that proves provenance from existing
+records: the Backbone version's digest, and each site's admitted `private_digest`. Revocation is a
+second fenced write. A hospital adopts an approved release after its own parity check and can return to
+its previous approved release with a local pin, with no control-store write and no quorum, within a
+freshness bound (D2). The service loads an approved-digest manifest produced by a sync job and never
+connects to etcd.
+**Why:** A bad release must be reversible during a control-store outage; reads are linearizable, so a
+site without quorum cannot read or write. Supersedes `medweave-distributed-inference-plan.md:56`.
+**Rejected alternatives:** rollback as a new fenced revision (needs quorum); the service reading etcd
+directly (the etcd channels are insecure, `etcd_store.py:122`).
+**Risks / edge cases found:** Revocation cannot reach a partitioned hospital until the freshness bound
+expires. A C6 restore must quarantine pins newer than its snapshot.
+
+## [2026-12-01] Scope: one-pass models first; stateful models and scale later
+**Status:** Proposed (proposal item 6).
+**Decision:** P0 serves one-pass models with one image per request. Stateful and generative models
+(LLM, VLM), cross-request batching, load and capacity work, priority classes and multi-AZ come later.
+The model contract reserves an `AUTOREGRESSIVE` execution class and serving refuses it.
+**Why:** There is no running inference system to measure yet; splitting a generative model costs one
+network round trip per token and leaves session state on the service.
+**Rejected alternatives:** building five adapters and multi-region serving now.
+**Risks / edge cases found:** The contract must be general enough now to avoid a breaking change.
+
+## [2026-12-01] Proposed: inference implementation shape
+**Status:** Proposed — implementation detail of the entries above; final text lands with each slice.
+**Decision:** New top-level package `serving/` above `coordinator/` (`coordinator` never imports it).
+Serving uses read-only `FrozenStage`s from `split_learning.inference`, never `Institution` or
+`ComputePeer`. The model contract (`ModelSpec`) lives in `split_learning` as plain data; the registry
+binding it to a config and preprocessing lives in `coordinator/engine/models.py`, and the training
+manifest's model fields are derived from it so `manifest_id` stays stable. Wire contract
+`medweave.backbone_inference.v1` with its own `Tensor`; FLOAT32 only in P0. No deduplication cache: a
+request is a pure function and the reply echoes `request_id` and `BackboneRef`. No new runtime
+dependency except `boto3` for S3 reads.
+**Why:** Keeps training code and the Flower baseline untouched; one contract for both paths; nothing on
+the service that could hold one hospital's data for another.
+**Rejected alternatives:** extending `split_step.proto` with inference messages (ties serving to the
+training wire); reusing `ComputePeer` (holds one version and an optimizer); `safetensors` for bundles
+(not needed: `torch.load(weights_only=True)` is the repo's format).
+**Risks / edge cases found:** Changing `turn.py` and `manifest.py` while T5.4 is in flight risks merge
+conflicts; I2 lands after T5.4.
+
+## [2026-12-03] Inference wait budget: 5 seconds per prediction
+**Status:** Proposed (user decision; part of the inference SPEC amendment).
+**Decision:** A single-image prediction counts as successful only when the doctor has it within 5
+seconds, end to end (Head on the PC, network, Backbone, network, Tail). This is the request deadline
+and the success metric: predictions from the served release delivered within 5 s, measured per
+hospital. Per-hospital caps are sized from it in I6.
+**Why:** Interactive use with headroom for slow hospital networks; sub-second would force capacity and
+network work there is no load to justify yet.
+**Rejected alternatives:** under 1 second (interactive only on good networks); minutes (lab-report
+style, loses the interactive use).
+**Risks / edge cases found:** Slow hospital uplinks eat the budget; I6 must report the network share of
+the 5 s separately from compute.
+
+## [2026-12-03] Service outage: the hospital queues the request and retries
+**Status:** Proposed (user decision; closes open decision D6; replaces "explicit error").
+**Decision:** When the Backbone service cannot be reached, the hospital client keeps the request in a
+local queue, shows it as pending, and completes it automatically when the service returns. The queue
+holds the image reference on the PC, not a cut tensor, so the Head runs at send time with the release
+current then. No Backbone weights are ever shipped to the hospital.
+**Why:** A network or AWS outage should delay a doctor's work, not lose it; queuing adds no new trust
+and keeps the "MedWeave serves what it trains" rule.
+**Rejected alternatives:** explicit error after one resend (the doctor must retry by hand); a local
+Backbone fallback (ships weights, same as Hugging Face).
+**Risks / edge cases found:** A queued request outlives the 5 s budget and is reported as degraded, not
+failed. The queue must survive a PC restart and must not leave images outside the hospital's normal
+storage.
+
+## [2026-12-03] The service serves only the latest stable release
+**Status:** Proposed (user decision; supersedes the local pin and rollback part of the 2026-12-01
+entry "release approval in the control store; adoption and rollback are local").
+**Decision:** The Backbone service serves one release: the latest stable one, meaning the newest
+approved, unrevoked release. Every hospital uses it with its matching Head/Tail from the same release.
+Rollback is MedWeave-wide: revoking the latest release makes the previous stable release the latest.
+Hospitals no longer pin or roll back on their own.
+**Why:** One served version keeps the service simple and makes the loaded set exact; the spec's
+"current and previous per hospital" set was unknowable because pins never left the hospital.
+**Rejected alternatives:** all approved releases loaded with explicit retire; hospitals reporting their
+pins; loading a version on first request (cold starts).
+**Risks / edge cases found:** Hospitals cannot swap Head/Tail at the same instant, so the outgoing
+release must stay loaded for a bounded handover window during a switch (length to be specified). A bad
+release reaches every hospital at once, so the switch needs a check before traffic moves. A hospital
+can no longer stay on an older release by itself.
+
+## [2026-12-03] GPU work runs on external providers; AWS runs the gateway
+**Status:** Proposed (user decision; supersedes "AWS only" in the 2026-12-01 entries "split inference
+as a service" and "inference trust model and protections").
+**Decision:** Hospitals connect only to MedWeave's gateway on AWS (mTLS, site identity, admission,
+deadlines, routing). Every GPU Backbone runs on a serverless GPU provider such as Modal or fal, behind
+the gateway, through the `BackboneExecutor` interface. Swapping a provider never touches a hospital.
+**Why:** Always-on GPUs are not affordable; serverless providers scale to zero and start in seconds,
+while AWS scale-to-zero GPU cold starts are reported in minutes (AWS documents only "a brief delay").
+**Rejected alternatives:** AWS only (SageMaker scale-to-zero, slow cold starts); critical models
+warm on AWS with providers only for burst (two GPU estates to run).
+**Risks / edge cases found:** The provider holds Backbone weights and sees hospital cut tensors in
+memory, so it is a subprocessor: a BAA/DPA is required before any real patient data. Modal's BAA is
+Enterprise-only and its security page excludes memory snapshots, its fast-start feature; fal has no
+first-party BAA statement found. A Nitro enclave on AWS now covers only the gateway, not the compute,
+so I7 needs re-scoping. Data residency depends on the provider's regions.
+
+## [2026-12-03] Criticality is declared per model
+**Status:** Proposed (user decision).
+**Decision:** Each model's `ModelSpec` declares a criticality class, `CRITICAL` or `ROUTINE`. A
+`CRITICAL` model always keeps warm capacity and is never routed to a cold start; a `ROUTINE` model may
+scale to zero, and a cold start that overruns the 5 s budget is absorbed by the hospital queue. A
+request cannot raise its own class. Completion-time routing across backends comes later; P0 ships the
+field and the per-model warm floor.
+**Why:** Capacity is planned per model; a per-request flag needs authorization and abuse limits.
+**Rejected alternatives:** a per-request urgent flag set by the doctor.
+**Risks / edge cases found:** A warm floor on a provider is a standing cost for every critical model.
+
+## [2026-12-03] Known-answer probes: next, not P0
+**Status:** Proposed (user decision).
+**Decision:** Random known-answer probes (test tensors and expected Backbone outputs in the release
+bundle, sent by the hospital client at random times) are deferred to the slice after P0.
+**Why:** P0 keeps its current scope; the reply's echoed `BackboneRef` and the release parity check cover
+P0's demo.
+**Rejected alternatives:** probes in P0.
+**Risks / edge cases found:** Until probes land, a provider running the wrong weights is detected only by
+accuracy drift, since the echoed digest is the service's own claim.
+
+## [2026-12-03] Inference scope: serve the latest stable checkpoint; training produces it
+**Status:** Proposed (user decision).
+**Decision:** The inference track takes the latest stable checkpoint and serves it to every node that
+asks. Producing that checkpoint is the training track's job: parallel training, merging updates,
+deadlocks and race conditions, and supplying a matching Head/Tail for every hospital that will use the
+release. Inference does not design or change any of it.
+**Why:** Clear ownership between the two teams; the inference side needs only a stable hand-off.
+**Rejected alternatives:** inference adding training-side rules (FedBuff-style buffering, per-hospital
+Head/Tail refits).
+**Risks / edge cases found:** If a release lacks a Head/Tail for some hospital, that hospital cannot be
+served; the hand-off must state this requirement to the training team.
+
+## [2026-12-03] Inference build approach: deployed path first, separate from training
+**Status:** Proposed (user decision).
+**Decision:** The first thing built is the real path: hospital client → gateway on AWS → Backbone
+worker on Modal (or the chosen provider) → back. Local loopback runs only in tests, because CI cannot
+reach the provider. Inference code stays separate from training: `serving/` imports only the model
+architecture and the checkpoint readers from `split_learning`, and changes no training code. The
+hand-off is simply "the latest stable checkpoint" (PyTorch `.pt` today; other formats such as ONNX
+behind the same loader interface later). Resolves D8: PathCNN v1 runs on the provider in P0.
+**Why:** The provider and the AWS gateway are the biggest unknowns; building them first finds problems
+early. Training and inference share little beyond the model definition.
+**Rejected alternatives:** a same-machine first build with the deployment last; importing training
+components such as `Institution` or `ComputePeer`.
+**Risks / edge cases found:** Needs AWS and provider access, a budget alert and a teardown inventory
+before anything is provisioned. The trained PathMNIST Head/Tail files were never kept (the run used a
+temporary folder; only `backbone_best.pt` reached `mlruns/`), so a stand-in checkpoint needs a new run.
+
+## [2026-12-03] Inference spec suite rewritten from scratch
+**Status:** Proposed (spec rewrite; the new suite is `docs/inference/00`–`07`, `proposal.md`).
+**Decision:** The earlier inference suite (I0–I7 and its proposal) is replaced in full and archived
+outside the repository. Earlier inference entries in this log:
+- **Still stand:** 2026-12-01 "serves only models it trains", "no activation noise at inference",
+  "one-pass models first"; 2026-12-03 "5 s budget", "queue on outage", "criticality per model",
+  "probes next", "inference scope", "build approach" (its format line is replaced below).
+- **Stand in rule, mechanism replaced:** 2026-12-01 "split inference as a service" (now gateway plus
+  provider workers); 2026-12-03 "latest stable release" (now a release tool and an SSM manifest, not
+  control-store records); 2026-12-03 "GPU work on providers" (now Modal Servers).
+- **Superseded:** 2026-12-01 "inference trust model and protections", "release approval in the control
+  store; adoption and rollback are local", "inference implementation shape".
+**Why:** Decisions made on 2–3 December changed the design enough that editing the old specs would have
+mixed two plans.
+**Rejected alternatives:** patching the old suite file by file.
+**Risks / edge cases found:** Readers of older notes may meet terms that no longer exist (`FrozenStage`,
+`ReleaseRecord`, local pins); the archive is the only place they remain.
+
+## [2026-12-03] Serving artifacts are single-file ONNX; importers are the only bridge to training
+**Status:** Proposed; "Head includes preprocessing (uint8 input), Tail includes softmax" narrowed to
+PathCNN's adapter by "[2026-12-04] Inference is model-agnostic through adapters".
+**Decision:** Every Backbone and plug is served as one ONNX file with its weights embedded, loaded from
+bytes after a SHA-256 check, with no custom-op libraries and basic graph optimisation. The Head includes
+preprocessing (uint8 input) and the Tail includes softmax. ONNX Runtime runs on PCs (CPU) and workers
+(TF32 off on GPU). Training checkpoints in any format are converted by importers, the only code that
+imports torch, `split_learning` or `institution_data`. Parity gate: max absolute difference ≤ 1e-3
+and 100% top-class agreement on the held-out set.
+**Why:** Serving must not depend on training's code. ONNX is self-describing and runs no code on load;
+onnxruntime is a 17–28 MB install with Python 3.14 wheels. Measured on the test checkpoint: opset 23
+export, 100% top-class agreement on 7,180 images, max difference 5.7e-5.
+**Rejected alternatives:** state_dict plus model code (couples serving to training, torch on every PC);
+TorchScript (deprecated since PyTorch 2.10); `torch.export` `.pt2` (its loader uses pickle);
+AOTInductor and TensorRT plans (native code; tied to one GPU and version).
+**Risks / edge cases found:** Export of future transformer Backbones is unproven; flip the Backbone to
+safetensors plus serving-owned code if export fails or ONNX Runtime is materially slower on GPU. The
+exporter writes weights to separate `.data` files by default; importers must embed them.
+
+## [2026-12-03] Plug files stay at their hospital
+**Status:** Proposed.
+**Decision:** Importers run in three steps: MedWeave imports the Backbone; each hospital imports its own
+Head and Tail and runs parity locally; MedWeave assembles a release from cards (fingerprints) only.
+**Why:** Inference privacy without noise depends on the Head being private; published attacks invert
+cut tensors when the Head's weights are known.
+**Rejected alternatives:** MedWeave holding every hospital's plug files.
+**Risks / edge cases found:** Getting new plugs onto PCs is manual in P0 (R5).
+
+## [2026-12-03] What "any model" means for inference
+**Status:** Proposed; "fixed or bounded tensor shapes" narrowed to fixed shapes by "[2026-12-04]
+Inference wire: check once, send only bytes".
+**Decision:** Served models must be one pass per input, with fixed or bounded tensor shapes, a private
+Head, and plugs light enough for a CPU PC. Generation token by token, diffusion loops, ragged shapes and
+public unmodified first layers as the Head are refused until a new design exists.
+**Why:** Research on 2026-12-03: split generation needs a network trip per token and server-side
+caches (Petals); hidden states of public LLM layers give back the input exactly (SipIt) and stay
+attackable after fine-tuning (BiSR); cut tensors of larger models are 0.3–33 MB per request.
+**Rejected alternatives:** "serve any model" without limits.
+**Risks / edge cases found:** Medical VLMs and report generation fall outside P0.
+
+## [2026-12-03] Cut contract fields
+**Status:** Superseded by "[2026-12-04] Inference wire: check once, send only bytes".
+**Decision:** The contract has named tensors on each side, each dim fixed or bounded, an explicit batch
+dim of 1, dtypes FLOAT32 (P0), FLOAT16, BFLOAT16 and INT8 reserved, little-endian row-major data, and a
+contract id on every request. No session, cache, generation, compression or per-request metadata
+fields. Wire package `medweave.inference.v1`; the gateway sends the same messages to workers over HTTPS.
+**Why:** Leaves room for masks, several tensors and text-like inputs without a breaking change, while
+keeping the service stateless and free of patient metadata.
+**Rejected alternatives:** a single unnamed tensor (breaks on the first two-input model); adding session
+fields now (makes the service stateful).
+**Risks / edge cases found:** Bounded dims leak input length unless padded to the bound or to buckets.
+
+## [2026-12-03] Workers are Modal Servers, one deployment per release
+**Status:** Proposed.
+**Decision:** Each release's Backbone runs in its own Modal app as a Server (an ordinary HTTP server),
+with Modal's proxy authentication plus a MedWeave worker key. `CRITICAL` models keep at least two warm
+containers; `ROUTINE` scale to zero. No memory snapshots.
+**Why:** Modal's docs state Functions keep inputs and outputs for up to 7 days with no off switch, while
+Servers never write payloads to disk. GPU containers can be preempted, so one warm container is not
+enough for a critical model. Memory snapshots are outside Modal's BAA.
+**Rejected alternatives:** Modal Functions called with `.remote()`; one app holding several releases.
+**Risks / edge cases found:** A Server with no warm container answers 503 and does not queue; the
+gateway retries within the deadline and the client queue takes the rest. Modal logs are stored in the
+US. Singapore is not confirmed as a Modal region.
+
+## [2026-12-03] Gateway P0: one EC2 instance, mTLS in the gateway, a CA only for inference
+**Status:** Proposed.
+**Decision:** One t4g.small instance with an Elastic IP; mutual TLS ends in the gateway process, which
+reads the site id from the certificate's single DNS name and the device id from the certificate hash.
+Certificates come from a CA used only for inference. A deny-list in SSM blocks lost devices. Secrets and
+the serving manifest are SSM parameters. Several instances later sit behind a TCP pass-through NLB.
+**Why:** Keeps identity exactly where it is checked today, at about $16 a month.
+**Rejected alternatives:** NLB mTLS (gives targets no certificate data); ALB mTLS (identity in headers
+not documented as spoof-proof); API Gateway (no gRPC); reusing training's CA (training certificates
+would grant inference access).
+**Risks / edge cases found:** One instance is a single point of failure in P0; the client queue absorbs
+outages.
+
+## [2026-12-03] Serving manifest and release tool
+**Status:** Proposed.
+**Decision:** What is served is an SSM parameter (per model: latest release and outgoing release with
+its window), written only by `python -m serving.release` through pure transitions (`publish`,
+`withdraw`, `expire`) and polled by the gateway every 30 s. `publish` deploys the worker and checks smoke
+inputs before the manifest changes.
+**Why:** Serving must keep working when training's control store is busy or down, and the parameter's
+version history records what was served when.
+**Rejected alternatives:** release records in training's control store; a local manifest file on the
+gateway host.
+**Risks / edge cases found:** Changes take effect within one poll interval, not instantly.
+
+## [2026-12-03] Serving scope is framed as cases of the latent at the cut
+**Status:** Proposed (refines "What 'any model' means for inference", same day).
+**Decision:** What can be served is decided by what crosses the cut, the latent representation. Eight
+cases:
+- **P0:** A, one input and one task.
+- **Fit the contract, need training support:** B, many Tails on one latent; C, many Heads into one
+  latent; D, the latent as an embedding product; E, whole-slide images as one request per tile with
+  aggregation on the PC.
+- **Later:** F, several inputs per request (named tensors reserved); G, state over time, possible
+  without service memory if the PC holds the state.
+- **Out:** H, generative models.
+**Why:** Plug-and-play across inputs and tasks is a property of the shared latent, not of the model
+family. The earlier wording used LLM examples that do not reflect MedWeave's imaging use. Equal shapes
+are not enough; plugs must be trained to the same latent, so they ship with their Backbone version.
+**Rejected alternatives:** a single list of limits illustrated with LLM figures.
+**Risks / edge cases found:** Case D indexes must be rebuilt on each release unless training adopts
+backward-compatible representations. Case E multiplies requests per slide by thousands, so batching
+and per-slide latency need their own design before it is offered.
+
+## [2026-12-03] Serving cases are organised by how the computation runs, not by latent representation
+**Status:** Proposed (replaces the framing in "Serving scope is framed as cases of the latent at the
+cut", same day; the eight cases and their statuses are unchanged).
+**Decision:** The serving cases are described by what a request needs: one pass or many, how much
+travels, whether state carries over. The latent-representation view stays as background only: a Head
+and Tail are trained with one Backbone version and ship with it.
+**Why:** The latent view explains single predictions (cases A–D) but is counterintuitive for whole
+slides, data over time and generation, where the computation pattern decides.
+**Rejected alternatives:** organising every case around the latent at the cut.
+**Risks / edge cases found:** None new.
+
+## [2026-12-03] Model priority beyond warm capacity
+**Status:** Proposed (extends "Criticality is declared per model").
+**Decision:** Criticality acts at every point where requests compete, not only at the worker:
+- **Gateway:** R of its N threads are reserved for `CRITICAL` models, and each site has a separate
+  in-flight cap per class.
+- **PC queue:** critical rows are sent first, with faster retries (1 s to 15 s against 5 s to 5 min
+  for routine), and an alert if a critical row waits more than 60 s or expires.
+- **Status:** the class is reported so the client can order its queue.
+- **Source of truth:** the class always comes from the serving manifest; requests carry no priority.
+**Why:** With warm capacity alone, a routine burst could fill a hospital's slots and block a critical
+request, and the queue would retry critical work behind old routine rows. Workers need no priority,
+because each release has its own deployment.
+**Rejected alternatives:** a per-request priority field (a request could promote itself); preemption
+of running work (not needed for one-pass requests of a few hundred ms).
+**Risks / edge cases found:** R and the caps must be sized from measurements (07); too large a reserve
+wastes capacity when no critical model is in use.
