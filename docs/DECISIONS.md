@@ -2089,3 +2089,85 @@ the generator, and training commits its own generated files. Also rejected: rewr
 `docs/CODEBASE.md` now, because other members own most of it.
 **Risks / edge cases found:** Every inference change must update `docs/inference/CODEBASE.md` in the
 same change, including the review path and the verified table.
+
+## [2026-12-04] Inference is model-agnostic through adapters
+**Status:** Accepted (inference lead).
+**Decision:**
+- **Pipeline and adapters.** Importing is one pipeline for every model: export to single-file ONNX,
+  parity, cards, `assemble`. Each model family supplies one adapter. The adapter builds the parts with
+  training's code, declares what its plugs take in and give out, and supplies parity samples. The
+  adapter name is training's `RunManifest.adapter` (`path_cnn_v1-group`).
+- **Complete plugs.** A Head takes the input as the hospital's app has it, and a Tail returns the final
+  answer. Preprocessing and softmax are PathCNN's choices, not rules.
+- **Cards.** `HeadCard` and `TailCard` have a `name` and a list of inputs or outputs, and `TailCard`
+  has optional `labels` per output. `DType` gains `INT64` for a Head's own inputs, such as token ids. A
+  site has at least one Head and one Tail.
+- **Parity.** The gate checks values on every cut tensor and Tail output, and the top label only where
+  an output has labels.
+- **Placement.** `assemble` moves to `serving/release/`, because it needs no torch. The client's
+  `classify` becomes `predict` with named inputs and outputs.
+- **Model settings.** The hand-written architecture note is dropped. The model name and criticality
+  are flags of `import-backbone` and `assemble`, and worker hardware is a release-tool setting.
+
+**Why:** The previous plan assumed one image in and class probabilities out, and one Head and one Tail
+per site. That held in four places:
+- `TailCard.class_names` and single `input_spec` / `output_spec`;
+- softmax and ÷255 written as rules (L6);
+- a top-class-only parity gate;
+- `classify()` returning a class.
+
+This contradicted serving cases B (several Tails, e.g. a risk score), C (Heads for other input types,
+e.g. text) and D (embeddings), which the overview lists as in scope. The note also copied training's
+config by hand.
+
+**Rejected alternatives:**
+- A generic `Stage` interface over runtimes. There is one runtime. A second format would add a
+  `format` field to cards when the logged ONNX flip trigger fires.
+- Reading training's `MODEL_CONFIG` from `coordinator`. Serving never imports `coordinator`, so the
+  PathCNN adapter calls `path_cnn_v1_config(norm="group")` from `split_learning`.
+- A free-form metadata dictionary on cards. It is not checked.
+
+**Risks / edge cases found:**
+- Training's run manifest names the adapter but not its split point (`head_stages`). If training
+  changes the split under the same name, weight loading fails with a shape error, not silently. Ask
+  training to version the adapter name when the split changes.
+- Text Heads need inputs padded to a fixed length (L16).
+
+## [2026-12-04] Inference slice 02 built: ONNX files, importers, assemble
+**Status:** Accepted (inference lead).
+**Decision:**
+- **Separate weight files.** `OnnxModel.load` reads each file with `onnx` and refuses any tensor that
+  points to a separate data file, before onnxruntime sees it. So `onnx` is a runtime dependency of
+  `serving/artifacts`, not only of the importers.
+- **CPU only.** `OnnxModel.load` runs on CPU only. The CUDA option, with TF32 off, comes with the first
+  GPU worker.
+- **Backbone checkpoint for parity.** `import-plugs` takes the Backbone checkpoint as well as
+  `backbone.onnx`, because parity compares the whole torch chain with the whole ONNX chain.
+- **Pass rule.** `ParityReport.passed` is computed from the report's own numbers against the fixed
+  1e-3 gate. The report does not store a pass flag or a tolerance.
+- **Export bytes.** The exporter's bytes are taken from its in-memory model, which already holds the
+  weights.
+
+**Why:**
+- On 2026-12-04, onnxruntime 1.32.0 loaded a model given as bytes whose weights were in a separate
+  file, reading that file from the working directory. The earlier claim that loading from bytes blocks
+  external files was wrong.
+- There is no GPU worker to test CUDA on.
+- A report that carried its own tolerance or pass flag could not be trusted by `assemble`.
+
+**Rejected alternatives:**
+- Setting onnxruntime's external-initializer folder to an empty directory. It is a workaround, not a
+  check.
+- Running parity only part by part. That misses errors that build up along the chain.
+
+**Risks / edge cases found:**
+- A part larger than 2 GB cannot be one ONNX file. This is added to the flip trigger for the
+  Backbone format.
+- Parity cannot catch a preprocessing mistake, because both chains share the wrapped Head. A test
+  compares the PathCNN Head with training's `to_model_inputs` directly.
+- The local venv has grpcio 1.85.1 against the 1.85.4 pin. This fails
+  `test_stubs_import_and_run_on_the_pinned_runtime`, and predates this slice.
+
+**Evidence:** test checkpoint → release `9de0908b64a4`. Four sites × 7,180 test images: 100% same top
+label; largest difference 6.4e-5 (Backbone output, inst-3); about 12 s per site on CPU.
+
