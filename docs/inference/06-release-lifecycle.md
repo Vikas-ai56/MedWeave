@@ -23,7 +23,8 @@ L11, L12, L15 in [00-overview.md](00-overview.md); handover window R3; plug dist
 | `status` | Serving manifest, worker deployments, and SSM version history |
 
 - **Smoke inputs.** `import-backbone` stores 16 cut-tensor inputs and their expected Backbone outputs in
-  the release folder, made from the adapter's public samples. They are used only by `publish`.
+  the release folder, taken from the fixed random cut tensors of the Backbone parity check (02). They
+  are used only by `publish`.
 - **Manifest writes** go through `ServingManifest` (01): one pure function per transition
   (`publish`, `withdraw`, `expire`), then one SSM `PutParameter` with overwrite. The parameter's
   version history is the record of what was served when.

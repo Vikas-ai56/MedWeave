@@ -5,6 +5,7 @@ import pytest
 from serving.contract import (
     CutContract,
     DType,
+    FileFormat,
     HeadCard,
     ReleaseManifest,
     TailCard,
@@ -16,7 +17,13 @@ HEAD_OUTPUT = TensorSpec(name="head_output", dtype=DType.FLOAT32, shape=(1, 32, 
 BACKBONE_OUTPUT = TensorSpec(name="backbone_output", dtype=DType.FLOAT32, shape=(1, 128, 7, 7))
 IMAGE = TensorSpec(name="image", dtype=DType.UINT8, shape=(1, 28, 28, 3))
 PROBABILITIES = TensorSpec(name="probabilities", dtype=DType.FLOAT32, shape=(1, 3))
-SHARED = {"site_id": "inst-1", "backbone_sha256": "b" * 64, "contract_id": "c" * 64, "onnx_sha256": "d" * 64}
+SHARED = {
+    "site_id": "inst-1",
+    "backbone_sha256": "b" * 64,
+    "contract_id": "c" * 64,
+    "file_format": FileFormat.TORCH_EXPORT,
+    "file_sha256": "d" * 64,
+}
 
 
 @pytest.mark.parametrize(

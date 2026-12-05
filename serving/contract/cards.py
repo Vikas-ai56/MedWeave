@@ -1,8 +1,9 @@
 """Cards describing a model, its cut contract, its Backbone, its Heads and Tails, and a release.
 
-A site can have several Heads (one per input type) and several Tails (one per task), told apart by
-`name`. A Tail's `labels` name the values along the last dim of an output; outputs such as scores or
-embeddings have none.
+Every part card names its file's format and SHA-256. The Backbone card also records the SHA-256 of the
+checkpoint it was made from, which hospitals must use for their parity check. A site can have several
+Heads (one per input type) and several Tails (one per task), told apart by `name`. A Tail's `labels`
+name the values along the last dim of an output; outputs such as scores or embeddings have none.
 """
 
 from enum import StrEnum
@@ -11,6 +12,7 @@ from typing import Annotated, Self
 from pydantic import AwareDatetime, Field, field_validator, model_validator
 
 from serving.contract.base import FrozenModel
+from serving.contract.formats import FileFormat
 from serving.contract.tensors import DType, TensorSpecs
 
 
@@ -39,7 +41,9 @@ class CutContract(FrozenModel):
 class BackboneCard(FrozenModel):
     model_name: str
     contract_id: str
-    onnx_sha256: str
+    file_format: FileFormat
+    file_sha256: str
+    checkpoint_sha256: str
 
 
 class HeadCard(FrozenModel):
@@ -48,7 +52,8 @@ class HeadCard(FrozenModel):
     backbone_sha256: str
     contract_id: str
     inputs: TensorSpecs
-    onnx_sha256: str
+    file_format: FileFormat
+    file_sha256: str
 
 
 class TailCard(FrozenModel):
@@ -58,7 +63,8 @@ class TailCard(FrozenModel):
     contract_id: str
     outputs: TensorSpecs
     labels: dict[str, tuple[str, ...]] = Field(default_factory=dict)
-    onnx_sha256: str
+    file_format: FileFormat
+    file_sha256: str
 
     @model_validator(mode="after")
     def validate_labels(self) -> Self:

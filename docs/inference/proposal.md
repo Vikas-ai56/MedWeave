@@ -19,7 +19,7 @@ SPEC FR-11 asks only for "a basic classification inference demonstration" as a l
 | SPEC §2.6 (`:248-256`) | HTTP through the trusted relay | mTLS gRPC from hospital PCs to the gateway; HTTPS from the gateway to workers |
 | `global_rules.md` §2 (`:30`) | No production infrastructure unless the specification requires it | This amendment is that requirement |
 | `global_rules.md` §3 (`:38`) | Docstrings on important classes and functions | The inference lead's rule for `serving/`: one module docstring, no inline comments (R6) |
-| `global_rules.md` §5 (`:59`) | Avoid new dependencies | pydantic, onnxruntime, onnx, onnxscript, httpx, boto3, modal are needed (PI8) |
+| `global_rules.md` §5 (`:59`) | Avoid new dependencies | pydantic, onnxruntime, onnx, onnxscript, httpx, boto3, modal are needed; tensorrt, cuda-python and torch-tensorrt on GPU workers that serve TensorRT parts (PI8) |
 | DECISIONS 2026-11-13 (`:186`) | Mutual TLS rejected | Inference uses mTLS with per-device certificates |
 | DECISIONS T3.4 (`:621-623`) | No revocation; one CA issues everything | A CA only for inference, and a deny-list for lost devices |
 
@@ -36,7 +36,7 @@ Full entries are in [DECISIONS.md](../DECISIONS.md) under 2026-12-03, each marke
 | **PI5** | Latest stable only. A release tool publishes and withdraws; the serving manifest lives outside training's control store; rollback is withdrawal. | Training decides what is stable; serving must keep working when training's control store is busy or down. |
 | **PI6** | Scope for P0: slices 01–07. Probes, confidential compute, batching, several gateway instances and automatic plug distribution come after. | Nothing to measure yet beyond the first path. |
 | **PI7** | Cloud: one gateway on AWS; workers as Modal Servers, one per release; regions chosen per hospital country (R1). | Always-on GPUs are not affordable; Modal Servers do not store request payloads. |
-| **PI8** | New dependencies, each limited to where it runs: pydantic (all serving parts; already installed with FastAPI), onnxruntime (PCs, workers), onnx and onnxscript (importers), httpx and boto3 (gateway), modal (operator only). | Light PCs; no torch outside importers. |
+| **PI8** | New dependencies, each limited to where it runs: pydantic (all serving parts; already installed with FastAPI), onnxruntime (PCs and workers serving ONNX parts), onnx and onnxscript (importers), tensorrt, cuda-python and torch-tensorrt (GPU workers serving TensorRT parts, and the importer that builds them), httpx and boto3 (gateway), modal (operator only). torch, already a training dependency, also runs parts served in a PyTorch format. | Each machine installs only the runtimes its parts' formats need; a PC with ONNX plugs needs no torch. |
 | **PI9** | `serving/` is owned by the inference lead. | Clear ownership (`global_rules.md` §4). |
 
 ## Proposed spec text

@@ -9,10 +9,12 @@ from pydantic import BaseModel
 
 from serving.contract import (
     BackboneCard,
+    BackboneParityReport,
     CutContract,
     HeadCard,
+    PairCheck,
     ParityCheck,
-    ParityReport,
+    PlugParityReport,
     ReleaseManifest,
     TailCard,
 )
@@ -24,22 +26,17 @@ def write(path: Path, value: BaseModel) -> None:
     path.write_text(value.model_dump_json())
 
 
-def passing_report(site_id: str, heads: list[HeadCard], tails: list[TailCard], backbone_sha256: str) -> ParityReport:
-    return ParityReport(
+PASSING_CHECK = ParityCheck(samples=8, max_abs_diff={"tail/probabilities": 1e-5}, label_agreement={"probabilities": 1.0})
+
+
+def passing_report(site_id: str, heads: list[HeadCard], tails: list[TailCard], backbone_sha256: str) -> PlugParityReport:
+    return PlugParityReport(
         site_id=site_id,
         backbone_sha256=backbone_sha256,
-        head_sha256s={head.name: head.onnx_sha256 for head in heads},
-        tail_sha256s={tail.name: tail.onnx_sha256 for tail in tails},
-        checks=tuple(
-            ParityCheck(
-                head_name=head.name,
-                tail_name=tail.name,
-                samples=8,
-                max_abs_diff={"tail/probabilities": 1e-5},
-                label_agreement={"probabilities": 1.0},
-            )
-            for head in heads
-            for tail in tails
+        head_sha256s={head.name: head.file_sha256 for head in heads},
+        tail_sha256s={tail.name: tail.file_sha256 for tail in tails},
+        pairs=tuple(
+            PairCheck(head_name=head.name, tail_name=tail.name, check=PASSING_CHECK) for head in heads for tail in tails
         ),
     )
 
@@ -49,6 +46,8 @@ def release_folder(tmp_path: Path, release: ReleaseManifest) -> Path:
     folder = tmp_path / "release"
     write(folder / "contract.json", release.contract)
     write(folder / "backbone.json", release.backbone)
+    backbone_check = ParityCheck(samples=64, max_abs_diff={"backbone/backbone_output": 2e-5})
+    write(folder / "backbone-parity.json", BackboneParityReport(backbone_sha256=release.backbone.file_sha256, check=backbone_check))
     for site_id in sorted({head.site_id for head in release.heads}):
         heads = [head for head in release.heads if head.site_id == site_id]
         tails = [tail for tail in release.tails if tail.site_id == site_id]
@@ -56,7 +55,7 @@ def release_folder(tmp_path: Path, release: ReleaseManifest) -> Path:
             write(folder / "plugs" / site_id / "heads" / f"{head.name}.json", head)
         for tail in tails:
             write(folder / "plugs" / site_id / "tails" / f"{tail.name}.json", tail)
-        write(folder / "plugs" / site_id / "parity.json", passing_report(site_id, heads, tails, release.backbone.onnx_sha256))
+        write(folder / "plugs" / site_id / "parity.json", passing_report(site_id, heads, tails, release.backbone.file_sha256))
     return folder
 
 
@@ -79,7 +78,7 @@ def refresh_parity(folder: Path, site_id: str) -> None:
     heads = [HeadCard.model_validate_json(path.read_text()) for path in sorted(site.glob("heads/*.json"))]
     tails = [TailCard.model_validate_json(path.read_text()) for path in sorted(site.glob("tails/*.json"))]
     backbone = BackboneCard.model_validate_json((folder / "backbone.json").read_text())
-    write(site / "parity.json", passing_report(site_id, heads, tails, backbone.onnx_sha256))
+    write(site / "parity.json", passing_report(site_id, heads, tails, backbone.file_sha256))
 
 
 def card_in_another_site(folder: Path) -> None:
@@ -104,13 +103,14 @@ def missing_parity(folder: Path) -> None:
 
 
 def parity_for_other_files(folder: Path) -> None:
-    rewrite(folder / "plugs/inst-1/parity.json", ParityReport, head_sha256s={"tile": "0" * 64})
+    rewrite(folder / "plugs/inst-1/parity.json", PlugParityReport, head_sha256s={"tile": "0" * 64})
 
 
 def parity_with(folder: Path, **changes: object) -> None:
     path = folder / "plugs/inst-1/parity.json"
-    report = ParityReport.model_validate_json(path.read_text())
-    write(path, report.model_copy(update={"checks": (report.checks[0].model_copy(update=changes),)}))
+    report = PlugParityReport.model_validate_json(path.read_text())
+    pair = report.pairs[0]
+    write(path, report.model_copy(update={"pairs": (pair.model_copy(update={"check": pair.check.model_copy(update=changes)}),)}))
 
 
 def values_too_far_apart(folder: Path) -> None:
@@ -121,6 +121,20 @@ def top_labels_disagree(folder: Path) -> None:
     parity_with(folder, label_agreement={"probabilities": 0.999})
 
 
+def missing_backbone_parity(folder: Path) -> None:
+    (folder / "backbone-parity.json").unlink()
+
+
+def backbone_parity_for_another_file(folder: Path) -> None:
+    rewrite(folder / "backbone-parity.json", BackboneParityReport, backbone_sha256="0" * 64)
+
+
+def backbone_values_too_far_apart(folder: Path) -> None:
+    path = folder / "backbone-parity.json"
+    report = BackboneParityReport.model_validate_json(path.read_text())
+    write(path, report.model_copy(update={"check": report.check.model_copy(update={"max_abs_diff": {"backbone/backbone_output": 0.01}})}))
+
+
 def test_assemble_rebuilds_the_release_from_its_cards(release_folder, release):
     assert assemble(release_folder, release.model.criticality, release.created_at) == release
 
@@ -129,6 +143,9 @@ def test_assemble_rebuilds_the_release_from_its_cards(release_folder, release):
     "break_folder",
     [
         other_contract,
+        missing_backbone_parity,
+        backbone_parity_for_another_file,
+        backbone_values_too_far_apart,
         head_for_another_backbone,
         card_in_another_site,
         site_without_a_tail,

@@ -8,7 +8,7 @@ with [CODEBASE.md](CODEBASE.md). Specs, in reading order:
 | [00-overview.md](00-overview.md) | **Start here.** The design on one page: terms, boundaries, what "any model" means, decisions, slices |
 | [proposal.md](proposal.md) | **Proposed** SPEC amendment and the approval checklist for all four members |
 | [01-contracts-and-wire.md](01-contracts-and-wire.md) | Tensor, card, release and serving-manifest definitions; the wire messages |
-| [02-artifacts-and-importer.md](02-artifacts-and-importer.md) | ONNX stages; turning a training checkpoint into a release |
+| [02-artifacts-and-importer.md](02-artifacts-and-importer.md) | One runner per file format (ONNX, PyTorch, TensorRT, Torch-TensorRT); turning a training checkpoint into a release |
 | [03-deployed-path.md](03-deployed-path.md) | Worker on Modal, gateway on AWS, first client, certificates |
 | [04-gateway-protection.md](04-gateway-protection.md) | Deny-list, fair share, deadline admission, security suite |
 | [05-client-queue.md](05-client-queue.md) | Requests that wait on the PC and complete later |

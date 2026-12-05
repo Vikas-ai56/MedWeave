@@ -2171,3 +2171,68 @@ config by hand.
 **Evidence:** test checkpoint → release `9de0908b64a4`. Four sites × 7,180 test images: 100% same top
 label; largest difference 6.4e-5 (Backbone output, inst-3); about 12 s per site on CPU.
 
+## [2026-12-05] Serving runs parts through several runtimes, not ONNX only
+**Status:** Accepted (inference lead). Supersedes the ONNX-only rule of "Serving artifacts are single-file
+ONNX; importers are the only bridge to training" (2026-12-03), and the full-chain plug check of
+"[2026-12-04] Inference slice 02 built".
+**Decision:** Every served part names its file format on its card. Serving loads a part through one
+runner interface with one runner class per runtime. Importers export each part to the format chosen at
+import time. Four runtimes:
+- ONNX Runtime (built).
+- PyTorch: a `torch.export` file. Its SHA-256 is checked against the card before torch opens it.
+- TensorRT engine: built by TensorRT from the part's ONNX export; runs with TensorRT alone.
+- Torch-TensorRT: a `torch.export` file in which TensorRT runs the operations it supports and PyTorch
+  runs the rest.
+All four are tested on an NVIDIA L4 (2026-12-05, below); on machines without an NVIDIA GPU the
+TensorRT variants of the tests skip.
+**Parity is split by who can run what:**
+- MedWeave checks the Backbone file against PyTorch when it imports the Backbone, on the machine that
+  will serve it (for TensorRT, the worker's GPU type). MedWeave holds no hospital Head, so the inputs
+  are fixed random cut tensors; the check covers values, not labels.
+- Each hospital checks its Heads and Tails as served, with the PyTorch Backbone in both chains.
+- The Backbone card records the SHA-256 of the Backbone checkpoint, and `import-plugs` refuses any
+  other Backbone checkpoint, so every hospital checks against the Backbone the release was made from.
+- The full served chain is checked at publish (06) and acceptance (07).
+**Why:** The inference lead needs to serve models that run on TensorRT or PyTorch, not only models that
+export to ONNX. The 2026-12-03 entry named a flip trigger, but the code had no seam for a second format.
+**Rejected alternatives:** ONNX only, with a later flip of the Backbone: every new format would then
+change the cards, the importers and parity at once. Keeping the full-chain hospital check for
+CPU-capable Backbones and splitting only for TensorRT: two parity rules to maintain. Pinning `tensorrt`,
+`cuda-python` and `torch-tensorrt` in `requirements.txt`: they do not install on macOS; they are pinned
+in the GPU worker image (03). Safetensors plus model code for the PyTorch format: workers and PCs would
+need training's packages.
+**Risks / edge cases found:**
+- torch 2.15 loads a `torch.export` `.pt2` file with pickle (`torch.load(weights_only=False)` and
+  `pickle.loads` in `torch/export/pt2_archive/_package.py:893–980`), so opening one can run code.
+- A TensorRT engine is tied to one GPU type and one TensorRT version. It cannot be built or tested on
+  the development Mac (no CUDA).
+- A hospital cannot run a GPU-only Backbone, so `import-plugs` cannot check the full served chain
+  when the Backbone is TensorRT.
+
+- The SHA-256 check moved from the ONNX loader into `load_runner`, so it runs before any runtime (and
+  before pickle) reads a file. Runner modules are imported only when their format is loaded; a fresh
+  process loading an ONNX part imports no torch (tested).
+- A `torch.export` file keeps inputs and outputs by position, so its runner checks number types and
+  shapes in order and takes names from the specs.
+- Found while building: parity differences on uint8 outputs wrapped around (5 − 3 read as 254); they
+  are now taken in float64.
+- Found by mutation testing: a test that drifts every part at once cannot show that the Head and Tail
+  checks run their own files; the test now drifts one part at a time. With only the Backbone drifted,
+  the Backbone check fails and the plug check passes, as the split intends.
+
+**Evidence (2026-12-05):** the test checkpoint through the three commands, 4 sites × 7,180 test images,
+100% same top label in both CPU formats. ONNX release `74b86bcac8d2`: Backbone check 3.3e-6, largest plug
+difference 6.4e-5. `torch.export` release `857253d61564`: 0 everywhere. Locally 94 serving tests pass
+and the 6 GPU variants skip; breaking each of 15 rules made a test fail.
+
+**GPU test run (2026-12-05):** with the inference lead's go-ahead, one-off ephemeral Modal apps ran the
+serving tests on an NVIDIA L4 (TensorRT 11.4.0.106, Torch-TensorRT 2.15.0, torch 2.15.0 with CUDA 13.2).
+Only code and synthetic data were sent; nothing stayed deployed. 98 passed, 2 skipped. An untrained
+PathCNN matched PyTorch within 6e-6 in every format, 100% same top label. Findings:
+- TensorRT takes a uint8 input only straight into a cast. PathCNN's Head reordered the image before
+  casting and was refused; it now casts first, which gives the same values.
+- TensorRT keeps one logger per process; the runner and the exporter now share one.
+- The code, written against TensorRT 10's interface, ran unchanged on 11.4.
+- The local Modal client on the development Mac was disconnected mid-run three times, which cancels an
+  attached run; detached runs that print their report to Modal's logs completed.
+

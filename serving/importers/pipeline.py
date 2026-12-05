@@ -1,10 +1,14 @@
-"""The two import steps, the same for every model; what is model-specific comes from the adapter.
+"""The two import steps, the same for every model and file format: what is model-specific comes from the
+adapter, what is format-specific from the exporter and the runner.
 
-`import_backbone` (MedWeave) writes `backbone.onnx`, `backbone.json` and `contract.json` into the release
-folder. `import_plugs` (each hospital, on its own files) writes every Head and Tail of one site under
-`plugs/<site>/heads/` and `plugs/<site>/tails/` as `<name>.onnx` plus a `<name>.json` card, then checks
-parity for every Head–Tail pair and writes `plugs/<site>/parity.json`. It needs the Backbone checkpoint
-for the torch chain. Design: docs/inference/02-artifacts-and-importer.md.
+`import_backbone` (MedWeave, on the machine that will serve the Backbone) exports the Backbone, checks it
+against PyTorch on fixed random cut tensors, and writes `backbone<suffix>`, `backbone.json`,
+`contract.json` and `backbone-parity.json` into the release folder. `import_plugs` (each hospital, on its
+own files) refuses any Backbone checkpoint other than the one the Backbone card records, writes every Head
+and Tail of one site under `plugs/<site>/heads/` and `plugs/<site>/tails/` as `<name><suffix>` plus a
+`<name>.json` card, checks every Head–Tail pair with the PyTorch Backbone in both chains, and writes
+`plugs/<site>/parity.json`. Files are written even when parity fails; `assemble` refuses them. Design:
+docs/inference/02-artifacts-and-importer.md.
 """
 
 import hashlib
@@ -13,84 +17,156 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from serving.artifacts import load_backbone, load_head, load_tail
+from serving.artifacts.torch_runner import TorchRunner
 from serving.contract import (
     BackboneCard,
+    BackboneParityReport,
     CutContract,
+    FileFormat,
     HeadCard,
-    ParityReport,
+    PairCheck,
+    PlugParityReport,
     TailCard,
     contract_id,
+    part_file_name,
 )
-from serving.importers.adapter import Adapter
-from serving.importers.export import export_onnx
-from serving.importers.parity import Part, check_chain
+from serving.importers.adapter import Adapter, ImporterError, TorchHead, TorchTail
+from serving.importers.exporters import export_part
+from serving.importers.parity import Stage, compare, cut_samples
 
 
-def import_backbone(adapter: Adapter, model_name: str, checkpoint: Path, release: Path) -> BackboneCard:
+def import_backbone(
+    adapter: Adapter, *, file_format: FileFormat, model_name: str, checkpoint: Path, release: Path
+) -> BackboneParityReport:
     contract = adapter.contract
-    data = export_onnx(adapter.load_backbone(checkpoint), contract.inputs, contract.outputs)
+    module = adapter.load_backbone(checkpoint)
+    data = export_part(file_format, module, contract.inputs, contract.outputs)
     card = BackboneCard(
-        model_name=model_name, contract_id=contract_id(contract), onnx_sha256=hashlib.sha256(data).hexdigest()
+        model_name=model_name,
+        contract_id=contract_id(contract),
+        file_format=file_format,
+        file_sha256=bytes_sha256(data),
+        checkpoint_sha256=file_sha256(checkpoint),
     )
+    reference = TorchRunner(module, contract.inputs, contract.outputs)
+    stage = Stage(role="backbone", reference=reference, served=load_backbone(card, contract, data))
+    report = BackboneParityReport(backbone_sha256=card.file_sha256, check=compare((stage,), (), cut_samples(contract.inputs)))
     release.mkdir(parents=True, exist_ok=True)
-    (release / "backbone.onnx").write_bytes(data)
+    (release / part_file_name("backbone", file_format)).write_bytes(data)
     write_json(release / "backbone.json", card)
     write_json(release / "contract.json", contract)
-    return card
+    write_json(release / "backbone-parity.json", report)
+    return report
 
 
 def import_plugs(
-    adapter: Adapter, site_id: str, checkpoint: Path, backbone_checkpoint: Path, data: Path, release: Path
-) -> ParityReport:
+    adapter: Adapter,
+    *,
+    file_format: FileFormat,
+    site_id: str,
+    checkpoint: Path,
+    backbone_checkpoint: Path,
+    data: Path,
+    release: Path,
+) -> PlugParityReport:
     contract = CutContract.model_validate_json((release / "contract.json").read_text())
     backbone_card = BackboneCard.model_validate_json((release / "backbone.json").read_text())
-    backbone_model = load_backbone(backbone_card, contract, (release / "backbone.onnx").read_bytes())
-    backbone = Part(name="backbone", module=adapter.load_backbone(backbone_checkpoint), onnx_model=backbone_model)
-    shared = {"site_id": site_id, "backbone_sha256": backbone_card.onnx_sha256, "contract_id": backbone_card.contract_id}
+    if file_sha256(backbone_checkpoint) != backbone_card.checkpoint_sha256:
+        raise ImporterError(f"{backbone_checkpoint} is not the checkpoint this release's Backbone was made from")
+    backbone = TorchRunner(adapter.load_backbone(backbone_checkpoint), contract.inputs, contract.outputs)
+    backbone_stage = Stage(role="backbone", reference=backbone, served=backbone)
     site = release / "plugs" / site_id
-    heads: dict[str, Part] = {}
-    head_cards: dict[str, HeadCard] = {}
-    for head in adapter.load_heads(checkpoint):
-        onnx_bytes = export_onnx(head.module, head.inputs, contract.inputs)
-        card = HeadCard(name=head.name, inputs=head.inputs, onnx_sha256=hashlib.sha256(onnx_bytes).hexdigest(), **shared)
-        write_part(site / "heads", head.name, onnx_bytes, card)
-        heads[head.name] = Part(name=head.name, module=head.module, onnx_model=load_head(card, contract, onnx_bytes))
-        head_cards[head.name] = card
-    tails: dict[str, Part] = {}
-    tail_cards: dict[str, TailCard] = {}
-    for tail in adapter.load_tails(checkpoint):
-        onnx_bytes = export_onnx(tail.module, contract.outputs, tail.outputs)
-        card = TailCard(
-            name=tail.name,
-            outputs=tail.outputs,
-            labels=tail.labels,
-            onnx_sha256=hashlib.sha256(onnx_bytes).hexdigest(),
-            **shared,
+    heads = [
+        import_head(head, file_format, site_id, backbone_card, contract, site / "heads")
+        for head in adapter.load_heads(checkpoint)
+    ]
+    tails = [
+        import_tail(tail, file_format, site_id, backbone_card, contract, site / "tails")
+        for tail in adapter.load_tails(checkpoint)
+    ]
+    pairs = tuple(
+        PairCheck(
+            head_name=head_card.name,
+            tail_name=tail_card.name,
+            check=compare(
+                (head_stage, backbone_stage, tail_stage), tail_card.labels, adapter.samples(head_card.name, data)
+            ),
         )
-        write_part(site / "tails", tail.name, onnx_bytes, card)
-        tails[tail.name] = Part(name=tail.name, module=tail.module, onnx_model=load_tail(card, contract, onnx_bytes))
-        tail_cards[tail.name] = card
-    checks = tuple(
-        check_chain(head, backbone, tail, tail_cards[tail.name].labels, adapter.samples(head.name, data))
-        for head in heads.values()
-        for tail in tails.values()
+        for head_card, head_stage in heads
+        for tail_card, tail_stage in tails
     )
-    report = ParityReport(
+    report = PlugParityReport(
         site_id=site_id,
-        backbone_sha256=backbone_card.onnx_sha256,
-        head_sha256s={name: card.onnx_sha256 for name, card in head_cards.items()},
-        tail_sha256s={name: card.onnx_sha256 for name, card in tail_cards.items()},
-        checks=checks,
+        backbone_sha256=backbone_card.file_sha256,
+        head_sha256s={card.name: card.file_sha256 for card, _ in heads},
+        tail_sha256s={card.name: card.file_sha256 for card, _ in tails},
+        pairs=pairs,
     )
     write_json(site / "parity.json", report)
     return report
 
 
-def write_part(folder: Path, name: str, onnx_bytes: bytes, card: BaseModel) -> None:
+def import_head(
+    head: TorchHead,
+    file_format: FileFormat,
+    site_id: str,
+    backbone: BackboneCard,
+    contract: CutContract,
+    folder: Path,
+) -> tuple[HeadCard, Stage]:
+    data = export_part(file_format, head.module, head.inputs, contract.inputs)
+    card = HeadCard(
+        name=head.name,
+        site_id=site_id,
+        backbone_sha256=backbone.file_sha256,
+        contract_id=backbone.contract_id,
+        inputs=head.inputs,
+        file_format=file_format,
+        file_sha256=bytes_sha256(data),
+    )
+    write_part(folder, card.name, file_format, data, card)
+    reference = TorchRunner(head.module, head.inputs, contract.inputs)
+    return card, Stage(role="head", reference=reference, served=load_head(card, contract, data))
+
+
+def import_tail(
+    tail: TorchTail,
+    file_format: FileFormat,
+    site_id: str,
+    backbone: BackboneCard,
+    contract: CutContract,
+    folder: Path,
+) -> tuple[TailCard, Stage]:
+    data = export_part(file_format, tail.module, contract.outputs, tail.outputs)
+    card = TailCard(
+        name=tail.name,
+        site_id=site_id,
+        backbone_sha256=backbone.file_sha256,
+        contract_id=backbone.contract_id,
+        outputs=tail.outputs,
+        labels=tail.labels,
+        file_format=file_format,
+        file_sha256=bytes_sha256(data),
+    )
+    write_part(folder, card.name, file_format, data, card)
+    reference = TorchRunner(tail.module, contract.outputs, tail.outputs)
+    return card, Stage(role="tail", reference=reference, served=load_tail(card, contract, data))
+
+
+def write_part(folder: Path, name: str, file_format: FileFormat, data: bytes, card: BaseModel) -> None:
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / f"{name}.onnx").write_bytes(onnx_bytes)
+    (folder / part_file_name(name, file_format)).write_bytes(data)
     write_json(folder / f"{name}.json", card)
 
 
 def write_json(path: Path, value: BaseModel) -> None:
     path.write_text(value.model_dump_json(indent=2) + "\n")
+
+
+def bytes_sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as file:
+        return hashlib.file_digest(file, "sha256").hexdigest()

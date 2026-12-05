@@ -1,25 +1,28 @@
 # 02 — Artifacts and importers
 
-**Status:** built on `feature/inference` · Grounded at `970e971` · Security-sensitive:
-yes (loads model files) · Not gated · Depends on: 01.
+**Status:** built on `feature/inference`; runtimes added 2026-12-05. All four formats pass on an NVIDIA L4
+(synthetic data); the trained checkpoint has gone through the CPU formats only · Grounded at `970e971` ·
+Security-sensitive: yes (loads model files) · Not gated · Depends on: 01.
 
 ## Goal
 
-Turn a trained checkpoint of a MedWeave model into release files that serving runs without torch. One
-pipeline does this for every model. What is specific to one model lives in one **adapter** file. PathCNN
-v1 is the first adapter.
+Turn a trained checkpoint of a MedWeave model into release files that serving runs, in the file format
+chosen at import: ONNX, `torch.export` (PyTorch), TensorRT engine or Torch-TensorRT. One pipeline does this
+for every model and every format. What is specific to one model lives in one **adapter** file; what is
+specific to one format lives in one **runner** class and one **exporter**. PathCNN v1 is the first
+adapter.
 
-## What is shared and what each model supplies
+## What is shared and what each model or format supplies
 
-| Shared by every model (pipeline) | Supplied by the model's adapter |
-|---|---|
-| Export a torch module to one ONNX file with its weights inside | Build the Head, Backbone and Tail with training's code, then load the checkpoint's weights into them |
-| Run ONNX files (`OnnxModel`) | What a Head takes in and what it does first (e.g. a uint8 image, ÷255) |
-| Parity check: ONNX against torch on every tensor | What a Tail gives out (probabilities, a score, an embedding) and its labels, if any |
-| Cards, parity report, `assemble` | Held-out sample inputs for the parity check |
+| Shared by every model and format (pipeline) | Supplied by the model's adapter | Supplied by the format |
+|---|---|---|
+| SHA-256 check before any runtime reads a file | Build the Head, Backbone and Tail with training's code, then load the checkpoint's weights | A runner class: load a file, refuse other specs, `run` |
+| Parity: the served files against PyTorch on every tensor | What a Head takes in and does first (e.g. a uint8 image, ÷255) | An exporter: torch module → file bytes |
+| Cards, parity reports, `assemble` | What a Tail gives out and its labels, if any; held-out samples for parity | A file suffix |
 
-Adding a model means writing one adapter file and adding one line to `ADAPTERS`. The pipeline,
-workers, gateway, wire and client stay unchanged.
+Adding a model means one adapter file and one line in `ADAPTERS`. Adding a format means one runner class,
+one exporter, one entry each in `RUNNERS`, `EXPORTERS`, `FileFormat` and `FILE_SUFFIXES`, and its library
+in the import rules. The pipeline, workers, gateway, wire and client stay unchanged.
 
 ## Plugs are complete (rule for every adapter)
 
@@ -29,39 +32,75 @@ workers, gateway, wire and client stay unchanged.
   with optional labels.
 - Everything in between (preprocessing, softmax, normalising) is part of the plug. Nothing else on the
   PC knows about it.
-- **PathCNN v1:** the Head takes uint8 `image [1, 28, 28, 3]`, puts channels first, ÷255 (as training's
-  `to_model_inputs`, `institution_data/batches.py:32-33`), then runs the Head. The Tail runs the Tail,
+- **PathCNN v1:** the Head takes uint8 `image [1, 28, 28, 3]`, casts it to float, puts channels first,
+  ÷255 (the same values as training's `to_model_inputs`, `institution_data/batches.py:32-33`), then runs
+  the Head. The cast comes first because TensorRT takes a uint8 input only straight into a cast. The Tail runs the Tail,
   then softmax, and returns `probabilities [1, 9]` labelled with the 9 PathMNIST classes. One Head
   (`tile`) and one Tail (`tissue-class`) per site.
 
-## `serving/artifacts/` (onnxruntime and onnx, no torch)
+## File formats
+
+| Format (`FileFormat`) | Suffix | Runner | Runs on | Needs | Status |
+|---|---|---|---|---|---|
+| `onnx` | `.onnx` | `OnnxRunner` | CPU | onnxruntime, onnx | trained checkpoint and L4 test run |
+| `torch-export` | `.pt2` | `TorchRunner` | CPU | torch (no model code) | trained checkpoint and L4 test run |
+| `tensorrt` | `.engine` | `TensorRtRunner` | the NVIDIA GPU type that built it | tensorrt, cuda-python (no torch) | L4 test run (synthetic data) |
+| `torch-tensorrt` | `.pt2` | `TorchTensorRtRunner` | NVIDIA GPU | torch, torch_tensorrt | L4 test run (synthetic data) |
+
+Each part card names its own format, so a hospital's plugs and the Backbone may differ (tested: ONNX
+plugs with a `torch.export` Backbone).
+
+## `serving/artifacts/` (one runner class per format)
 
 | File | Contents |
 |---|---|
-| `onnx_model.py` | `OnnxModel.load(data, sha256, inputs, outputs)` and `run(arrays) -> dict[str, ndarray]` |
-| `parts.py` | `load_backbone(card, contract, data)`, `load_head(card, contract, data)`, `load_tail(card, contract, data)`. Each passes the right specs to `OnnxModel.load`: Head = card inputs → contract inputs; Backbone = contract inputs → contract outputs; Tail = contract outputs → card outputs |
+| `runner.py` | `Runner` (`inputs`, `outputs`, `run(arrays) -> dict[str, ndarray]`); `RUNNERS` (format → `"module:Class"`); `load_runner(file_format, data, sha256, inputs, outputs)`; `check_declared`; `ModelFileError` |
+| `onnx_runner.py`, `torch_runner.py`, `tensorrt_runner.py`, `torch_tensorrt_runner.py` | One runner class each, with `load(data, inputs, outputs)` and `run` |
+| `parts.py` | `load_backbone`, `load_head`, `load_tail`: each passes the card's format and the right specs to `load_runner`. Head = card inputs → contract inputs; Backbone = contract inputs → contract outputs; Tail = contract outputs → card outputs |
 
-`OnnxModel.load` checks, in order:
+`load_runner`, for every format:
 
-1. The SHA-256 of `data` equals `sha256`, before anything parses the file.
-2. No tensor in the file (initializers, constants, subgraphs, functions) points to a separate data file.
-   This has to be checked: onnxruntime reads such a file from the working directory even when the model
-   is given as bytes (measured 2026-12-04, onnxruntime 1.32.0).
-3. The session is built from the bytes with basic graph optimisation, which ONNX Runtime documents as
-   not changing results, and no custom-op library.
-4. The model's declared inputs and outputs (names, number types, shapes) equal the given specs.
+1. Checks the SHA-256 of `data` against the card before any runtime reads the bytes.
+2. Imports only the runner module for that format. A machine therefore needs only the runtimes it serves:
+   loading and running an ONNX part imports no torch or TensorRT (tested in a fresh process). A missing
+   runtime is a plain `ModelFileError` ("needs 'tensorrt', which is not installed here").
+3. The runner then refuses a file whose declared inputs and outputs differ from the specs.
 
-Runs on CPU. The GPU option (CUDA provider, TF32 off) is added with the first GPU worker; PathCNN
-workers run on CPU (03). One session can run on several threads at once (tested with 8).
+Per runner:
 
-## `serving/importers/` (the only code that imports torch or training packages)
+- **ONNX:** refuses any tensor that points to a separate data file, because onnxruntime reads such a file
+  from the working directory even when the model is given as bytes (measured 2026-12-04, onnxruntime
+  1.32.0). Basic graph optimisation, no custom-op library. Names, number types and shapes must equal the
+  specs. One session runs on several threads at once (tested with 8).
+- **PyTorch (`torch.export`):** loads without the model's code. torch opens these files with pickle
+  (`torch/export/pt2_archive/_package.py:893–980` in torch 2.15), so step 1 runs first, and only the
+  party that made a file opens it (MedWeave's workers for the Backbone, the hospital's own PCs for its
+  plugs). The file keeps inputs and outputs by position, so number types and shapes are compared in
+  order and names come from the specs. The exported module itself refuses another batch size.
+- **TensorRT engine:** TensorRT and cuda-python only. `deserialize_cuda_engine` returning nothing (another
+  GPU type or TensorRT version) is refused; `engine_host_code_allowed` is set to False, so code embedded
+  in an engine never runs. One execution context and one set of GPU buffers per runner, for the life of
+  the process (one deployment serves one release); one request at a time. TensorRT keeps one logger per
+  process, so the runner and the exporter share `LOGGER`.
+- **Torch-TensorRT:** `TorchRunner` on the GPU, after importing `torch_tensorrt` to register its engine
+  type.
+
+All four run on one device fixed by the format today: CPU for ONNX and PyTorch, GPU for the TensorRT
+formats. A device option for ONNX and PyTorch (CUDA, TF32 off) comes with the first GPU worker (03).
+
+## `serving/importers/` (the only code that imports training packages)
 
 | File | Job |
 |---|---|
 | `adapter.py` | The `Adapter` interface below, `TorchHead`, `TorchTail`, `ImporterError` |
-| `export.py` | torch module and specs → single-file ONNX bytes: `torch.onnx.export(dynamo=True, opset_version=23)`, bytes taken from the in-memory model, because saving to disk puts the weights in a separate `.onnx.data` file (measured). Input and output names come from the specs |
-| `parity.py` | Runs each sample through the torch chain and the ONNX chain for one Head–Tail pair → `ParityCheck` |
-| `pipeline.py` | `import_backbone` and `import_plugs`: the two steps and the files they write |
+| `exporters/__init__.py` | `EXPORTERS` (format → `"module:function"`), `export_part(file_format, module, inputs, outputs) -> bytes`; each exporter module is imported only when its format is used |
+| `exporters/examples.py` | `example_inputs(specs, device)`: zeros of each spec's exact type and shape; no dim varies |
+| `exporters/onnx_exporter.py` | `torch.onnx.export(dynamo=True, opset_version=23)`, names from the specs; bytes taken from the in-memory model, because saving to disk puts the weights in a separate `.onnx.data` file (measured) |
+| `exporters/torch_exporter.py` | `torch.export.export` then `torch.export.save` to bytes |
+| `exporters/tensorrt_exporter.py` | The ONNX export, parsed by TensorRT's `OnnxParser` and built with TF32 off. Run on the GPU type and TensorRT version that will serve the part. TensorRT takes a uint8 input only straight into a cast; otherwise the parser refuses the export with TensorRT's own message |
+| `exporters/torch_tensorrt_exporter.py` | A GPU copy of the module, `torch_tensorrt.dynamo.compile` with FP32 only and TF32 off, saved as one `torch.export` file. The caller's module stays on the CPU as the parity reference |
+| `parity.py` | `Stage(role, reference, served)`, `compare(stages, labelled_outputs, samples) -> ParityCheck`, `cut_samples` |
+| `pipeline.py` | `import_backbone`, `import_plugs` and the files they write |
 | `adapters/` | `ADAPTERS` by name, `find_adapter`, and `path_cnn.py`, the first adapter (`path_cnn_v1-group`) |
 | `__main__.py` | The `import-backbone` and `import-plugs` commands |
 
@@ -85,7 +124,7 @@ class Adapter(Protocol):
   `coordinator/session/driver.py:127` uses `path_cnn_v1-group`). This ties a release back to the run
   that trained it.
 - Modules come back in evaluation mode with their weights loaded. Checkpoints are read with
-  `weights_only=True`.
+  `weights_only=True`. Loading a checkpoint only reads it; nothing is trained.
 
 **The PathCNN adapter** calls training's own functions, so it cannot drift from what was trained:
 
@@ -102,142 +141,190 @@ shape error. It never fails silently (tested). Parity cannot catch a preprocessi
 chains use the same wrapped Head. A test therefore compares the served Head with training's
 `to_model_inputs` path directly.
 
-## `serving/release/assemble.py` (no torch)
+## Parity (split by who can run what)
+
+A served file is checked against the PyTorch part it was exported from, on the machine that will run it.
+
+| Check | Run by, where | Chains | Samples | Written to |
+|---|---|---|---|---|
+| Backbone | MedWeave, at `import-backbone`, on the machine that will serve it (for the TensorRT formats, the worker's GPU type) | PyTorch Backbone vs the Backbone file | 64 fixed random cut tensors (seed 0); MedWeave holds no hospital Head | `backbone-parity.json` (`BackboneParityReport`) |
+| Plugs | Each hospital, at `import-plugs`, on its own files | PyTorch Head → PyTorch Backbone → PyTorch Tail vs Head file → PyTorch Backbone → Tail file, for every Head–Tail pair | The adapter's held-out samples for each Head | `plugs/<site>/parity.json` (`PlugParityReport`) |
+
+- The Backbone card records the SHA-256 of the Backbone checkpoint. `import-plugs` refuses any other
+  checkpoint before writing anything, so every hospital checks against the Backbone the release was made
+  from.
+- A hospital never needs to run the Backbone file, so a GPU-only Backbone does not block its check.
+- Each chain feeds its own outputs forward, so a later stage's difference includes earlier drift; the
+  `backbone/…` key of a plug check shows the Head's drift carried through the PyTorch Backbone.
+- Differences are taken in float64, so integer outputs never wrap around.
+- The full served chain (plug files and Backbone file together) is checked at publish (06) and
+  acceptance (07).
+
+The gate is the same for every model and format (`ParityCheck.passed`):
+
+| Check | Pass |
+|---|---|
+| Every cut tensor and every Tail output | Largest absolute difference ≤ 1e-3 |
+| Every labelled output | Same top label as PyTorch on 100% of samples |
+| Unlabelled outputs (scores, embeddings) | Values only |
+
+## `serving/release/assemble.py`
 
 `python -m serving.release assemble <release> --criticality <class>` builds `release.json` from the cards
-and parity reports. It reads only JSON, so plug files don't need to be in the folder. It refuses the
+and parity reports. It reads only JSON, so part files don't need to be in the folder. It refuses the
 release unless:
 
 - the Backbone card names the folder's contract;
-- every Head and Tail card is in its own site's folder and has the Backbone card's SHA-256 and contract
-  id;
+- `backbone-parity.json` exists, names the Backbone card's file SHA-256, and passed;
+- every Head and Tail card is in its own site's folder and has the Backbone card's file SHA-256 and
+  contract id;
 - every site has at least one Head and one Tail, and no two Heads or two Tails at a site share a name;
 - every site has a passed parity report that matches its cards and covers each of its Head–Tail pairs.
 
 `release_id` is then computed as in 01. Slice 06 adds `publish` and `withdraw` next to it.
 
-## Parity
-
-`ParityReport` (pydantic, `serving/contract/parity.py`) holds `site_id`, the SHA-256 of the Backbone and
-of each plug, and one `ParityCheck` per Head–Tail pair. Each check holds:
-- the number of samples;
-- the largest absolute difference per tensor, keyed `head/…`, `backbone/…`, `tail/…`;
-- the top-label agreement per labelled output.
-
-The gate is the same for every model, on the adapter's held-out samples for each Head:
-
-| Check | Pass |
-|---|---|
-| Every cut tensor and every Tail output | Largest absolute difference ≤ 1e-3 |
-| Every labelled output | Same top label as torch on 100% of samples |
-| Unlabelled outputs (scores, embeddings) | Checked on values only |
-
 ## Commands and files
 
-Plug files never leave their hospital:
+Plug files never leave their hospital. `--format` defaults to `onnx`.
 
 | Command | Run by | Writes |
 |---|---|---|
-| `python -m serving.importers import-backbone --adapter <name> --model <name> --checkpoint <file> --release <folder>` | MedWeave | `backbone.onnx`, `backbone.json`, `contract.json` |
-| `python -m serving.importers import-plugs --adapter <name> --site <id> --checkpoint <file> --backbone-checkpoint <file> --data <held-out> --release <folder>` | Each hospital, on its own files | Under `plugs/<site>/`: each Head and Tail as `.onnx` plus a `.json` card, and `parity.json`. Exits 1 if parity fails |
+| `python -m serving.importers import-backbone --adapter <name> --format <format> --model <name> --checkpoint <file> --release <folder>` | MedWeave, on the machine that will serve the Backbone | `backbone.<suffix>`, `backbone.json`, `contract.json`, `backbone-parity.json`. Exits 1 if parity fails |
+| `python -m serving.importers import-plugs --adapter <name> --format <format> --site <id> --checkpoint <file> --backbone-checkpoint <file> --data <held-out> --release <folder>` | Each hospital, on its own files | Under `plugs/<site>/`: each Head and Tail as `<name>.<suffix>` plus a `<name>.json` card, and `parity.json`. Exits 1 if parity fails |
 | `python -m serving.release assemble <folder> --criticality <class>` | MedWeave, with the cards and reports the hospitals sent | `release.json` |
 
-Parity runs the torch chain too, so each hospital needs the Backbone checkpoint as well as
-`backbone.onnx`. Neither is secret among members. For the P0 test checkpoint, all three commands run in
-one place.
+Each hospital needs `contract.json`, `backbone.json` and the Backbone checkpoint; not the Backbone file.
+None is secret among members. For the P0 test checkpoint, all three commands run in one place.
 
 ```text
-<release>/release.json                                   ReleaseManifest (cards only)
-<release>/backbone.onnx, backbone.json, contract.json    MedWeave and workers only
-<release>/plugs/<site>/heads/<name>.onnx, <name>.json    the .onnx stays at that hospital
-<release>/plugs/<site>/tails/<name>.onnx, <name>.json
+<release>/release.json                                      ReleaseManifest (cards only)
+<release>/backbone.<suffix>, backbone.json, contract.json   MedWeave and workers only
+<release>/backbone-parity.json
+<release>/plugs/<site>/heads/<name>.<suffix>, <name>.json   the part file stays at that hospital
+<release>/plugs/<site>/tails/<name>.<suffix>, <name>.json
 <release>/plugs/<site>/parity.json
 ```
 
-## Limits that stay (from the locked decisions)
+## Limits that stay
 
 | Limit | Why | What would lift it |
 |---|---|---|
 | One pass per input; fixed shapes per release (text is padded to a fixed length) | L4, L16 | A new design (cases G, H) |
 | Cut tensors are float32 | L16 | Adding `FLOAT16` to the contract if measurements (07) show the network matters |
-| The model must export to ONNX, and each part must fit in one file (protobuf caps a file at 2 GB) | L6 | Logged flip trigger: a Backbone that does not export, is larger than 2 GB, or runs materially slower on GPU moves to safetensors plus serving-owned code. Cards then gain a format field |
+| A model must export in the chosen format; an ONNX file is capped at 2 GB (protobuf) | Each exporter's limits | Another format: `torch-export` has no 2 GB cap and needs no ONNX operator support |
+| A TensorRT engine runs only on the GPU type and TensorRT version that built it | TensorRT | Import again on the new GPU type; the card's SHA-256 changes, so it is a new release |
+| `torch.export` and Torch-TensorRT files are opened with pickle | torch 2.15 | Only the party that made a file opens it; its SHA-256 is checked first |
+| The Backbone parity check uses random cut tensors, values only | MedWeave holds no hospital Head (L7) | The full chain is checked at publish (06) and acceptance (07) |
+| ONNX and PyTorch run on CPU only | No GPU worker yet | The device option in 03 |
+| TensorRT takes a uint8 input only straight into a cast | TensorRT 11 | Adapters cast uint8 inputs first (PathCNN does); a Head that does not is refused at export with TensorRT's message |
+| The TensorRT formats have run only on synthetic data and untrained models | The trained checkpoint was not sent to Modal | Import the trained checkpoint on the worker's GPU type (03) |
 | Training checkpoints are torch | Today's only training format | Another format gets its own importer package next to this one |
-| CPU only | No GPU worker yet | The CUDA option in `OnnxModel.load`, with TF32 off, when a GPU model is served |
 
 ## Evidence
 
 **Probe, 2026-12-03:** the test checkpoint (`~/.medweave/fixtures/pathcnn-v1-group-seed0/`, 3 rounds,
 83.1% test accuracy) exported at opset 23 for all three parts.
 
-**Built importer, 2026-12-04:** that checkpoint became release `9de0908b64a4` through the three commands.
-torch 2.15.0, onnxruntime 1.32.0, CPU.
+**ONNX importer, 2026-12-04:** that checkpoint became release `9de0908b64a4` (full-chain plug check, the
+design before 2026-12-05).
 
-| Site | Test images | Same top label | Largest difference (Head / Backbone / Tail) | Time |
+**Runtimes and split parity, 2026-12-05:** the same checkpoint through the three commands in both CPU
+formats. torch 2.15.0, onnxruntime 1.32.0, macOS CPU.
+
+| Format | Release | Backbone check (64 cut tensors) | Plug check per site (7,180 test images) | Same top label |
 |---|---|---|---|---|
-| inst-1 | 7,180 | 100% | 5.1e-5 / 5.4e-5 / 1.1e-5 | 12 s |
-| inst-2 | 7,180 | 100% | 4.8e-5 / 5.9e-5 / 1.6e-5 | — |
-| inst-3 | 7,180 | 100% | 3.6e-5 / 6.4e-5 / 1.6e-5 | — |
-| inst-4 | 7,180 | 100% | 3.8e-5 / 5.9e-5 / 1.2e-5 | — |
+| `onnx` | `74b86bcac8d2` | 3.3e-6 | largest Head / Backbone / Tail difference: inst-1 5.1e-5 / 5.2e-5 / 1.1e-5; inst-2 4.8e-5 / 5.8e-5 / 1.6e-5; inst-3 3.6e-5 / 6.4e-5 / 1.7e-5; inst-4 3.8e-5 / 5.9e-5 / 1.2e-5 | 100% at every site |
+| `torch-export` | `857253d61564` | 0 | 0 at every site and every tensor (the same kernels as PyTorch) | 100% at every site |
 
-Sizes: `backbone.onnx` 376 KB, Head 16 KB, Tail 12 KB. No `.data` files were written.
+Sizes: ONNX Backbone 376 KB, Head 16 KB, Tail 12 KB; `torch.export` Backbone 412 KB, Head 28 KB, Tail
+44 KB. No `.data` files were written. Import times are not reported: the machine was under heavy load
+(load average about 46) during the run.
 
-## Dependencies (in `requirements.txt` with a reason line each)
+**All four formats on a GPU, 2026-12-05:** one-off Modal runs (ephemeral apps, nothing deployed) on an
+NVIDIA L4 (compute 8.9, driver 620.70), Python 3.14.10, torch 2.15.0 with CUDA 13.2, TensorRT 11.4.0.106,
+Torch-TensorRT 2.15.0, onnxruntime 1.32.0. Only code and synthetic data were sent: `serving/`,
+`split_learning/`, `institution_data/`, `protos/` and the serving tests.
 
-| Package | Used by | Why |
+- `tests/unit/serving`: 98 passed, 2 skipped (the two "runtime not installed" tests, which cannot apply
+  there). Every importer test runs once per format, so the test model and an untrained PathCNN pass
+  import, both checks and `assemble` in all four formats.
+- Untrained, seeded PathCNN on 256 synthetic images:
+
+| Format | Backbone check | Plug check: Head / Backbone / Tail | Same top label | Backbone file |
+|---|---|---|---|---|
+| `onnx` | 2.9e-6 | 3.3e-6 / 4.1e-6 / 4.5e-8 | 100% | 382 KB |
+| `torch-export` | 0 | 0 / 0 / 0 | 100% | 418 KB |
+| `tensorrt` | 3.3e-6 | 3.6e-6 / 4.1e-6 / 6.0e-8 | 100% | 426 KB |
+| `torch-tensorrt` | 3.3e-6 | 3.6e-6 / 4.1e-6 / 6.0e-8 | 100% | 607 KB |
+
+- Found by the first GPU run: TensorRT 11 refused PathCNN's Head, which reordered the uint8 image before
+  casting it. The Head now casts first (the same values; the test against training still passes).
+- The code was written against TensorRT 10's documented interface and ran unchanged on TensorRT 11.4.
+
+## Dependencies
+
+| Package | Where | Why |
 |---|---|---|
-| `onnxruntime==1.32.0` | artifacts | runs every part; 17–28 MB wheel, Python 3.14 builds |
-| `onnx==1.23.2` | artifacts, importers | reads each file to refuse separate weight files; required by the exporter; ≥ 1.21.0 fixes the external-data path CVEs |
-| `onnxscript==0.7.2` | importers | required by the dynamo exporter |
-
-Requirements are split per role (client, gateway, worker) in 03, when there is something to install per
-role. CI already runs `pytest tests` on Linux with `requirements.txt`, so no CI change is needed.
+| `onnxruntime==1.32.0` (`requirements.txt`) | `onnx_runner.py` | runs ONNX parts; 17–28 MB wheel, Python 3.14 builds |
+| `onnx==1.23.2` (`requirements.txt`) | `onnx_runner.py`, importers | reads each file to refuse separate weight files; required by the exporter; ≥ 1.21.0 fixes the external-data path CVEs |
+| `onnxscript==0.7.2` (`requirements.txt`) | importers | required by the dynamo ONNX exporter |
+| `torch` (already pinned for training) | `torch_runner.py`, importers | runs `torch.export` parts and is the parity reference |
+| `tensorrt`, `cuda-python`, `torch-tensorrt` | GPU workers and the importer that builds TensorRT parts | not in `requirements.txt`: they do not install on macOS. Tested set (L4, 2026-12-05): `torch-tensorrt==2.15.0`, `tensorrt-cu13==11.4.0.106`, `cuda-python==13.5.0`, with torch 2.15.0 built for CUDA 13.2. Pinned in the GPU worker image (03) |
 
 ## Files
 
 | Path | Change | Drift risk |
 |---|---|---|
-| `serving/artifacts/`: `onnx_model.py`, `parts.py`, `__init__.py` | new | med: loads untrusted files |
-| `serving/importers/`: `adapter.py`, `export.py`, `parity.py`, `pipeline.py`, `__main__.py`, `__init__.py`, `adapters/__init__.py`, `adapters/path_cnn.py` | new | med: the only home of torch and training imports |
-| `serving/release/`: `assemble.py`, `__main__.py`, `__init__.py` | new | low |
-| `serving/contract/parity.py`; `serving/contract/__init__.py` | new `ParityReport`, `ParityCheck`, `PARITY_TOLERANCE`; exports `TensorSpecs` | low |
-| `requirements.txt` | add the three packages | med |
+| `serving/contract/formats.py`; `cards.py` (`file_format`, `file_sha256`, `checkpoint_sha256`); `parity.py` (`ParityCheck`, `PairCheck`, `BackboneParityReport`, `PlugParityReport`); `__init__.py` | new or changed | med: every release id changes with the cards |
+| `serving/artifacts/`: `runner.py`, `onnx_runner.py` (was `onnx_model.py`), `torch_runner.py`, `tensorrt_runner.py`, `torch_tensorrt_runner.py`, `parts.py`, `__init__.py` | new or changed | high: loads files |
+| `serving/importers/`: `exporters/` (`__init__.py`, `examples.py`, `onnx_exporter.py` (was `export.py`), `torch_exporter.py`, `tensorrt_exporter.py`, `torch_tensorrt_exporter.py`), `parity.py`, `pipeline.py`, `__main__.py`, `__init__.py`; `adapter.py`, `adapters/` unchanged | new or changed | med: the only home of training imports |
+| `serving/release/assemble.py` | Backbone parity report; new card fields | low |
 
 No training file changes. The PathCNN adapter only calls the functions cited above.
 
-## Tests (`tests/unit/serving/artifacts/`, `importers/`, `release/`)
+## Tests (`tests/unit/serving/`)
 
-CI has no trained checkpoint and no full dataset, so the tests use seeded, untrained models and the tiny
-PathMNIST fixture (`tests/conftest.py`).
+CI has no trained checkpoint, no full dataset and no GPU, so the tests use seeded, untrained models and
+the tiny PathMNIST fixture (`tests/conftest.py`).
 
-- **`OnnxModel`:**
-  - runs a matching file;
-  - refuses a SHA-256 mismatch before parsing;
-  - refuses a file with separate weights, even when that file sits in the working directory;
-  - refuses other input names or types, or another output shape;
-  - one session runs on 8 threads at once.
-- **The pipeline is not tied to PathCNN.** A small adapter defined only in the tests
-  (`importers/conftest.py`) goes through export, parity and `assemble` unchanged. Its Head takes two
-  inputs (`float32` and `int64`), and its Tail returns labelled classes and an unlabelled score. Its
-  files then run as a chain from their cards.
-- **PathCNN adapter:**
-  - an untrained PathCNN becomes a passing release with single-file artifacts;
-  - the served Head gives exactly training's result on the same images;
-  - the Tail's probabilities sum to 1 within 1e-6;
-  - refuses an unknown adapter name, a checkpoint without the expected keys, and a checkpoint for
-    another split point.
-- **`assemble`:**
-  - rebuilds the fixture release exactly;
-  - refuses 9 kinds of broken folder: another contract; a card for another Backbone; a card filed under
-    another site; a site without a Tail; two Heads with one name; a missing, stale or failed parity
-    report (values too far apart, or top labels that disagree).
-- **Import rules:** only `serving/importers/` imports `torch`, `split_learning` or `institution_data`.
-- **Mutations:** breaking each of 11 rules (SHA-256, separate weights, declared specs, preprocessing,
-  label agreement, and six `assemble` rules) made a test fail.
+- **`load_runner`:** a wrong SHA-256 is refused before any runtime reads the file, for all four formats;
+  a format whose runtime is not installed is refused plainly; loading and running an ONNX part in a fresh
+  process imports no torch or TensorRT.
+- **ONNX runner:** runs a matching file; refuses non-ONNX bytes, separate weights (even from the working
+  directory), and other input names or types or another output shape; one session on 8 threads.
+- **PyTorch runner:** a `torch.export` file with uint8 and int64 inputs and two outputs runs exactly like
+  its module, with output names from the specs; refuses another input order, input type, output shape or
+  output count, bytes that are not a `torch.export` file, and a batch of 2.
+- **Formats:** every format has a runner class and an exporter function that exist (checked without
+  importing them); part file names carry their suffix.
+- **`compare`:** a drifting stage shows in its own key and later ones; top-label disagreements are
+  counted; integer outputs do not wrap around; an empty sample stream is refused.
+- **The pipeline is not tied to PathCNN or ONNX.** A small adapter defined only in the tests
+  (`importers/conftest.py`: a Head with `float32` and `int64` inputs, a Tail with labelled classes and an
+  unlabelled score) goes through import, both checks and `assemble` in ONNX and `torch.export`, and its
+  files run as a chain from their cards, in every format. ONNX plugs work with a `torch.export` Backbone. Another Backbone
+  checkpoint is refused before anything is written. A Head, Backbone or Tail file that computes something
+  else fails its own check, and `assemble` refuses the release.
+- **Every format:** the importer tests take a `file_format` fixture, so each runs once per format; the
+  TensorRT formats skip without an NVIDIA GPU and their libraries. On an L4 all of them pass.
+- **PathCNN adapter:** in every format, an untrained PathCNN becomes a passing release; the
+  served Head gives exactly training's result on the same images; the Tail's probabilities sum to 1;
+  unknown adapters, checkpoints without the expected keys, and another split point are refused.
+- **`assemble`:** rebuilds the fixture release exactly; refuses 12 kinds of broken folder, among them a
+  missing, stale or failed Backbone parity report.
+- **Import rules:** only `serving/importers/` imports training packages; each runtime library (onnx,
+  onnxruntime, torch, tensorrt, cuda, torch_tensorrt) is imported only by its own runner or exporter.
+- **Mutations:** breaking each of 15 rules made a test fail: the SHA-256 order, lazy runtime imports,
+  separate ONNX weights, PyTorch declared inputs and outputs, the Backbone checkpoint binding, each of the
+  three served files actually being checked, chains feeding themselves, integer differences, label
+  agreement, and three Backbone-parity rules in `assemble`.
 
 ## Done when
 
-- [x] The test checkpoint becomes a release through the three commands.
-- [x] Locally, the ONNX chain agrees with torch on the top label for all 7,180 test images at every site,
-  within 1e-3.
-- [x] The test-only adapter passes through the same pipeline.
+- [x] The test checkpoint becomes a release through the three commands, in ONNX and `torch.export`.
+- [x] Locally, the served files agree with PyTorch on the top label for all 7,180 test images at every
+  site, within 1e-3, in both CPU formats.
+- [x] The test-only adapter passes through the same pipeline in both CPU formats.
+- [x] The TensorRT engine and Torch-TensorRT formats pass the same tests on a GPU (L4, 2026-12-05).
+- [ ] The trained checkpoint in a TensorRT format, on the worker's GPU type (03).
 - [ ] CI is green (runs on the first push).

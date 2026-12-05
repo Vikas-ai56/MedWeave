@@ -10,6 +10,7 @@ from serving.contract import (
     Criticality,
     CutContract,
     DType,
+    FileFormat,
     HeadCard,
     ModelCard,
     ReleaseManifest,
@@ -52,14 +53,20 @@ def contract() -> CutContract:
 @pytest.fixture
 def release(contract: CutContract) -> ReleaseManifest:
     model = ModelCard(model_name="pathmnist", criticality=Criticality.ROUTINE)
-    backbone = BackboneCard(model_name="pathmnist", contract_id=contract_id(contract), onnx_sha256=sha256_of("backbone"))
-    shared = {"backbone_sha256": backbone.onnx_sha256, "contract_id": contract_id(contract)}
+    backbone = BackboneCard(
+        model_name="pathmnist",
+        contract_id=contract_id(contract),
+        file_format=FileFormat.ONNX,
+        file_sha256=sha256_of("backbone"),
+        checkpoint_sha256=sha256_of("backbone checkpoint"),
+    )
+    shared = {"backbone_sha256": backbone.file_sha256, "contract_id": contract_id(contract), "file_format": FileFormat.ONNX}
     heads = tuple(
         HeadCard(
             name="tile",
             site_id=site_id,
             inputs=(TensorSpec(name="image", dtype=DType.UINT8, shape=(1, 28, 28, 3)),),
-            onnx_sha256=sha256_of(f"{site_id}/head"),
+            file_sha256=sha256_of(f"{site_id}/head"),
             **shared,
         )
         for site_id in SITE_IDS
@@ -70,7 +77,7 @@ def release(contract: CutContract) -> ReleaseManifest:
             site_id=site_id,
             outputs=(TensorSpec(name="probabilities", dtype=DType.FLOAT32, shape=(1, len(CLASS_NAMES))),),
             labels={"probabilities": CLASS_NAMES},
-            onnx_sha256=sha256_of(f"{site_id}/tail"),
+            file_sha256=sha256_of(f"{site_id}/tail"),
             **shared,
         )
         for site_id in SITE_IDS

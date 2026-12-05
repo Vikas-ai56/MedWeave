@@ -15,7 +15,7 @@ commit as the work.
 |---|---|---|---|---|---|
 | P | SPEC amendment proposal | doing: drafted | — | — | — |
 | 01 | Contracts and wire | doing: built; CI not yet run | — | `feature/inference` | 2026-12-04: cut to plain definitions; plugs made model-agnostic (named, several inputs and outputs, optional labels); 31 tests pass (`tests/unit/serving`); removing each of five rules made a test fail; ruff clean |
-| 02 | Artifacts and importers | doing: built; CI not yet run | — | `feature/inference` | 2026-12-04: test checkpoint → release `9de0908b64a4`, 4 sites × 7,180 images, 100% same top label, largest difference 6.4e-5; a test-only adapter unlike PathCNN passes the same pipeline; 54 serving tests pass; breaking each of 11 rules made a test fail; ruff clean |
+| 02 | Artifacts and importers | doing: built; CI not yet run | — | `feature/inference` | 2026-12-05: four runtimes behind one runner interface, split parity. All four formats pass on an NVIDIA L4 (Modal one-off, synthetic data): 98 tests, untrained PathCNN within 6e-6 of PyTorch. Test checkpoint → releases `74b86bcac8d2` (ONNX) and `857253d61564` (`torch.export`), 4 sites × 7,180 images, 100% same top label, largest difference 6.4e-5 and 0; a test-only adapter unlike PathCNN passes in both CPU formats; 94 serving tests pass, 2 GPU tests skipped; breaking each of 15 rules made a test fail; ruff clean |
 | 03 | Deployed path | todo | P 1–4, 7; AWS and Modal go-ahead | — | — |
 | 04 | Gateway protection | todo | P 4 | — | — |
 | 05 | Client queue | todo | P 2 | — | — |

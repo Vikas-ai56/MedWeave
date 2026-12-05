@@ -17,9 +17,11 @@ L9, L10, L11, L13, L18, L19 in [00-overview.md](00-overview.md).
 ## Worker (`serving/worker/`)
 
 - **`app.py` — a plain ASGI app on uvicorn (already pinned, `requirements.txt`).**
-  - Startup, once: reads `release.json` and `backbone.onnx` from its deployment folder; loads an
-    the Backbone with `load_backbone` (02), which checks the card's SHA-256, refuses separate weight
-    files, and checks the model's inputs and outputs against the contract; keeps the contract's specs and request size; runs one warm-up input.
+  - Startup, once: reads `release.json` and the Backbone file its card names (`part_file_name`, 01)
+    from its deployment folder; loads it with `load_backbone` (02), which checks the card's SHA-256
+    before the runtime reads the bytes, loads only the runner for the card's format, and checks the
+    file's inputs and outputs against the contract; keeps the contract's specs and request size; runs
+    one warm-up input.
     `GET /healthz` answers only after that.
   - `POST /v1/forward`, in this order:
     1. `X-MedWeave-Worker-Key` equals the worker key (constant-time compare) → else 401;
@@ -41,7 +43,12 @@ L9, L10, L11, L13, L18, L19 in [00-overview.md](00-overview.md).
     concurrency per container; the worker key from a Modal Secret; Modal's proxy authentication on
     (the default); no memory snapshots.
   - Worker hardware (CPU or a GPU type) is a per-model setting of the release tool, not of the
-    importer. PathCNN v1 runs on CPU.
+    importer. PathCNN v1 runs on CPU. A TensorRT or Torch-TensorRT Backbone runs only on the GPU type
+    it was imported on, so `import-backbone` runs on that GPU type and the release tool deploys there.
+  - GPU work that lands with the first GPU worker: a device option for the ONNX and PyTorch runners
+    (TF32 off); the worker image pinned to the set tested on an L4 on 2026-12-05 (02: torch 2.15.0 with
+    CUDA 13.2, `torch-tensorrt==2.15.0`, `tensorrt-cu13==11.4.0.106`, `cuda-python==13.5.0`); and the
+    trained checkpoint imported in a TensorRT format on the worker's own GPU type.
 
 ## Gateway (`serving/gateway/`, no model runtime)
 
@@ -76,7 +83,7 @@ gateway's line adds site, device id prefix, model and release.
 
 - `plugs.py`: plug store at `~/.medweave/serving/plugs/<release_id>/`, holding `release.json` and
   `<site>/`. A release is loaded once, not per request: `release_id(...)` (01) over its cards must equal
-  its `release_id`; its Head and Tail cards' contract id and Backbone SHA must equal the release's; each ONNX stage's
+  its `release_id`; its Head and Tail cards' contract id and Backbone SHA must equal the release's; each part's
   inputs and outputs must equal the contract (02). The loaded release keeps the contract's specs for
   `to_bytes` and `from_bytes`.
 - `call.py`: one gRPC channel per process with the device certificate, server name pinned, opened once
@@ -152,7 +159,7 @@ No training file changes.
 `FileSource` manifest, the real worker app under uvicorn, the real client, and a release built in the
 test from a seeded, untrained PathCNN (02).
 
-- End to end equals the local ONNX chain exactly (same runtime, same CPU).
+- End to end equals the local chain of the same files exactly (same runners, same CPU).
 - Gateway refuses, without calling the worker (call counter stays 0): no client certificate, an untrusted
   CA, a certificate with two DNS names, an unserved release, a site outside the release, a wrong tensor
   count, a wrong tensor length, a message over the receive limit, a non-UUID request id.
@@ -170,7 +177,7 @@ test from a seeded, untrained PathCNN (02).
 - `Status` lists only releases that include the caller's site.
 - Canary tensor: its bytes, values and hex form appear in no log line or error at the gateway, worker
   or client; none of them writes a file.
-- Import rules: the gateway imports neither `onnxruntime` nor `torch`.
+- Import rules: the gateway imports no runtime library (`onnxruntime`, `torch`, `tensorrt`).
 
 **Deployed (`serving/deploy/smoke.py`, run by hand):** one image, then all 7,180 test images through
 the deployed path; JSON with per-request timings (client Head and Tail, network, gateway, worker

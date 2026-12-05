@@ -1,9 +1,12 @@
-"""A made-up adapter unlike PathCNN, so the import pipeline is tested on more than one kind of model.
+"""A made-up adapter unlike PathCNN, so the import pipeline is tested on more than one kind of model, and
+the `file_format` fixture, which runs a test once per file format.
 
-Its Head takes two inputs (float32 measurements and int64 codes). Its Tail returns labelled class
-probabilities and an unlabelled score. Weights are seeded; checkpoints are plain state dictionaries.
+The adapter's Head takes two inputs (float32 measurements and int64 codes). Its Tail returns labelled class
+probabilities and an unlabelled score. Weights are seeded; checkpoints are plain state dictionaries. The
+TensorRT formats are skipped on machines without an NVIDIA GPU and their libraries.
 """
 
+import importlib.util
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -12,10 +15,11 @@ import pytest
 import torch
 from torch import Tensor, nn
 
-from serving.contract import CutContract, DType, TensorSpec
+from serving.contract import CutContract, DType, FileFormat, TensorSpec
 from serving.importers import TorchHead, TorchTail
 
 SAMPLES = 6
+GPU_LIBRARIES = {FileFormat.TENSORRT: ("tensorrt", "cuda"), FileFormat.TORCH_TENSORRT: ("tensorrt", "torch_tensorrt")}
 
 
 class ToyHead(nn.Module):
@@ -90,6 +94,15 @@ class ToyAdapter:
 def with_weights(module: nn.Module, checkpoint: Path, key: str) -> nn.Module:
     module.load_state_dict(torch.load(checkpoint, weights_only=True)[key])
     return module.eval()
+
+
+@pytest.fixture(params=list(FileFormat), ids=str)
+def file_format(request: pytest.FixtureRequest) -> FileFormat:
+    libraries = GPU_LIBRARIES.get(request.param, ())
+    missing = [library for library in libraries if importlib.util.find_spec(library) is None]
+    if libraries and (missing or not torch.cuda.is_available()):
+        pytest.skip(f"{request.param} needs an NVIDIA GPU and {list(libraries)}")
+    return request.param
 
 
 @pytest.fixture

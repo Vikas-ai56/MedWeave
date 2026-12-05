@@ -33,17 +33,28 @@ def pathmnist_file(provisioned_data_dir):
     return dataset_dir(provisioned_data_dir) / FILE_NAME
 
 
-def test_an_untrained_pathcnn_becomes_a_release_that_matches_torch(tmp_path, checkpoints, pathmnist_file):
+def test_an_untrained_pathcnn_becomes_a_release_that_matches_torch(tmp_path, checkpoints, pathmnist_file, file_format):
     backbone_checkpoint, site_checkpoint = checkpoints
     adapter = find_adapter("path_cnn_v1-group")
     release = tmp_path / "release"
-    import_backbone(adapter, "pathmnist", backbone_checkpoint, release)
-    report = import_plugs(adapter, "inst-1", site_checkpoint, backbone_checkpoint, pathmnist_file, release)
-    manifest = assemble(release, Criticality.ROUTINE, datetime(2026, 12, 4, tzinfo=UTC))
+    backbone_report = import_backbone(
+        adapter, file_format=file_format, model_name="pathmnist", checkpoint=backbone_checkpoint, release=release
+    )
+    report = import_plugs(
+        adapter,
+        file_format=file_format,
+        site_id="inst-1",
+        checkpoint=site_checkpoint,
+        backbone_checkpoint=backbone_checkpoint,
+        data=pathmnist_file,
+        release=release,
+    )
+    manifest = assemble(release, Criticality.ROUTINE, datetime(2026, 12, 5, tzinfo=UTC))
 
+    assert backbone_report.passed
     assert report.passed
-    assert report.checks[0].samples == 8
-    assert report.checks[0].label_agreement == {"probabilities": 1.0}
+    assert report.pairs[0].check.samples == 8
+    assert report.pairs[0].check.label_agreement == {"probabilities": 1.0}
     assert [(card.name, card.inputs[0].shape) for card in manifest.heads] == [("tile", (1, 28, 28, 3))]
     assert [(card.name, len(card.labels["probabilities"])) for card in manifest.tails] == [("tissue-class", 9)]
     assert not list(release.rglob("*.data"))

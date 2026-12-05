@@ -11,8 +11,15 @@ from serving.contract.cards import (
     ReleaseManifest,
     TailCard,
 )
+from serving.contract.formats import FileFormat, part_file_name
 from serving.contract.ids import contract_id, release_id
-from serving.contract.parity import PARITY_TOLERANCE, ParityCheck, ParityReport
+from serving.contract.parity import (
+    PARITY_TOLERANCE,
+    BackboneParityReport,
+    PairCheck,
+    ParityCheck,
+    PlugParityReport,
+)
 from serving.contract.serving_manifest import (
     ServedModel,
     ServedRelease,
@@ -23,13 +30,16 @@ from serving.contract.tensors import DType, TensorSpec, TensorSpecs
 __all__ = [
     "PARITY_TOLERANCE",
     "BackboneCard",
+    "BackboneParityReport",
     "Criticality",
     "CutContract",
     "DType",
+    "FileFormat",
     "HeadCard",
     "ModelCard",
+    "PairCheck",
     "ParityCheck",
-    "ParityReport",
+    "PlugParityReport",
     "ReleaseManifest",
     "ServedModel",
     "ServedRelease",
@@ -39,5 +49,6 @@ __all__ = [
     "TensorSpecs",
     "ValidationError",
     "contract_id",
+    "part_file_name",
     "release_id",
 ]

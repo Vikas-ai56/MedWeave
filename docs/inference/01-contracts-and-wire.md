@@ -31,14 +31,17 @@ refused. Invalid input raises `ValidationError`. JSON uses `model_dump_json()` a
 | File | Types | Validation |
 |---|---|---|
 | `tensors.py` | `DType` (`FLOAT32`, `UINT8`, `INT64`); `TensorSpec(name, dtype, shape)` with `nbytes`; `TensorSpecs` | shape starts with a batch of 1; dims positive |
-| `cards.py` | `Criticality` (`CRITICAL`, `ROUTINE`); `ModelCard(model_name, criticality)`; `CutContract(inputs, outputs)`; `BackboneCard(model_name, contract_id, onnx_sha256)`; `HeadCard(name, site_id, backbone_sha256, contract_id, inputs, onnx_sha256)`; `TailCard(name, site_id, backbone_sha256, contract_id, outputs, labels, onnx_sha256)`; `ReleaseManifest(release_id, model, contract, backbone, heads, tails, created_at)` | every list of tensors is non-empty with unique names; cut tensors are float32; a Tail's `labels` belong to one of its outputs and name each of its values |
+| `formats.py` | `FileFormat` (`ONNX`, `TORCH_EXPORT`, `TENSORRT`, `TORCH_TENSORRT`); `part_file_name(name, file_format)` (`.onnx`, `.pt2`, `.engine`, `.pt2`) | one runner and one exporter per format (02) |
+| `cards.py` | `Criticality` (`CRITICAL`, `ROUTINE`); `ModelCard(model_name, criticality)`; `CutContract(inputs, outputs)`; `BackboneCard(model_name, contract_id, file_format, file_sha256, checkpoint_sha256)`; `HeadCard(name, site_id, backbone_sha256, contract_id, inputs, file_format, file_sha256)`; `TailCard(name, site_id, backbone_sha256, contract_id, outputs, labels, file_format, file_sha256)`; `ReleaseManifest(release_id, model, contract, backbone, heads, tails, created_at)` | every list of tensors is non-empty with unique names; cut tensors are float32; a Tail's `labels` belong to one of its outputs and name each of its values |
 | `serving_manifest.py` | `ServedRelease(release_id, contract, site_ids, worker_url)`; `ServedModel(model_name, criticality, latest, previous, previous_until)`; `ServingManifest(version, models)` | `previous` and `previous_until` set together; model names and release ids unique |
 | `ids.py` | `contract_id(contract)`; `release_id(model, contract, backbone, heads, tails)` | SHA-256 of canonical JSON (sorted keys, no spaces, UTF-8). A release id leaves out `release_id` and `created_at`, so the same cards always give the same id |
 
 The order of a contract's tensors is the order they travel in. `UINT8` and `INT64` are only for a Head's own
 inputs (image pixels, token ids), which never leave the PC. Plugs are not limited to one image in
 and class probabilities out: a Head can take several inputs, and a Tail can return a score or an
-embedding without labels.
+embedding without labels. Each part card names its own file format, so a site may serve ONNX plugs
+next to a TensorRT Backbone. `BackboneCard.checkpoint_sha256` names the checkpoint the Backbone file was
+made from; hospitals must check their plugs against that checkpoint (02).
 
 ## Wire (`protos/serving/wire/inference.proto` → `serving/wire/`)
 
@@ -75,7 +78,7 @@ gRPC's gzip or float16 are later options if measurements (07) show the network m
 | Path | Change |
 |---|---|
 | `serving/__init__.py`, `serving/README.md` | new |
-| `serving/contract/`: `base.py`, `tensors.py`, `cards.py`, `serving_manifest.py`, `ids.py`, `__init__.py` | new |
+| `serving/contract/`: `base.py`, `tensors.py`, `formats.py`, `cards.py`, `serving_manifest.py`, `ids.py`, `__init__.py` | new (`formats.py` and the card format fields added with the runtimes, 2026-12-05) |
 | `protos/serving/wire/inference.proto`; generated `serving/wire/inference_pb2.py` (messages only; slice 03 adds the gRPC stub file) | new; never edited by hand |
 | `serving/wire/`: `tensor_bytes.py`, `messages.py`, `__init__.py` | new |
 | `tests/unit/serving/`: `conftest.py`, `test_import_rules.py`, `contract/test_{tensors,cards,serving_manifest,ids}.py`, `wire/test_{tensor_bytes,messages,generated_code}.py` | new |
@@ -98,7 +101,8 @@ No training file changes.
 - Messages: fresh request ids; a reply matches only its own request.
 - `inference_pb2.py` equals a fresh generation; messages have exactly the fields above.
 - Import rules: `serving/contract` needs only stdlib and pydantic; `serving` never imports
-  `coordinator`; only `serving/importers/` may import torch or training packages.
+  `coordinator`; only `serving/importers/` may import training packages; each runtime library is
+  imported only by its own runner or exporter (02).
 
 ## Done when
 

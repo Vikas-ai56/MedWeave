@@ -38,7 +38,8 @@ No answer within the 5 s budget → the request waits in the PC's queue and comp
 | **Backbone** | The shared middle part. Runs only on workers |
 | **Plug** | A Head or a Tail of one hospital. A site can have several Heads (one per input type) and several Tails (one per task), each with a name. Runs only on PCs. Its file stays at its hospital |
 | **Cut contract** | The tensors the Backbone takes in and gives out: names, order, number type, shape. Fixed per release, so requests carry only bytes. Id = fingerprint |
-| **Importer** | Turns a training checkpoint into release files with one pipeline for every model. Each model family supplies an **adapter**: how to build its parts from training's code, what its plugs take in and give out, and its parity samples |
+| **Importer** | Turns a training checkpoint into release files with one pipeline for every model. Each model family supplies an **adapter**: how to build its parts from training's code, what its plugs take in and give out, and its parity samples. Each file format has one **exporter** |
+| **Runner** | Runs one part file. One runner class per file format: ONNX Runtime, PyTorch (`torch.export`), TensorRT engine, Torch-TensorRT. The part's card names its format |
 | **Serving manifest** | The gateway's list: per model, the latest release and, during a handover, the outgoing one |
 
 ## Boundaries
@@ -75,10 +76,10 @@ through MedWeave, and it falls in cases A–E.
 
 | Component | Runs on | Runtime | Package |
 |---|---|---|---|
-| Hospital client | Hospital PCs (Windows, Linux) | ONNX Runtime CPU, gRPC | `serving/client/` |
+| Hospital client | Hospital PCs (Windows, Linux) | the runner its plugs' format needs (ONNX Runtime or PyTorch on CPU), gRPC | `serving/client/` |
 | Gateway | One AWS EC2 instance (P0) | gRPC, httpx, boto3; no model runtime | `serving/gateway/` |
-| Worker | Modal Server, one deployment per release | ONNX Runtime, uvicorn | `serving/worker/` |
-| Importers | MedWeave (Backbone) and each hospital (its own plugs) | torch, onnx | `serving/importers/` |
+| Worker | Modal Server, one deployment per release | the runner its Backbone's format needs (ONNX Runtime, PyTorch, TensorRT, Torch-TensorRT), uvicorn | `serving/worker/` |
+| Importers | MedWeave (Backbone) and each hospital (its own plugs) | torch, onnx; TensorRT libraries for the TensorRT formats | `serving/importers/` |
 | Release tool | Operator's machine | Modal CLI, boto3 | `serving/release/` |
 | Contracts and wire | Everywhere | pydantic, numpy, protobuf | `serving/contract/`, `serving/wire/` |
 
@@ -93,7 +94,7 @@ Each is a **Proposed** entry in `docs/DECISIONS.md`, 2026-12-03, until the propo
 | L3 | Split serving: plugs on PCs, Backbone on workers; only cut tensors leave the PC; one request = one input. |
 | L4 | What can be served is decided case by case (see "Serving cases"): A–E in scope, F–G later, H out. |
 | L5 | No activation noise at inference. |
-| L6 | Serving artifacts are single-file ONNX. Plugs are complete: a Head takes the input as the hospital's app has it, a Tail returns the final answer, and whatever lies between (e.g. PathCNN's ÷255 and softmax) is the adapter's choice. Only importers import torch or training code. |
+| L6 | Each served part is one file in the format its card names: ONNX, `torch.export`, TensorRT engine or Torch-TensorRT (2026-12-05). One runner class per format loads it after a SHA-256 check. Plugs are complete: a Head takes the input as the hospital's app has it, a Tail returns the final answer, and whatever lies between (e.g. PathCNN's ÷255 and softmax) is the adapter's choice. Only importers import training code. |
 | L7 | Plug files stay at their hospital; MedWeave holds the Backbone and the plug cards (fingerprints) only. |
 | L8 | A plug fits one release (its Backbone digest and cut contract). |
 | L9 | Gateway P0: one EC2 instance with an Elastic IP, mutual TLS ended in the gateway process. Identity = the site id in the device certificate, issued by a CA used only for inference. A deny-list blocks lost devices. |
@@ -104,7 +105,7 @@ Each is a **Proposed** entry in `docs/DECISIONS.md`, 2026-12-03, until the propo
 | L14 | Unreachable, busy or too slow: the PC queues the request (a reference to the input, never a tensor) and completes it later. |
 | L15 | Criticality per model, taken from the serving manifest, never from a request. `CRITICAL`: at least two warm workers, reserved gateway capacity and its own per-site cap, sent first from the PC queue with faster retries and an alert if it waits. `ROUTINE`: scales to zero and yields to critical work. |
 | L16 | Check once, send only bytes. The cut contract (ordered, named float32 tensors with fixed dims and a batch of 1) is fixed per release and checked when things load. A request carries `request_id`, `release_id` and the tensor bytes in contract order; per request only the tensor count and byte lengths are checked. No checksums (TLS covers integrity); no session, cache, generation, priority or per-request metadata fields. |
-| L17 | Parity is measured, not assumed bit-exact: gate 1e-3 max absolute difference and 100% top-class agreement on the held-out set; TF32 off on GPU workers. |
+| L17 | Parity is measured, not assumed bit-exact: gate 1e-3 max absolute difference and 100% top-label agreement. MedWeave checks the Backbone file against PyTorch on the machine that serves it; each hospital checks its plugs with the PyTorch Backbone in both chains (2026-12-05). TF32 off on GPUs. |
 | L18 | Serving lives in `serving/` and changes no training code. |
 | L19 | Build the deployed path first; CI runs the same path on loopback. |
 
@@ -131,7 +132,7 @@ Each is a **Proposed** entry in `docs/DECISIONS.md`, 2026-12-03, until the propo
 | Slice | Done when | Spec |
 |---|---|---|
 | 01 | Contract types and wire messages exist and are tested | [01-contracts-and-wire.md](01-contracts-and-wire.md) |
-| 02 | The test checkpoint becomes a release; the ONNX chain matches PyTorch | [02-artifacts-and-importer.md](02-artifacts-and-importer.md) |
+| 02 | The test checkpoint becomes a release in every CPU format; the served files match PyTorch | [02-artifacts-and-importer.md](02-artifacts-and-importer.md) |
 | 03 | One image goes PC → AWS → Modal → PC correctly; CI runs the same path on loopback | [03-deployed-path.md](03-deployed-path.md) |
 | 04 | Deny-list, fair share, deadline admission, security suite | [04-gateway-protection.md](04-gateway-protection.md) |
 | 05 | Requests survive outages and restarts | [05-client-queue.md](05-client-queue.md) |
@@ -148,8 +149,8 @@ finish time.
 serving/
   contract/     types and ids                     stdlib, pydantic
   wire/         proto, generated code, bytes      contract, numpy, protobuf, grpcio
-  artifacts/    ONNX stages, plug loading         contract, wire, onnxruntime
-  importers/    training format → release         contract, artifacts, torch, onnx, split_learning, institution_data
+  artifacts/    one runner per file format        contract; onnxruntime, torch, tensorrt (each only in its runner)
+  importers/    training format → release         contract, artifacts, torch, onnx, split_learning, institution_data; tensorrt, torch_tensorrt (exporters)
   worker/       Backbone HTTP app, provider glue  contract, wire, artifacts, uvicorn
   gateway/      front door                        contract, wire, grpcio, httpx, boto3
   client/       hospital client, queue, CLI       contract, wire, artifacts, grpcio
@@ -157,8 +158,10 @@ serving/
   deploy/       PKI script, AWS stack, install    —
 ```
 
-`serving` imports nothing from `coordinator`. Only `serving/importers/` imports `split_learning`,
-`institution_data` or `torch`. Tests in 01 and 02 check both rules by parsing imports.
+`serving` imports nothing from `coordinator`. Only `serving/importers/` imports `split_learning` or
+`institution_data`. Each runtime library is imported only by its own runner or exporter, and a runner is
+imported only when its format is loaded, so a PC with ONNX plugs never imports torch. Tests in 01 and 02
+check these rules by parsing imports and by loading an ONNX part in a fresh process.
 
 ## Invariants
 
@@ -166,7 +169,7 @@ serving/
 |---|---|
 | Inputs and predictions never leave the PC | Wire messages carry only cut tensor bytes and two ids (01) |
 | No tensor is stored or logged by the gateway or the worker | Logging rules and canary tests (03, 04); Modal Servers do not persist payloads (L10) |
-| Untrusted bytes never run code | ONNX loaded from bytes after a SHA-256 check, with separate weight files refused and no custom-op libraries (02); protobuf parsing only on the wire |
+| A part file is the file its card names | SHA-256 checked before any runtime reads the bytes. ONNX: separate weight files refused, no custom-op libraries. TensorRT: code embedded in an engine never runs. `torch.export` and Torch-TensorRT files are opened with pickle, so only the party that made them opens them: MedWeave's workers for the Backbone, the hospital's own PCs for its plugs (02). Protobuf parsing only on the wire |
 | Identity is checked before anything else | Gateway check order (03, 04) |
 | A plug is used only with its own release | Checked once when the client loads a release (03); every request names its release id, checked at the gateway and the worker |
 | Training code and its tests are unchanged | Change maps in every slice list no training files |

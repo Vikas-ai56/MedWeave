@@ -1,7 +1,8 @@
 """PathCNN v1 with GroupNorm on PathMNIST (`path_cnn_v1-group`), built only with training's own code.
 
 Same structure as training's `MODEL_CONFIG` (`coordinator/engine/turn.py`). Head `tile`: uint8 image
-[1, 28, 28, 3] → channels first, ÷255 (as `institution_data.batches.to_model_inputs`) → Head. Tail
+[1, 28, 28, 3] → float, channels first, ÷255 (the same values as `institution_data.batches.to_model_inputs`;
+the cast comes first because TensorRT takes a uint8 input only straight into a cast) → Head. Tail
 `tissue-class`: Tail → softmax → `probabilities` [1, 9], labelled with PathMNIST's classes. Samples: the
 test split of a PathMNIST `.npz` file.
 """
@@ -38,7 +39,7 @@ class ImageHead(nn.Module):
         self.head = head
 
     def forward(self, image: Tensor) -> Tensor:
-        return self.head(image.permute(0, 3, 1, 2).float() / 255.0)
+        return self.head(image.float().permute(0, 3, 1, 2) / 255.0)
 
 
 class ProbabilityTail(nn.Module):

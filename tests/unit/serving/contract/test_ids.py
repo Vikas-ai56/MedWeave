@@ -22,7 +22,7 @@ def test_a_contract_id_changes_when_a_tensor_or_the_order_changes(contract):
 
 def test_a_release_id_covers_the_cards_but_not_the_time(release):
     same = release_id(release.model, release.contract, release.backbone, release.heads, release.tails)
-    retrained_tail = release.tails[0].model_copy(update={"onnx_sha256": "another"})
+    retrained_tail = release.tails[0].model_copy(update={"file_sha256": "another"})
     changed = release_id(release.model, release.contract, release.backbone, release.heads, (retrained_tail, *release.tails[1:]))
     assert same == release.release_id
     assert changed != release.release_id
