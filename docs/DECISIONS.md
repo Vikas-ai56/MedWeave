@@ -1997,3 +1997,95 @@ because each release has its own deployment.
 of running work (not needed for one-pass requests of a few hundred ms).
 **Risks / edge cases found:** R and the caps must be sized from measurements (07); too large a reserve
 wastes capacity when no critical model is in use.
+
+## [2026-12-04] Inference wire: check once, send only bytes
+**Status:** Proposed (supersedes "Cut contract fields", 2026-12-03); built in inference slice 01 on
+`feature/inference`.
+**Decision:** Everything known before a request is fixed by the release and checked once. Tensor
+names, order, number type and shape are checked when `assemble` builds a release, when the client
+loads a release's plugs, when the gateway loads the serving manifest and when the worker starts. A
+request is `{request_id, release_id, tensors}`, with the tensors as raw bytes in contract order. Per
+request, only four things are checked: the release is served, the request id is a UUID, the tensor
+count is right, and each byte length is right. Arrays are then read in place without a copy. The PC
+checks that the Tail's final output is finite before showing it. The gateway's gRPC receive limit is
+set once at start from its configuration, and connections are opened once and reused on both hops.
+The contract keeps `FLOAT32` for cut tensors and `UINT8` for a Head's local input; all dims are fixed.
+**Why:** Shape, type and names cannot change between requests of one release, so checking them on
+every tensor repeats a one-time fact. A SHA-256 per tensor duplicates TLS, which authenticates every
+byte on both hops, and an unkeyed hash stops no attacker. Non-finite values cannot harm the worker;
+they matter only in what a doctor sees, so they are checked once, at the end. The release id already
+fixes the model and the contract, so the `model` and `contract_id` fields were redundant. The removed
+checks were not a measured bottleneck at 25 KB per tensor; they were redundant work and code.
+**Rejected alternatives:** the previous design, where every receiver ran seven checks on every tensor:
+dtype, batch, dims, length, SHA-256, conversion, finiteness. Also rejected: keeping names, types and
+shapes on the wire for flexibility, because variable sizes can come later as an optional shape field,
+an additive protobuf change. And rejected: reserving FLOAT16, BFLOAT16, INT8 and bounded dims now,
+because P0 uses none of them.
+**Risks / edge cases found:** Variable-size inputs, such as text, need that additive change before they
+can be served. A release whose request exceeds the gateway's receive limit is refused at manifest load
+until the limit is raised and the gateway restarted. A hospital's plug copy must now include
+`release.json`, so the client can confirm the release and its contract once.
+
+## [2026-12-04] Serving types are pydantic models
+**Status:** Accepted for `serving/` (inference lead); the dependency is listed in proposal PI8.
+**Decision:** Every type in `serving/` is a pydantic model on one base, `ContractModel`. The base is
+frozen, forbids unknown fields and is strict, so nothing is silently converted. JSON goes through
+`model_dump_json` / `model_validate_json`. Invalid input raises pydantic's `ValidationError`, which
+`serving.contract` re-exports. No dataclasses in `serving/`. Content ids still come from canonical JSON
+written by `fingerprint.py`. `pydantic==2.14.3` is pinned in `requirements.txt`.
+**Why:** The inference lead's choice. It also replaces a hand-written JSON converter and error type with
+the standard library for validated models: field constraints are declared, not coded, and errors name
+the exact location.
+**Rejected alternatives:** frozen dataclasses with a hand-written JSON layer (the first build of slice
+01, replaced the same day); pydantic in its default lax mode (it would accept "23" for an int and turn
+lists into tuples silently).
+**Risks / edge cases found:**
+- Pydantic adds about 0.1–0.3 s to process start on hospital PCs.
+- It is not on the per-request path: requests travel as protobuf.
+- `model_copy(update=...)` skips validation, so changed copies must be built through the constructor.
+- Ids must not use pydantic's own JSON output, whose key order follows field order.
+
+## [2026-12-04] Inference slice 01 cut to plain definitions
+**Status:** Accepted (inference lead); replaces the first two builds of slice 01 from the same day.
+**Decision:** Slice 01 holds only definitions: tensor specs, cards, the serving manifest, content ids,
+the proto, and three wire helpers. Validation is structural only: a batch of 1, positive dims, float32
+cut tensors, unique names, `previous` with `previous_until`, and unique models and releases.
+Rules that need several cards together move to the slice that applies them:
+- plugs fitting their release, one Head and one Tail per site, and the release id check go to
+  `assemble` (02) and to client load (03);
+- the parity report goes to 02;
+- worker URL and request id rules go to 03.
+
+Renamed:
+- `ContractModel` → `FrozenModel`
+- `fingerprint.py` → `ids.py`
+- `PlugCard(role, outer, labels)` → `HeadCard(input_spec)` and `TailCard(output_spec, class_names)`
+- `dims` → `shape`
+- `outgoing` → `previous`
+- `encode` / `decode` / `check_lengths` → `to_bytes` / `from_bytes`
+- `new_request` / `reply_for` → `make_request` / `make_reply`
+- proto `ServedRelease` → `ReleaseStatus`
+
+Validators are named `validate_<field>`.
+**Why:** The first builds put later slices' rules inside types, kept enums with one member and helpers
+nothing used, and used names that read like sentences. Slice 01 was meant to be simple definitions.
+**Rejected alternatives:** keeping the self-validating release manifest. It hid release-building rules
+inside a type, and those rules are the job of `assemble`.
+**Risks / edge cases found:** A `ReleaseManifest` can now hold a wrong `release_id`, so every loader
+must recompute it once with `release_id(...)` (02, 03). The 2026-12-04 pydantic entry names
+`ContractModel` and `fingerprint.py`; read them as `FrozenModel` and `ids.py`.
+
+## [2026-12-04] One generated wire file; inference has its own code map
+**Status:** Accepted (inference lead).
+**Decision:** Only `serving/wire/inference_pb2.py` is generated and committed. The `.pyi` type-hint
+file is dropped. The gRPC stub file is generated in slice 03, the first slice that uses it. Inference
+code is documented in `docs/inference/CODEBASE.md`, modelled on the SCALA code map: big picture, repo
+map, review path, file tables, who writes what, terms, tasks, tests and a verified table.
+`docs/CODEBASE.md` keeps one row pointing there, and `serving/README.md` is a pointer.
+**Why:** Three unreadable generated files for one small `.proto` were noise. The shared one-row-per-
+package table did not explain the inference code well enough to review it days later.
+**Rejected alternatives:** not committing generated code. The code would not import until someone ran
+the generator, and training commits its own generated files. Also rejected: rewriting the whole shared
+`docs/CODEBASE.md` now, because other members own most of it.
+**Risks / edge cases found:** Every inference change must update `docs/inference/CODEBASE.md` in the
+same change, including the review path and the verified table.

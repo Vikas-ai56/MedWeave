@@ -2,4 +2,5 @@
 extend-exclude = [
     "coordinator/transport/*_pb2.py", "coordinator/transport/*_pb2.pyi", "coordinator/transport/*_pb2_grpc.py",
     "coordinator/control/etcdpb/*_pb2.py", "coordinator/control/etcdpb/*_pb2.pyi", "coordinator/control/etcdpb/*_pb2_grpc.py",
+    "serving/wire/*_pb2.py",
 ]

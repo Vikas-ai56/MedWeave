@@ -1,0 +1,43 @@
+// Inference wire messages (docs/inference/01-contracts-and-wire.md).
+// A request carries two ids and the raw float32 tensor bytes in contract order; the release fixes
+// everything else. Regenerate with the command in protos/README.md.
+
+syntax = "proto3";
+
+package medweave.inference.v1;
+
+service Inference {
+  rpc Forward(ForwardRequest) returns (ForwardReply);
+  rpc Status(StatusRequest) returns (StatusReply);
+}
+
+message ForwardRequest {
+  string request_id = 1;
+  string release_id = 2;
+  repeated bytes tensors = 3;
+}
+
+message ForwardReply {
+  string request_id = 1;
+  string release_id = 2;
+  repeated bytes tensors = 3;
+}
+
+message StatusRequest {}
+
+message StatusReply {
+  repeated ReleaseStatus releases = 1;
+}
+
+message ReleaseStatus {
+  string model_name = 1;
+  string release_id = 2;
+  bool latest = 3;
+  Criticality criticality = 4;
+}
+
+enum Criticality {
+  CRITICALITY_UNSPECIFIED = 0;
+  CRITICAL = 1;
+  ROUTINE = 2;
+}
