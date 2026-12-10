@@ -1,0 +1,136 @@
+"""The hospital PC's client: run the private Head, send only the cut tensors, run the private Tail.
+
+On start it loads this site's Head and Tail from the release folder and checks that both were made for the
+release's Backbone and contract. A request carries one request id and one deadline across every attempt.
+Nodes are tried in the order given; a node that is unreachable, busy, slow, or answers with the wrong ids or
+sizes is skipped and the next is tried with what is left of the deadline, under the same request id. A
+node that refuses the request (not allowed, wrong sizes) ends the call at once, because another node would
+refuse it too. If no node answers in time the call raises `NotAnswered`; a durable queue turns that into a
+request that finishes later. The input and the prediction never leave this process.
+"""
+
+import time
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import grpc
+import numpy as np
+
+from serving.artifacts import read_plugs, read_release
+from serving.node.service import NODE_HEADER
+from serving.wire import inference_pb2 as pb
+from serving.wire import inference_pb2_grpc as rpc
+from serving.wire.messages import make_request, reply_matches
+from serving.wire.tensor_bytes import TensorSizeError, from_bytes, to_bytes
+
+TRY_ANOTHER_NODE = {
+    grpc.StatusCode.UNAVAILABLE,
+    grpc.StatusCode.DEADLINE_EXCEEDED,
+    grpc.StatusCode.RESOURCE_EXHAUSTED,
+}
+DEFAULT_DEADLINE = 5.0
+
+
+@dataclass(frozen=True)
+class Credentials:
+    authority: Path
+    certificate: Path
+    key: Path
+
+
+@dataclass(frozen=True)
+class Prediction:
+    outputs: dict[str, np.ndarray]
+    labels: dict[str, tuple[str, ...]]
+    release_id: str
+    node: str
+    attempts: int
+
+
+class Rejected(Exception):
+    def __init__(self, node: str, code: grpc.StatusCode, details: str) -> None:
+        super().__init__(f"{node} refused the request: {code.name}: {details}")
+        self.node, self.code, self.details = node, code, details
+
+
+class NotAnswered(Exception):
+    def __init__(self, attempts: list[str]) -> None:
+        super().__init__(f"no node answered in time; tried {attempts or 'none'}")
+        self.attempts = attempts
+
+
+@dataclass
+class InferenceClient:
+    release_folder: Path
+    site_id: str
+    head: str
+    tail: str
+    nodes: Sequence[str]
+    credentials: Credentials
+    channels: dict[str, grpc.Channel] = field(default_factory=dict, init=False)
+
+    def __post_init__(self) -> None:
+        self.manifest = read_release(self.release_folder)
+        self.plugs = read_plugs(self.release_folder, self.manifest, self.site_id, self.head, self.tail)
+        key = self.credentials.key.read_bytes()
+        self.channel_credentials = grpc.ssl_channel_credentials(
+            root_certificates=self.credentials.authority.read_bytes(),
+            private_key=key,
+            certificate_chain=self.credentials.certificate.read_bytes(),
+        )
+
+    @property
+    def release_id(self) -> str:
+        return self.manifest.release_id
+
+    def predict(self, inputs: Mapping[str, np.ndarray], deadline: float = DEFAULT_DEADLINE) -> Prediction:
+        started = time.monotonic()
+        cut = self.plugs.head.run(inputs)
+        request = make_request(self.release_id, to_bytes(cut, self.manifest.contract.inputs))
+        tried: list[str] = []
+        for node in self.nodes:
+            remaining = deadline - (time.monotonic() - started)
+            if remaining <= 0:
+                break
+            tried.append(node)
+            answered = self.ask(node, request, remaining)
+            if answered is None:
+                continue
+            reply, name = answered
+            features = from_bytes(reply.tensors, self.manifest.contract.outputs)
+            return Prediction(
+                outputs=self.plugs.tail.run(features),
+                labels=self.plugs.tail_card.labels,
+                release_id=reply.release_id,
+                node=name,
+                attempts=len(tried),
+            )
+        raise NotAnswered(tried)
+
+    def ask(self, node: str, request: pb.ForwardRequest, timeout: float) -> tuple[pb.ForwardReply, str] | None:
+        stub = rpc.InferenceStub(self.channel(node))
+        try:
+            reply, call = stub.Forward.with_call(request, timeout=timeout)
+        except grpc.RpcError as error:
+            if error.code() in TRY_ANOTHER_NODE:
+                return None
+            raise Rejected(node, error.code(), error.details() or "") from error
+        if not reply_matches(request, reply):
+            return None
+        try:
+            from_bytes(reply.tensors, self.manifest.contract.outputs)
+        except TensorSizeError:
+            return None
+        names = [value for key, value in call.trailing_metadata() if key == NODE_HEADER]
+        return reply, names[0] if names else node
+
+    def channel(self, node: str) -> grpc.Channel:
+        if node not in self.channels:
+            self.channels[node] = grpc.secure_channel(node, self.channel_credentials)
+        return self.channels[node]
+
+    def close(self) -> None:
+        for channel in self.channels.values():
+            channel.close()
+        self.channels.clear()

@@ -9,6 +9,22 @@ commit as the work.
 2. **Proposal** — all four members review [proposal.md](proposal.md).
 3. **01, 02** — built and committed on `feature/inference`; CI not yet run. Next: **03**, the deployed path (needs the AWS and Modal go-ahead).
 
+## Direction change (2026-12-07)
+
+The inference track must demonstrate the distributed-systems properties (fault tolerance, availability,
+priority, load balancing, scalability), so serving moves from one AWS gateway to a **regional node** per
+region (gateway, scheduler, Backbone workers), with Modal as an extra worker pool. Slices 01 and 02 carry
+over unchanged. Slices 03–07 are being rewritten around this; until then the rows below describe the old
+single-gateway plan. First build, on `feature/inference-node` (not committed): the Backbone worker
+(`serving/worker`), the node (`serving/node`: identity from the device certificate, entitlement, size
+checks, replaceable placement), the PC client with ordered failover (`serving/client`) and the inference
+certificate authority (`serving/pki`). Evidence: 133 serving tests pass (39 new, 28 of them real sockets and
+certificates); breaking each of four rules made a test fail; ruff clean. Separate processes on loopback:
+worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
+the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
+checkpoint is not on this machine. Not built yet: scheduler and request classes, durable PC queue, Modal pool,
+registry in the control log, deny-list, measurement harness.
+
 ## Slices
 
 | Slice | What | Status | Gated by | Commit | Evidence |

@@ -1,0 +1,207 @@
+"""A real two-hospital PathCNN release (ONNX, seeded and untrained) on disk, and the unsplit PyTorch model
+it was made from, so live tests can compare what travels through the node with the direct answer."""
+
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+import numpy as np
+import pytest
+import torch
+from torch import nn
+
+from serving.contract import Criticality, FileFormat, ReleaseManifest
+from serving.importers import find_adapter, import_backbone, import_plugs
+from serving.importers.adapters.path_cnn import CONFIG, PathCnnAdapter
+from serving.release import assemble
+from split_learning.backbone import build_backbone
+from split_learning.checkpoint import save_backbone_checkpoint
+from split_learning.head import build_head
+from split_learning.tail import build_tail
+
+SITES = ("inst-1", "inst-2")
+
+
+@dataclass(frozen=True)
+class LiveRelease:
+    folder: Path
+    manifest: ReleaseManifest
+    images: np.ndarray
+    direct: dict[str, nn.Module]
+
+    def direct_probabilities(self, site_id: str, image: np.ndarray) -> np.ndarray:
+        head, backbone, tail = (self.direct[f"{site_id}/head"], self.direct["backbone"], self.direct[f"{site_id}/tail"])
+        with torch.inference_mode():
+            return tail(backbone(head(torch.from_numpy(image)))).numpy()
+
+
+@pytest.fixture(scope="session")
+def live_release(tmp_path_factory) -> LiveRelease:
+    root = tmp_path_factory.mktemp("live-release")
+    generator = np.random.default_rng(0)
+    images = generator.integers(0, 256, (16, 28, 28, 3), dtype=np.uint8)
+    data = root / "pathmnist.npz"
+    with data.open("wb") as stream:
+        np.savez(stream, test_images=images, test_labels=(np.arange(16) % 9).reshape(-1, 1).astype(np.uint8))
+    adapter = find_adapter("path_cnn_v1-group")
+    release = root / "release"
+    torch.manual_seed(0)
+    backbone_checkpoint = root / "backbone.pt"
+    save_backbone_checkpoint(backbone_checkpoint, build_backbone(CONFIG).state_dict(), "v0")
+    import_backbone(
+        adapter, file_format=FileFormat.ONNX, model_name="pathmnist", checkpoint=backbone_checkpoint, release=release
+    )
+    direct: dict[str, nn.Module] = {"backbone": PathCnnAdapter().load_backbone(backbone_checkpoint)}
+    for seed, site in enumerate(SITES, start=1):
+        torch.manual_seed(seed)
+        checkpoint = root / f"{site}.pt"
+        torch.save({"head": build_head(CONFIG).state_dict(), "tail": build_tail(CONFIG).state_dict()}, checkpoint)
+        report = import_plugs(
+            adapter,
+            file_format=FileFormat.ONNX,
+            site_id=site,
+            checkpoint=checkpoint,
+            backbone_checkpoint=backbone_checkpoint,
+            data=data,
+            release=release,
+        )
+        assert report.passed
+        direct[f"{site}/head"] = PathCnnAdapter().load_heads(checkpoint)[0].module
+        direct[f"{site}/tail"] = PathCnnAdapter().load_tails(checkpoint)[0].module
+    manifest = assemble(release, Criticality.ROUTINE, datetime(2026, 12, 7, tzinfo=UTC))
+    (release / "release.json").write_text(manifest.model_dump_json(indent=2) + "\n")
+    return LiveRelease(release, manifest, images, direct)
+
+
+import socket
+import threading
+import time
+from collections.abc import Callable, Iterator
+
+import uvicorn
+
+from serving.client import Credentials, InferenceClient
+from serving.contract import ServedModel, ServedRelease, ServingManifest
+from serving.node import Catalog, HttpBackend, Tls, Unavailable, start
+from serving.pki import create_authority, issue_device, issue_node
+from serving.wire import inference_pb2 as pb
+from serving.worker import create_app
+
+STRANGER = "inst-3"
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+class RunningWorker:
+    def __init__(self, release_folder: Path) -> None:
+        self.port = free_port()
+        config = uvicorn.Config(create_app(release_folder), host="127.0.0.1", port=self.port, log_level="error")
+        self.server = uvicorn.Server(config)
+        self.thread = threading.Thread(target=self.server.run, daemon=True)
+        self.thread.start()
+        deadline = time.monotonic() + 10
+        while not self.server.started:
+            assert time.monotonic() < deadline, "worker did not start"
+            time.sleep(0.02)
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}"
+
+    def stop(self) -> None:
+        self.server.should_exit = True
+        self.thread.join(timeout=10)
+
+
+class Recorder:
+    """A placement that records what the node sends to its worker and what comes back, and can be slowed or broken."""
+
+    def __init__(self, urls: Callable[[], list[str]] | None = None) -> None:
+        self.requests: list[pb.ForwardRequest] = []
+        self.replies: list[pb.ForwardReply] = []
+        self.delay = 0.0
+        self.broken = False
+        self.urls = urls
+        self.cache: dict[str, HttpBackend] = {}
+
+    def backends(self, release: ServedRelease):
+        url = str(release.worker_url).rstrip("/")
+        backend = self.cache.setdefault(url, HttpBackend(url))
+        recorder = self
+
+        class Wrapped:
+            name = url
+
+            def forward(self, request, timeout):
+                recorder.requests.append(request)
+                if recorder.delay:
+                    time.sleep(recorder.delay)
+                if recorder.broken:
+                    raise Unavailable("broken on purpose")
+                reply = backend.forward(request, timeout)
+                recorder.replies.append(reply)
+                return reply
+
+        return [Wrapped()]
+
+
+@dataclass
+class Stack:
+    release: LiveRelease
+    authority: Path
+    worker: RunningWorker
+    catalog: Catalog
+    servers: list = field(default_factory=list)
+    clients: list = field(default_factory=list)
+
+    def node(self, name: str) -> tuple[str, Recorder, object]:
+        recorder = Recorder()
+        certificate, key = issue_node(self.authority, name, ["127.0.0.1", "localhost"])
+        server, port = start(name, self.catalog, recorder, "127.0.0.1:0", Tls(self.authority / "ca.crt", certificate, key))
+        self.servers.append(server)
+        return f"127.0.0.1:{port}", recorder, server
+
+    def credentials(self, site: str) -> Credentials:
+        certificate = self.authority / "devices" / f"{site}.crt"
+        if not certificate.exists():
+            issue_device(self.authority, site)
+        return Credentials(self.authority / "ca.crt", certificate, self.authority / "devices" / f"{site}.key")
+
+    def client(self, site: str, nodes: list[str]) -> InferenceClient:
+        client = InferenceClient(
+            release_folder=self.release.folder,
+            site_id=site,
+            head="tile",
+            tail="tissue-class",
+            nodes=nodes,
+            credentials=self.credentials(site),
+        )
+        self.clients.append(client)
+        return client
+
+
+@pytest.fixture
+def stack(live_release, tmp_path_factory) -> Iterator[Stack]:
+    authority = tmp_path_factory.mktemp("authority")
+    create_authority(authority)
+    worker = RunningWorker(live_release.folder)
+    served = ServedRelease(
+        release_id=live_release.manifest.release_id,
+        contract=live_release.manifest.contract,
+        site_ids=SITES,
+        worker_url=worker.url,
+    )
+    manifest = ServingManifest(
+        version=1, models=(ServedModel(model_name="pathmnist", criticality=Criticality.ROUTINE, latest=served),)
+    )
+    running = Stack(live_release, authority, worker, Catalog(manifest))
+    yield running
+    for client in running.clients:
+        client.close()
+    for server in running.servers:
+        server.stop(grace=0)
+    worker.stop()
