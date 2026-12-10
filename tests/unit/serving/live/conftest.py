@@ -81,8 +81,22 @@ from collections.abc import Callable, Iterator
 import uvicorn
 
 from serving.client import Credentials, InferenceClient
-from serving.contract import ServedModel, ServedRelease, ServingManifest
-from serving.node import Catalog, HttpBackend, Tls, Unavailable, start
+from serving.contract import (
+    RequestClass,
+    ServedModel,
+    ServedRelease,
+    ServingManifest,
+    SiteRule,
+)
+from serving.node import (
+    Catalog,
+    HttpBackend,
+    Policy,
+    Scheduler,
+    Tls,
+    Unavailable,
+    start,
+)
 from serving.pki import create_authority, issue_device, issue_node
 from serving.wire import inference_pb2 as pb
 from serving.worker import create_app
@@ -157,11 +171,15 @@ class Stack:
     catalog: Catalog
     servers: list = field(default_factory=list)
     clients: list = field(default_factory=list)
+    schedulers: dict = field(default_factory=dict)
 
-    def node(self, name: str) -> tuple[str, Recorder, object]:
+    def node(self, name: str, policy: Policy | None = None) -> tuple[str, Recorder, object]:
         recorder = Recorder()
         certificate, key = issue_node(self.authority, name, ["127.0.0.1", "localhost"])
-        server, port = start(name, self.catalog, recorder, "127.0.0.1:0", Tls(self.authority / "ca.crt", certificate, key))
+        scheduler = Scheduler(policy or Policy(), weight=self.catalog.weight)
+        tls = Tls(self.authority / "ca.crt", certificate, key)
+        server, port = start(name, self.catalog, recorder, "127.0.0.1:0", tls, scheduler)
+        self.schedulers[name] = scheduler
         self.servers.append(server)
         return f"127.0.0.1:{port}", recorder, server
 
@@ -196,7 +214,9 @@ def stack(live_release, tmp_path_factory) -> Iterator[Stack]:
         worker_url=worker.url,
     )
     manifest = ServingManifest(
-        version=1, models=(ServedModel(model_name="pathmnist", criticality=Criticality.ROUTINE, latest=served),)
+        version=1,
+        models=(ServedModel(model_name="pathmnist", criticality=Criticality.CRITICAL, latest=served),),
+        sites=(SiteRule(site_id="inst-1", ceiling=RequestClass.URGENT), SiteRule(site_id="inst-2")),
     )
     running = Stack(live_release, authority, worker, Catalog(manifest))
     yield running

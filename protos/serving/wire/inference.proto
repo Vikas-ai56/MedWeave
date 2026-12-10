@@ -1,6 +1,6 @@
 // Inference wire messages (docs/inference/01-contracts-and-wire.md).
-// A request carries two ids and the raw float32 tensor bytes in contract order; the release fixes
-// everything else. Regenerate with the command in protos/README.md.
+// A request carries two ids, the raw float32 tensor bytes in contract order and the class it asks to be
+// served in; the release fixes everything else. Regenerate with the command in protos/README.md.
 
 syntax = "proto3";
 
@@ -15,6 +15,7 @@ message ForwardRequest {
   string request_id = 1;
   string release_id = 2;
   repeated bytes tensors = 3;
+  RequestClass request_class = 4;
 }
 
 message ForwardReply {
@@ -27,6 +28,16 @@ message StatusRequest {}
 
 message StatusReply {
   repeated ReleaseStatus releases = 1;
+  NodeLoad load = 2;
+}
+
+message NodeLoad {
+  uint32 running = 1;
+  uint32 capacity = 2;
+  uint32 queued_urgent = 3;
+  uint32 queued_routine = 4;
+  uint32 queued_batch = 5;
+  double service_seconds = 6;
 }
 
 message ReleaseStatus {
@@ -40,4 +51,11 @@ enum Criticality {
   CRITICALITY_UNSPECIFIED = 0;
   CRITICAL = 1;
   ROUTINE = 2;
+}
+
+enum RequestClass {
+  CLASS_UNSPECIFIED = 0;
+  CLASS_URGENT = 1;
+  CLASS_ROUTINE = 2;
+  CLASS_BATCH = 3;
 }

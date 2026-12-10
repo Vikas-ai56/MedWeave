@@ -18,11 +18,14 @@ over unchanged. Slices 03–07 are being rewritten around this; until then the r
 single-gateway plan. First build, on `feature/inference-node` (not committed): the Backbone worker
 (`serving/worker`), the node (`serving/node`: identity from the device certificate, entitlement, size
 checks, replaceable placement), the PC client with ordered failover (`serving/client`) and the inference
-certificate authority (`serving/pki`). Evidence: 133 serving tests pass (39 new, 28 of them real sockets and
-certificates); breaking each of four rules made a test fail; ruff clean. Separate processes on loopback:
+certificate authority (`serving/pki`). Scheduler added (`serving/node/scheduler.py`): urgent/routine/batch classes limited by the lowest of request, site
+and model ceilings; urgent volume cap; batch reserve; fair share by site weight; slack ordering; early "busy" with
+retry-after; bounded queue with displacement; node load in `Status`. Evidence: 166 serving tests pass (72 new, 41
+over real sockets and certificates, 19 scheduler rules), stable over five runs; breaking each of twelve rules made a
+test fail; ruff clean. Separate processes on loopback:
 worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
 the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
-checkpoint is not on this machine. Not built yet: scheduler and request classes, durable PC queue, Modal pool,
+checkpoint is not on this machine. Not built yet: request grouping, durable PC queue, Modal pool,
 registry in the control log, deny-list, measurement harness.
 
 ## Slices

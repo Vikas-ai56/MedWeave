@@ -8,6 +8,7 @@ from pathlib import Path
 from serving.contract import ServingManifest
 from serving.node.backends import OwnWorkers
 from serving.node.catalog import Catalog
+from serving.node.scheduler import Policy, Scheduler
 from serving.node.server import Tls, start
 
 
@@ -19,9 +20,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--authority", type=Path, required=True)
     parser.add_argument("--cert", type=Path, required=True)
     parser.add_argument("--key", type=Path, required=True)
+    parser.add_argument("--capacity", type=int, default=4, help="requests run at once")
+    parser.add_argument("--max-queue", type=int, default=32, help="requests allowed to wait")
     args = parser.parse_args(argv)
     catalog = Catalog(ServingManifest.model_validate_json(args.serving_manifest.read_text()))
-    server, port = start(args.name, catalog, OwnWorkers(), args.listen, Tls(args.authority, args.cert, args.key))
+    scheduler = Scheduler(Policy(capacity=args.capacity, max_queue=args.max_queue), weight=catalog.weight)
+    tls = Tls(args.authority, args.cert, args.key)
+    server, port = start(args.name, catalog, OwnWorkers(), args.listen, tls, scheduler)
     print(f"node {args.name} listening on port {port}", flush=True)
     try:
         server.wait_for_termination()

@@ -11,6 +11,7 @@ import numpy as np
 
 from serving.artifacts import read_release
 from serving.client.client import Credentials, InferenceClient, NotAnswered, Rejected
+from serving.contract import RequestClass
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -24,6 +25,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--images", type=Path, required=True, help="an .npz file with test_images [N, ...]")
     parser.add_argument("--count", type=int, default=5)
     parser.add_argument("--deadline", type=float, default=5.0)
+    parser.add_argument("--class", dest="request_class", choices=[c.value for c in RequestClass], default="routine")
     parser.add_argument("--head")
     parser.add_argument("--tail")
     args = parser.parse_args(argv)
@@ -37,7 +39,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for index in range(args.count):
         started = time.monotonic()
         try:
-            prediction = client.predict({input_name: images[index : index + 1]}, deadline=args.deadline)
+            prediction = client.predict({input_name: images[index : index + 1]}, deadline=args.deadline, request_class=RequestClass(args.request_class))
         except Rejected as error:
             print(f"image {index}: REFUSED {error}")
             status = 2
@@ -52,7 +54,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         shown = labels[top] if labels else f"value {top}"
         print(
             f"image {index}: {shown} ({float(values.flat[top]):.3f}) via {prediction.node} "
-            f"after {prediction.attempts} attempt(s), {1000 * (time.monotonic() - started):.0f} ms, release {prediction.release_id[:12]}"
+            f"as {prediction.served_class} after {prediction.attempts} attempt(s), {1000 * (time.monotonic() - started):.0f} ms, release {prediction.release_id[:12]}"
         )
     client.close()
     return status

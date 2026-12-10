@@ -38,9 +38,17 @@ def test_the_committed_file_matches_a_fresh_generation(tmp_path):
 def test_messages_carry_only_ids_and_tensor_bytes():
     fields = {name: [field.name for field in message.fields] for name, message in pb.DESCRIPTOR.message_types_by_name.items()}
     assert fields == {
-        "ForwardRequest": ["request_id", "release_id", "tensors"],
+        "ForwardRequest": ["request_id", "release_id", "tensors", "request_class"],
         "ForwardReply": ["request_id", "release_id", "tensors"],
         "StatusRequest": [],
-        "StatusReply": ["releases"],
+        "StatusReply": ["releases", "load"],
+        "NodeLoad": [
+            "running",
+            "capacity",
+            "queued_urgent",
+            "queued_routine",
+            "queued_batch",
+            "service_seconds",
+        ],
         "ReleaseStatus": ["model_name", "release_id", "latest", "criticality"],
     }
