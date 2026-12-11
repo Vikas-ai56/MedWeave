@@ -1837,3 +1837,36 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
 - **Free tiers are ignored**, so the estimate is an upper bound.
 - **A KMS key pending deletion is not billed** (AWS KMS pricing page). Only a key whose deletion was
   never scheduled keeps costing.
+
+## [2026-12-11] The evaluator demo drives the real pipeline, not a mock-up (D1)
+
+**Decision:** The Observatory starts the real components behind every live screen: five etcd voters,
+the four-process harness's hospital and coordinator processes, the split-step client and server with the
+production fault injector, and the inference node's scheduler. The page only renders what those
+processes report. Recorded numbers carry their commit and date, and the page labels each screen live or
+recorded.
+
+**Why:**
+- The point of the demo is explainability. A drawn animation explains a design; a live run shows that the
+  design holds, and the evaluator can ask for it to be broken (stop a voter, kill the coordinator).
+- The harness already had the scenarios (`overlap_run`, the `frozen` barrier, `withhold`). Reusing them
+  costs less than a separate simulation that could drift from the code.
+- The kill button unlocks only once the coordinator is paused at the lock point (`barrier="frozen"`), so
+  the outcome never depends on how fast someone clicks.
+- Each scenario gets a fresh etcd namespace and run directory, so runs never see each other's state.
+
+**Rejected alternatives:**
+- **Scripted timelines.** Faster to build and always smooth, but they would show nothing an evaluator
+  could not draw on a whiteboard, and they would quietly go stale.
+- **Merging `feature/inference-node` to get the scheduler.** It is a teammate's unmerged branch.
+  `serving.py` extracts the pinned files with `git show` and runs them unchanged, and screen 7 says so.
+- **A new frontend stack.** The page uses Vite + React like the existing dashboard.
+
+**Risks / edge cases found:**
+- **The recover deadline.** An 8 s window closed below the floor before training finished on real data.
+  It is now 20 s, and the arm step refuses any closure other than `deadline`.
+- **System Python has protobuf 5**, which cannot load the generated 6.33 stubs; the README says to use
+  the venv.
+- **The live overlap number depends on the laptop.** Screen 3 defaults to the recorded T5.3 run and labels
+  the live one as this machine's.
+

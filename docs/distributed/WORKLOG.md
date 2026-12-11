@@ -2581,3 +2581,37 @@ instead. The sign-in steps are in aws-readiness.md §8.
 **Next:** the user signs in (`medweave-readonly`, ReadOnlyAccess). Then run P1, then `tofu plan` for smoke-2r
 only, saved locally and identified by its SHA-256. Then one approval request covering that plan, 180 min at
 most, and the teardown. full-4r and G1–G3 stay open.
+
+## 2026-12-11 — The Observatory: an evaluator walkthrough on the live pipeline (D1)
+
+**What:** a new top-level `observatory/` package and page (branch `training-demo`). Eight screens, each
+on the real components: etcd voters, the four-process harness, the split-step transport and fault
+injector, and the inference node's scheduler pinned at `6cf2b07`. Recorded numbers carry their commit and
+date. Decision in DECISIONS 2026-12-11; layout in `observatory/README.md`.
+
+**Run on this machine (real PathMNIST, 32 batches per hospital, etcd 3.6.17, browser-driven):**
+- Cluster: stopping a voter moved the etcd leader from A to W (term 2 → 3); the page followed it.
+- Faults: drop-reply, duplicate, delay and reorder each gave 1 training step, with fingerprints equal to
+  the no-fault turn. Exhaust gave UNAVAILABLE after 3 sends.
+- Publish: v0 → v1 from A, B, C, D, with 4 copies verified (3 needed). Backbone and all four private parts
+  were equal to the same-work reference. All four trained at once for 3,829.4 ms.
+- Recover: C killed at the lock point; its lease lapsed in 3.16 s; A took over at epoch 2 and published the
+  locked list A, B, C as v1. Versions [0, 1]; repeat publish ALREADY; D LATE; C's epoch-1 write superseded;
+  final Backbone equal to the reference. 7/7 checks.
+- Serve: 16 urgent, 42 routine and 90 batch requests. Urgent p95 30.6 ms, batch p95 554.8 ms, peak batch
+  queue 14. D's 2 urgent asks were served as routine.
+
+**Fixed along the way:**
+- The recover window's 8 s deadline closed below the floor on real data; it is now 20 s, and closures
+  other than `deadline` are refused.
+- The "trained" line no longer claims the hospitals finished at the same time.
+- The Recover button and hint after a finished run now match.
+- Fault-step wording for the reorder case is now driven by reply history.
+
+**Tests:** `tests/unit/observatory/test_narration.py`, 5 passed; ruff clean on `observatory/` and the
+tests. Full suite with `MEDWEAVE_ETCD_BIN`: **932 passed, 0 failed, 4 skipped** (the 4 are `test_tofu_config.py`, which needs `MEDWEAVE_TOFU_BIN`), exit 0, 8 min 51 s (`.medweave_local/logs/full-suite-observatory-20261211.log`).
+
+**Not checked in the browser:** the Train screen's live toggle (it reuses `recorded.replay`, the function
+that built the bundled replay).
+
+**Next:** unchanged: P1 for smoke-2r, waiting for the read-only sign-in.

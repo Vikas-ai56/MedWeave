@@ -136,6 +136,10 @@ Paired mid-turn checkpoints · provider replacement · FedBuff with bounded stal
 FedProx · FedCompass budgets · scaled FP16 · fault harness · release hand-off · results manifest ·
 final report. Broken into items when G3 is in progress.
 
+| ID | Item | Status | Commits | Evidence |
+|---|---|---|---|---|
+| D1 | Observatory: evaluator walkthrough on the live pipeline | done | this commit | 8 screens on real code (`observatory/README.md`); browser run on real PathMNIST 2026-12-11: publish round equal to the same-work reference, recover 7/7 checks (lease lapse 3.16 s, A epoch 2), all five faults one training step, serve urgent p95 30.6 ms; see WORKLOG 2026-12-11 |
+
 ## Blockers and open questions
 
 - SPEC §1.7 excludes complex fault tolerance and SPEC §3.5 needs all four members to agree on spec
