@@ -20,6 +20,7 @@ from split_learning.head import build_head
 from split_learning.tail import build_tail
 
 SITES = ("inst-1", "inst-2")
+MAX_BATCH = 8
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,12 @@ def live_release(tmp_path_factory) -> LiveRelease:
     backbone_checkpoint = root / "backbone.pt"
     save_backbone_checkpoint(backbone_checkpoint, build_backbone(CONFIG).state_dict(), "v0")
     import_backbone(
-        adapter, file_format=FileFormat.ONNX, model_name="pathmnist", checkpoint=backbone_checkpoint, release=release
+        adapter,
+        file_format=FileFormat.ONNX,
+        model_name="pathmnist",
+        checkpoint=backbone_checkpoint,
+        release=release,
+        max_batch=MAX_BATCH,
     )
     direct: dict[str, nn.Module] = {"backbone": PathCnnAdapter().load_backbone(backbone_checkpoint)}
     for seed, site in enumerate(SITES, start=1):
@@ -173,12 +179,14 @@ class Stack:
     clients: list = field(default_factory=list)
     schedulers: dict = field(default_factory=dict)
 
-    def node(self, name: str, policy: Policy | None = None) -> tuple[str, Recorder, object]:
+    def node(
+        self, name: str, policy: Policy | None = None, address: str = "127.0.0.1:0"
+    ) -> tuple[str, Recorder, object]:
         recorder = Recorder()
         certificate, key = issue_node(self.authority, name, ["127.0.0.1", "localhost"])
         scheduler = Scheduler(policy or Policy(), weight=self.catalog.weight)
         tls = Tls(self.authority / "ca.crt", certificate, key)
-        server, port = start(name, self.catalog, recorder, "127.0.0.1:0", tls, scheduler)
+        server, port = start(name, self.catalog, recorder, address, tls, scheduler)
         self.schedulers[name] = scheduler
         self.servers.append(server)
         return f"127.0.0.1:{port}", recorder, server

@@ -36,8 +36,10 @@ class Runner(Protocol):
 
 
 def load_runner(
-    file_format: FileFormat, data: bytes, sha256: str, inputs: TensorSpecs, outputs: TensorSpecs
+    file_format: FileFormat, data: bytes, sha256: str, inputs: TensorSpecs, outputs: TensorSpecs, max_batch: int = 1
 ) -> Runner:
+    if max_batch > 1 and file_format != FileFormat.ONNX:
+        raise ModelFileError(f"only ONNX parts can run several requests at once, not {file_format}")
     if hashlib.sha256(data).hexdigest() != sha256:
         raise ModelFileError("the file's SHA-256 does not match its card")
     module_name, class_name = RUNNERS[file_format].split(":")
@@ -45,7 +47,8 @@ def load_runner(
         module = importlib.import_module(module_name)
     except ModuleNotFoundError as error:
         raise ModelFileError(f"{file_format} parts need {error.name!r}, which is not installed here") from error
-    return getattr(module, class_name).load(data, inputs, outputs)
+    load = getattr(module, class_name).load
+    return load(data, inputs, outputs, max_batch) if max_batch > 1 else load(data, inputs, outputs)
 
 
 def check_declared(side: str, found: Sequence[tuple[Any, ...]], expected: Sequence[tuple[Any, ...]]) -> None:

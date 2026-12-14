@@ -1,7 +1,8 @@
 """Cards describing a model, its cut contract, its Backbone, its Heads and Tails, and a release.
 
 Every part card names its file's format and SHA-256. The Backbone card also records the SHA-256 of the
-checkpoint it was made from, which hospitals must use for their parity check. A site can have several
+checkpoint it was made from, which hospitals must use for their parity check, and `max_batch`, the most
+requests its file can run at once (1 means the file is fixed at one). A site can have several
 Heads (one per input type) and several Tails (one per task), told apart by `name`. A Tail's `labels`
 name the values along the last dim of an output; outputs such as scores or embeddings have none.
 """
@@ -9,7 +10,7 @@ name the values along the last dim of an output; outputs such as scores or embed
 from enum import StrEnum
 from typing import Annotated, Self
 
-from pydantic import AwareDatetime, Field, field_validator, model_validator
+from pydantic import AwareDatetime, Field, PositiveInt, field_validator, model_validator
 
 from serving.contract.base import FrozenModel
 from serving.contract.formats import FileFormat
@@ -44,6 +45,7 @@ class BackboneCard(FrozenModel):
     file_format: FileFormat
     file_sha256: str
     checkpoint_sha256: str
+    max_batch: PositiveInt = 1
 
 
 class HeadCard(FrozenModel):

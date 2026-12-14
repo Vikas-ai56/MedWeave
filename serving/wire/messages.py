@@ -9,10 +9,16 @@ from serving.wire.classes import to_wire
 
 
 def make_request(
-    release_id: str, payloads: Iterable[bytes], request_class: RequestClass = RequestClass.ROUTINE
+    release_id: str,
+    payloads: Iterable[bytes],
+    request_class: RequestClass = RequestClass.ROUTINE,
+    request_id: str | None = None,
 ) -> pb.ForwardRequest:
     return pb.ForwardRequest(
-        request_id=str(uuid.uuid4()), release_id=release_id, tensors=payloads, request_class=to_wire(request_class)
+        request_id=request_id or str(uuid.uuid4()),
+        release_id=release_id,
+        tensors=payloads,
+        request_class=to_wire(request_class),
     )
 
 

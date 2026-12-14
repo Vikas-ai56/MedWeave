@@ -9,7 +9,7 @@ from serving.contract import BackboneCard, CutContract, HeadCard, TailCard
 
 
 def load_backbone(card: BackboneCard, contract: CutContract, data: bytes) -> Runner:
-    return load_runner(card.file_format, data, card.file_sha256, contract.inputs, contract.outputs)
+    return load_runner(card.file_format, data, card.file_sha256, contract.inputs, contract.outputs, card.max_batch)
 
 
 def load_head(card: HeadCard, contract: CutContract, data: bytes) -> Runner:

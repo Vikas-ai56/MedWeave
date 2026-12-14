@@ -92,3 +92,27 @@ def test_a_manifest_whose_cards_were_edited_is_refused(live_release, tmp_path):
 def test_reading_the_backbone_from_the_folder_gives_a_runner_of_the_contract(live_release):
     runner = read_backbone(live_release.folder, live_release.manifest)
     assert runner.inputs == live_release.manifest.contract.inputs
+
+
+def test_status_says_how_many_requests_the_worker_may_run_at_once(client, live_release):
+    status = client.get("/v1/status").json()
+    assert status["max_batch"] == 8
+    assert {"runs", "largest_batch"} <= set(status)
+
+
+def test_a_worker_whose_grouped_answers_differ_from_one_by_one_does_not_start():
+    from serving.contract import DType, TensorSpec
+    from serving.worker.app import WorkerStartError, self_test
+
+    spec = (TensorSpec(name="x", dtype=DType.FLOAT32, shape=(1, 3)),)
+
+    class Mixes:
+        inputs = outputs = spec
+
+        def run(self, arrays):
+            x = arrays["x"] * 2
+            return {"x": x[::-1] if len(x) > 1 else x}  # a group's rows come back in the wrong order
+
+    with pytest.raises(WorkerStartError, match="together give different numbers"):
+        self_test(Mixes(), max_batch=4)
+    self_test(Mixes(), max_batch=1)

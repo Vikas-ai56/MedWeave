@@ -6,7 +6,8 @@ each chain feeding its own outputs forward. The largest absolute difference is k
 and for each labelled output the share of samples whose top label is the same. A stage whose reference and
 served runner are one object (the PyTorch Backbone in `import-plugs`) carries earlier differences forward.
 `cut_samples` gives the fixed random cut tensors the Backbone is checked on, because MedWeave holds no
-hospital Head. Design: docs/inference/02-artifacts-and-importer.md.
+hospital Head. `batch_differences` checks a Backbone made to run several requests at once: one full batch
+through the served file against each row run alone through PyTorch. Design: docs/inference/02-artifacts-and-importer.md.
 """
 
 from collections.abc import Collection, Iterable, Iterator, Sequence
@@ -60,3 +61,17 @@ def cut_samples(specs: TensorSpecs, count: int = BACKBONE_SAMPLES) -> Iterator[d
     generator = np.random.default_rng(BACKBONE_SEED)
     for _ in range(count):
         yield {spec.name: generator.standard_normal(spec.shape, dtype=np.float32) for spec in specs}
+
+
+def batch_differences(reference: Runner, served: Runner, specs: TensorSpecs, size: int) -> dict[str, float]:
+    samples = list(cut_samples(specs, size))
+    stacked = {spec.name: np.concatenate([sample[spec.name] for sample in samples]) for spec in specs}
+    together = served.run(stacked)
+    differences: dict[str, float] = {}
+    for row, sample in enumerate(samples):
+        alone = reference.run(sample)
+        for name, expected in alone.items():
+            difference = float(np.max(np.abs(together[name][row : row + 1].astype(np.float64) - expected.astype(np.float64))))
+            key = f"backbone-batch/{name}"
+            differences[key] = max(differences.get(key, 0.0), difference)
+    return differences
