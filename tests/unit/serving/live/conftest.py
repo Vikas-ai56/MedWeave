@@ -162,7 +162,9 @@ class Recorder:
             def forward(self, request, timeout):
                 recorder.requests.append(request)
                 if recorder.delay:
-                    time.sleep(recorder.delay)
+                    time.sleep(min(recorder.delay, timeout))
+                    if recorder.delay > timeout:
+                        raise Unavailable("worker did not answer in time")
                 if recorder.broken:
                     raise Unavailable("broken on purpose")
                 reply = backend.forward(request, timeout)

@@ -26,6 +26,18 @@ test fail; ruff clean. Separate processes on loopback:
 worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
 the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
 checkpoint is not on this machine. 
+### Hostile-client tests (2026-12-14, `feature/inference-node`, not committed)
+
+Seven tests talk to a node with a bare gRPC stub instead of the real client: a 300-request flood from one
+hospital while another is served (not refused once), a flood refused quickly, a one-hour client deadline
+held to the class cap, an unknown class number served as routine, urgent asked for without the right served
+as routine, a message over the size limit refused. They found one real gap: a client that gave up
+(cancelled or disconnected) while queued still had its request run on a worker. Fixed: waiting requests
+now notice the caller has gone and leave the queue; a request cancelled as it is granted gives the slot back
+and does not update the service-time estimate. Not found to be gaps: a per-site rate limit was suspected but
+the queue bound and worst-first displacement held under 300 concurrent requests, so none was added.
+268 serving tests pass; 6 rules broken, each caught.
+
 ### Neighbour-region placement (2026-12-14, `feature/inference-node`, not committed)
 
 Spec: `08-neighbour-placement.md`. A node that cannot serve a request in time hands it to a neighbour node and

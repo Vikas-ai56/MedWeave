@@ -20,6 +20,7 @@ this node is. Only a certificate from a configured neighbour opens it.
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import grpc
@@ -31,7 +32,7 @@ from serving.node.backends import Placement, Unavailable
 from serving.node.catalog import Catalog, Offer
 from serving.node.health import Health
 from serving.node.peering import PeerRefused, Peers
-from serving.node.scheduler import Busy, Expired, Granted, Scheduler
+from serving.node.scheduler import Busy, Cancelled, Expired, Granted, Scheduler
 from serving.wire import inference_pb2 as pb
 from serving.wire import inference_pb2_grpc as rpc
 from serving.wire.classes import from_wire
@@ -64,6 +65,11 @@ def caller_peer(context: grpc.ServicerContext, known: frozenset[str]) -> str | N
         return None
     units = x509.load_pem_x509_certificate(pems[0]).subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)
     return name if [unit.value for unit in units] == [PEER_UNIT] else None
+
+
+def gone(context: grpc.ServicerContext) -> Callable[[], bool]:
+    """True once the caller has cancelled or its deadline has passed, so queued work for it can be dropped."""
+    return lambda: not context.is_active()
 
 
 class NoWorker(Exception):
@@ -143,8 +149,12 @@ class InferenceService(rpc.InferenceServicer):
                 tried_neighbours = beat is None
         failure: Failure | None = None
         try:
-            with self.scheduler.slot(site=site, key=key, effective=effective, deadline_at=deadline_at) as granted:
-                reply = self.place(request, release, deadline_at)
+            with self.scheduler.slot(
+                site=site, key=key, effective=effective, deadline_at=deadline_at, cancelled=gone(context)
+            ) as granted:
+                reply = self.place(request, release, deadline_at, gone(context))
+        except Cancelled:
+            context.abort(grpc.StatusCode.CANCELLED, "the caller gave up")
         except Busy as busy:
             failure = Failure(grpc.StatusCode.RESOURCE_EXHAUSTED, f"busy: {busy.reason}", busy.retry_after)
         except NoWorker:
@@ -221,9 +231,17 @@ class InferenceService(rpc.InferenceServicer):
                 )
         return None
 
-    def place(self, request: pb.ForwardRequest, release: ServedRelease, deadline_at: float) -> pb.ForwardReply:
+    def place(
+        self,
+        request: pb.ForwardRequest,
+        release: ServedRelease,
+        deadline_at: float,
+        cancelled: Callable[[], bool] = lambda: False,
+    ) -> pb.ForwardReply:
         tried = False
         for backend in self.placement.backends(release):
+            if cancelled():
+                raise Cancelled
             budget = deadline_at - self.scheduler.clock() - RESERVE
             if budget <= 0:
                 break
@@ -291,8 +309,12 @@ class PeeringService(rpc.PeeringServicer):
         if not inference.foreign.take():
             inference.refuse(context, Failure(grpc.StatusCode.RESOURCE_EXHAUSTED, "too much forwarded work", 0.1))
         try:
-            with inference.scheduler.slot(site=site, key=key, effective=effective, deadline_at=deadline_at) as granted:
-                reply = inference.place(inner, offer.release, deadline_at)
+            with inference.scheduler.slot(
+                site=site, key=key, effective=effective, deadline_at=deadline_at, cancelled=gone(context)
+            ) as granted:
+                reply = inference.place(inner, offer.release, deadline_at, gone(context))
+        except Cancelled:
+            context.abort(grpc.StatusCode.CANCELLED, "the caller gave up")
         except Busy as busy:
             inference.refuse(context, Failure(grpc.StatusCode.RESOURCE_EXHAUSTED, f"busy: {busy.reason}", busy.retry_after))
         except NoWorker:

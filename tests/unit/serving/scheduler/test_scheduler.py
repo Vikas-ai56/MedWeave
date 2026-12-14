@@ -7,7 +7,7 @@ from collections import Counter
 import pytest
 
 from serving.contract import RequestClass
-from serving.node.scheduler import Busy, Expired, Policy, Scheduler
+from serving.node.scheduler import Busy, Cancelled, Expired, Policy, Scheduler
 
 URGENT, ROUTINE, BATCH = RequestClass.URGENT, RequestClass.ROUTINE, RequestClass.BATCH
 
@@ -256,3 +256,42 @@ def test_many_threads_never_exceed_capacity_and_all_finish():
 def test_nonsense_policies_are_refused(bad):
     with pytest.raises(ValueError):
         Policy(**bad)
+
+
+def test_a_request_whose_caller_left_while_waiting_leaves_the_queue_without_running():
+    scheduler = Scheduler(Policy(capacity=1, max_queue=8, urgent_cap=1))
+    holder = Harness(scheduler)
+    holder.submit("occupant")
+    wait_for(lambda: holder.granted == ["occupant"])
+    gone = threading.Event()
+    outcome = []
+
+    def waiter():
+        try:
+            with scheduler.slot(
+                site="b", key="m", effective=URGENT, deadline_at=scheduler.clock() + 10, cancelled=gone.is_set
+            ):
+                outcome.append("ran")
+        except Cancelled:
+            outcome.append("cancelled")
+
+    thread = threading.Thread(target=waiter, daemon=True)
+    thread.start()
+    wait_for(lambda: scheduler.load().queued[URGENT] == 1)
+    gone.set()
+    thread.join(timeout=3)
+    assert outcome == ["cancelled"]
+    assert scheduler.load().queued[URGENT] == 0
+    assert scheduler.urgent_open == 0  # the urgent tier is free again for the next urgent request
+    holder.finish("occupant")
+
+
+def test_a_request_cancelled_just_as_it_is_granted_gives_the_slot_back_and_teaches_the_scheduler_nothing():
+    scheduler = Scheduler(Policy(capacity=1, initial_service=0.5))
+    with (
+        pytest.raises(Cancelled),
+        scheduler.slot(site="a", key="m", effective=ROUTINE, deadline_at=scheduler.clock() + 5, cancelled=lambda: True),
+    ):
+        pytest.fail("work must not start for a caller that has gone")
+    assert scheduler.load().running == 0
+    assert scheduler.service_of("m") == 0.5

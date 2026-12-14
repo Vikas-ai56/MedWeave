@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from serving.contract import RANK, RequestClass
 
 WAITING, GRANTED, EXPIRED, EVICTED = "waiting", "granted", "expired", "evicted"
+CANCEL_POLL = 0.05  # how often a waiting request checks whether its caller is still there
 
 
 class Busy(Exception):
@@ -42,6 +43,10 @@ class Busy(Exception):
 
 class Expired(Exception):
     pass
+
+
+class Cancelled(Exception):
+    """The caller gave up before the request ran; it leaves the queue (or its slot) without doing the work."""
 
 
 def default_deadline_caps() -> dict[RequestClass, float]:
@@ -123,14 +128,26 @@ class Scheduler:
 
     @contextlib.contextmanager
     def slot(
-        self, *, site: str, key: str, effective: RequestClass, deadline_at: float
+        self,
+        *,
+        site: str,
+        key: str,
+        effective: RequestClass,
+        deadline_at: float,
+        cancelled: Callable[[], bool] = lambda: False,
     ) -> Iterator[Granted]:
-        ticket, demoted = self.enter(site, key, effective, deadline_at)
+        ticket, demoted = self.enter(site, key, effective, deadline_at, cancelled)
         started = self.clock()
+        measured = True
         try:
+            if cancelled():
+                raise Cancelled
             yield Granted(tier=ticket.tier, demoted=demoted, waited=ticket.granted_at - ticket.arrived)
+        except Cancelled:
+            measured = False  # nothing ran, so it says nothing about how long this release takes
+            raise
         finally:
-            self.leave(ticket, self.clock() - started)
+            self.leave(ticket, self.clock() - started, measured)
 
     def load(self) -> Load:
         with self.condition:
@@ -151,7 +168,9 @@ class Scheduler:
                 tier = RequestClass.ROUTINE
             return self.estimate_wait(Ticket("", key, tier, now, 0, now))
 
-    def enter(self, site: str, key: str, effective: RequestClass, deadline_at: float) -> tuple[Ticket, bool]:
+    def enter(
+        self, site: str, key: str, effective: RequestClass, deadline_at: float, cancelled: Callable[[], bool] = lambda: False
+    ) -> tuple[Ticket, bool]:
         with self.condition:
             now = self.clock()
             tier, demoted = effective, False
@@ -176,12 +195,15 @@ class Scheduler:
                 if remaining <= 0:
                     self.drop(ticket, EXPIRED)
                     raise Expired
-                self.condition.wait(timeout=remaining)
+                self.condition.wait(timeout=min(remaining, CANCEL_POLL))
+                if ticket.state == WAITING and cancelled():
+                    self.drop(ticket, EXPIRED)
+                    raise Cancelled
             if ticket.state == EVICTED:
                 raise Busy(self.service_of(key), "displaced by higher-ranked work")
             return ticket, demoted
 
-    def leave(self, ticket: Ticket, elapsed: float) -> None:
+    def leave(self, ticket: Ticket, elapsed: float, measured: bool = True) -> None:
         with self.condition:
             self.running -= 1
             self.running_by_site[ticket.site] -= 1
@@ -189,9 +211,10 @@ class Scheduler:
                 self.running_batch -= 1
             if ticket.tier is RequestClass.URGENT:
                 self.urgent_open -= 1
-            smoothing = self.policy.smoothing
-            self.service[ticket.key] = (1 - smoothing) * self.service_of(ticket.key) + smoothing * elapsed
-            self.overall = (1 - smoothing) * self.overall + smoothing * elapsed
+            if measured:
+                smoothing = self.policy.smoothing
+                self.service[ticket.key] = (1 - smoothing) * self.service_of(ticket.key) + smoothing * elapsed
+                self.overall = (1 - smoothing) * self.overall + smoothing * elapsed
             self.dispatch(self.clock())
             self.condition.notify_all()
 

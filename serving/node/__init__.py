@@ -10,7 +10,7 @@ from serving.node.backends import (
 from serving.node.catalog import Catalog, Offer
 from serving.node.health import Health
 from serving.node.peering import Candidate, PeerRefused, Peers, PeerSpec, parse_peer
-from serving.node.scheduler import Busy, Expired, Load, Policy, Scheduler
+from serving.node.scheduler import Busy, Cancelled, Expired, Load, Policy, Scheduler
 from serving.node.server import start
 from serving.node.service import (
     CLASS_HEADER,
@@ -31,6 +31,7 @@ __all__ = [
     "SERVED_BY_HEADER",
     "Backend",
     "Busy",
+    "Cancelled",
     "Candidate",
     "Catalog",
     "Expired",
