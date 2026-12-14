@@ -26,6 +26,17 @@ test fail; ruff clean. Separate processes on loopback:
 worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
 the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
 checkpoint is not on this machine. 
+### Measurement and fault-injection harness (2026-12-14, `feature/inference-node`, not committed)
+
+Spec and results: `09-harness.md`. `python -m serving.harness <scenario>` runs real processes (worker + node per
+region) behind fault-injecting TCP proxies and an open-loop load, and prints latency, availability and
+throughput tables. Seven scenarios. Headline: with a region's workers dead, a hospital with no help is 0%
+answered for the whole fault, with client failover or node neighbours it stays 100% (median 84 ms, from 9 ms);
+urgent keeps a 142 ms median under a batch flood that leaves batch 18% answered; goodput scales linearly with
+nodes and with slots. It also found a real bug: gRPC's default reconnect backoff (up to two minutes) left a
+recovered node unused by clients; channels now reconnect within 2 s. 290 serving tests pass (22 new); 6 of 7
+harness rules broken were caught (the seventh is guarded twice by design); ruff clean.
+
 ### Hostile-client tests (2026-12-14, `feature/inference-node`, not committed)
 
 Seven tests talk to a node with a bare gRPC stub instead of the real client: a 300-request flood from one
@@ -100,6 +111,7 @@ deny-list, measurement harness.
 | 04 | Gateway protection | todo | P 4 | — | — |
 | 05 | Client queue | doing: built for the regional-node design; not committed | P 2 | `feature/inference-node` | 2026-12-13: see "Request grouping and the durable PC queue" above; 223 serving tests pass; 15 queue rules broken, each caught |
 | 08 | Neighbour placement | doing: built; not committed | P 4 | `feature/inference-node` | 2026-12-14: see "Neighbour-region placement" above; 259 serving tests pass; 16 rules broken, each caught |
+| 09 | Harness | doing: built; not committed | — | `feature/inference-node` | 2026-12-14: see "Measurement and fault-injection harness" above |
 | 06 | Release lifecycle | todo | P 5 | — | — |
 | 07 | Acceptance A1–A7 | todo | P | — | — |
 

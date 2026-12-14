@@ -109,7 +109,12 @@ class Peers:
             private_key=self.tls.key.read_bytes(),
             certificate_chain=self.tls.certificate.read_bytes(),
         )
-        options = [("grpc.max_receive_message_length", MAX_MESSAGE_BYTES)]
+        options = [
+            ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
+            ("grpc.initial_reconnect_backoff_ms", 200),
+            ("grpc.min_reconnect_backoff_ms", 200),
+            ("grpc.max_reconnect_backoff_ms", 2000),  # the default is two minutes: a neighbour that came back would stay unused
+        ]
         self.channels = {spec.name: grpc.secure_channel(spec.address, credentials, options=options) for spec in self.specs}
         self.counts = {spec.name: Counts() for spec in self.specs}
         self.thread = threading.Thread(target=self.loop, daemon=True, name="peer-reports")

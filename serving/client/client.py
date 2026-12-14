@@ -40,6 +40,12 @@ TRY_ANOTHER_NODE = {
     grpc.StatusCode.RESOURCE_EXHAUSTED,
 }
 DEFAULT_DEADLINE = 5.0
+# gRPC waits up to two minutes between reconnects by default, so a node that comes back would go unused.
+RECONNECT = (
+    ("grpc.initial_reconnect_backoff_ms", 200),
+    ("grpc.min_reconnect_backoff_ms", 200),
+    ("grpc.max_reconnect_backoff_ms", 2000),
+)
 
 
 @dataclass(frozen=True)
@@ -164,7 +170,7 @@ class InferenceClient:
     def channel(self, node: str) -> grpc.Channel:
         with self.channels_lock:
             if node not in self.channels:
-                self.channels[node] = grpc.secure_channel(node, self.channel_credentials)
+                self.channels[node] = grpc.secure_channel(node, self.channel_credentials, options=RECONNECT)
             return self.channels[node]
 
     def close(self) -> None:
