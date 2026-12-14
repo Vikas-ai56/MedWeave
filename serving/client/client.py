@@ -6,10 +6,12 @@ Nodes are tried in the order given; a node that is unreachable, busy, slow, or a
 sizes is skipped and the next is tried with what is left of the deadline, under the same request id. A
 node that is busy says so with a retry-after and the next node is tried; one that refuses the request (not
 allowed, wrong sizes) ends the call at once, because another node would
-refuse it too. If no node answers in time the call raises `NotAnswered`; a durable queue turns that into a
-request that finishes later. The input and the prediction never leave this process.
+refuse it too. If no node answers in time the call raises `NotAnswered`; the durable queue (durable.py)
+turns that into a request that finishes later, under the same request id. The input and the prediction
+never leave this process.
 """
 
+import threading
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -49,6 +51,7 @@ class Prediction:
     node: str
     attempts: int
     served_class: str | None = None
+    queued_for: float = 0.0
 
 
 class Rejected(Exception):
@@ -73,6 +76,7 @@ class InferenceClient:
     nodes: Sequence[str]
     credentials: Credentials
     channels: dict[str, grpc.Channel] = field(default_factory=dict, init=False)
+    channels_lock: threading.Lock = field(default_factory=threading.Lock, init=False)
 
     def __post_init__(self) -> None:
         self.manifest = read_release(self.release_folder)
@@ -93,10 +97,11 @@ class InferenceClient:
         inputs: Mapping[str, np.ndarray],
         deadline: float = DEFAULT_DEADLINE,
         request_class: RequestClass = RequestClass.ROUTINE,
+        request_id: str | None = None,
     ) -> Prediction:
         started = time.monotonic()
         cut = self.plugs.head.run(inputs)
-        request = make_request(self.release_id, to_bytes(cut, self.manifest.contract.inputs), request_class)
+        request = make_request(self.release_id, to_bytes(cut, self.manifest.contract.inputs), request_class, request_id)
         tried: list[str] = []
         busy: list[float] = []
         for node in self.nodes:
@@ -142,11 +147,13 @@ class InferenceClient:
         return reply, trailing.get(NODE_HEADER, node), trailing.get(CLASS_HEADER)
 
     def channel(self, node: str) -> grpc.Channel:
-        if node not in self.channels:
-            self.channels[node] = grpc.secure_channel(node, self.channel_credentials)
-        return self.channels[node]
+        with self.channels_lock:
+            if node not in self.channels:
+                self.channels[node] = grpc.secure_channel(node, self.channel_credentials)
+            return self.channels[node]
 
     def close(self) -> None:
-        for channel in self.channels.values():
-            channel.close()
-        self.channels.clear()
+        with self.channels_lock:
+            for channel in self.channels.values():
+                channel.close()
+            self.channels.clear()

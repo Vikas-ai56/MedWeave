@@ -1,6 +1,11 @@
 """`python -m serving.client <release> --site inst-1 --node host:port [--node ...] --authority ca.crt --cert d.crt
 --key d.key --images pathmnist.npz --count 5` classifies test images through the nodes and prints each answer,
-the node that gave it and the time taken. Exit code 2 if a request was refused, 3 if none answered in time."""
+the node that gave it and the time taken. Exit code 2 if a request was refused, 3 if none answered in time.
+
+With `--queue FOLDER` the requests go through the durable queue instead: each image is saved under
+`FOLDER/inputs/` (standing in for the hospital's own storage), the request is accepted onto disk, and it is
+delivered however long that takes, up to `--wait` seconds of waiting here. `--submit-only` accepts the
+requests and exits; a later run with `--collect` delivers what is still waiting and prints the answers."""
 
 import argparse
 import time
@@ -10,7 +15,14 @@ from pathlib import Path
 import numpy as np
 
 from serving.artifacts import read_release
-from serving.client.client import Credentials, InferenceClient, NotAnswered, Rejected
+from serving.client.client import (
+    Credentials,
+    InferenceClient,
+    NotAnswered,
+    Prediction,
+    Rejected,
+)
+from serving.client.durable import DurableClient, RequestFailed
 from serving.contract import RequestClass
 
 
@@ -26,6 +38,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--count", type=int, default=5)
     parser.add_argument("--deadline", type=float, default=5.0)
     parser.add_argument("--class", dest="request_class", choices=[c.value for c in RequestClass], default="routine")
+    parser.add_argument("--queue", type=Path, help="keep requests in this folder so they survive restarts and outages")
+    parser.add_argument("--submit-only", action="store_true", help="with --queue: accept the requests and exit")
+    parser.add_argument("--collect", action="store_true", help="with --queue: deliver what is waiting, submit nothing new")
+    parser.add_argument("--wait", type=float, default=60.0, help="with --queue: seconds to wait for answers")
     parser.add_argument("--head")
     parser.add_argument("--tail")
     args = parser.parse_args(argv)
@@ -34,6 +50,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     tail = args.tail or next(card.name for card in manifest.tails if card.site_id == args.site)
     client = InferenceClient(args.release, args.site, head, tail, args.node, Credentials(args.authority, args.cert, args.key))
     input_name = client.plugs.head_card.inputs[0].name
+    if args.queue is not None:
+        status = run_queued(args, client, input_name)
+        client.close()
+        return status
     images = np.load(args.images)["test_images"]
     status = 0
     for index in range(args.count):
@@ -48,15 +68,60 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"image {index}: NOT ANSWERED {error}")
             status = status or 3
             continue
-        name, values = next(iter(prediction.outputs.items()))
-        labels = prediction.labels.get(name)
-        top = int(values.argmax())
-        shown = labels[top] if labels else f"value {top}"
-        print(
-            f"image {index}: {shown} ({float(values.flat[top]):.3f}) via {prediction.node} "
-            f"as {prediction.served_class} after {prediction.attempts} attempt(s), {1000 * (time.monotonic() - started):.0f} ms, release {prediction.release_id[:12]}"
-        )
+        print(f"image {index}: {describe(prediction)}, {1000 * (time.monotonic() - started):.0f} ms")
     client.close()
+    return status
+
+
+def describe(prediction: Prediction) -> str:
+    name, values = next(iter(prediction.outputs.items()))
+    labels = prediction.labels.get(name)
+    top = int(values.argmax())
+    shown = labels[top] if labels else f"value {top}"
+    return (
+        f"{shown} ({float(values.flat[top]):.3f}) via {prediction.node} as {prediction.served_class} "
+        f"after {prediction.attempts} attempt(s), release {prediction.release_id[:12]}"
+    )
+
+
+def run_queued(args: argparse.Namespace, client: InferenceClient, input_name: str) -> int:
+    queue = DurableClient(
+        client,
+        args.queue / "queue.sqlite",
+        on_alert=lambda ticket, request_class, reason: print(f"ALERT {request_class.value} request {ticket[:8]}: {reason}"),
+        start=not args.submit_only,
+    )
+    labels: dict[str, str] = {}
+    if not args.collect:
+        folder = args.queue / "inputs"
+        folder.mkdir(parents=True, exist_ok=True)
+        images = np.load(args.images)["test_images"]
+        for index in range(args.count):
+            path = folder / f"image-{index}.npy"
+            np.save(path, images[index : index + 1])
+            ticket = queue.submit({input_name: path}, RequestClass(args.request_class))
+            labels[ticket] = f"image {index}"
+            print(f"{labels[ticket]}: accepted as {ticket[:8]}")
+    if args.submit_only:
+        queue.close()
+        return 0
+    tickets = list(labels) or queue.tickets()
+    give_up = time.monotonic() + args.wait
+    status = 0
+    for ticket in tickets:
+        name = labels.get(ticket, f"request {ticket[:8]}")
+        try:
+            prediction = queue.result(ticket, wait=max(0.0, give_up - time.monotonic()))
+        except RequestFailed as error:
+            print(f"{name}: FAILED {error.reason}")
+            status = 2
+            continue
+        if prediction is None:
+            print(f"{name}: STILL WAITING after {args.wait:.0f} s ({queue.status(ticket).attempts} attempt(s))")
+            status = status or 3
+            continue
+        print(f"{name}: {describe(prediction)}, waited {prediction.queued_for:.1f} s")
+    queue.close()
     return status
 
 

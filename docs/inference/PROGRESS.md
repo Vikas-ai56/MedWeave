@@ -25,8 +25,43 @@ over real sockets and certificates, 19 scheduler rules), stable over five runs; 
 test fail; ruff clean. Separate processes on loopback:
 worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
 the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
-checkpoint is not on this machine. Not built yet: request grouping, durable PC queue, Modal pool,
-registry in the control log, deny-list, measurement harness.
+checkpoint is not on this machine. 
+### Request grouping and the durable PC queue (2026-12-13, `feature/inference-node`, not committed)
+
+**Request grouping.** A Backbone can be made to run several requests in one model run (`--max-batch N` on
+`import-backbone`, ONNX only; the card records `max_batch`, default 1). Its batch dimension is open in the
+file; the import checks a full batch row by row against one-at-a-time PyTorch, and the worker repeats that
+check when it starts and refuses to start if grouped and single answers differ. The worker takes requests
+that arrive while the model is busy, up to `max_batch`, oldest first, runs them together and gives each
+caller its own row. There is no timer, so a request at an idle worker runs at once and alone. If a group
+fails, each member is run alone so one bad request fails only itself. Measured honestly (PathCNN Backbone,
+10-core Mac, real worker process behind HTTP): throughput is the same with and without grouping (about 2,800
+requests/s at 32 callers), because each request costs about 0.8 ms in HTTP and protobuf against 0.1 ms in the
+model; grouping cut model runs by about 30% (4,800 → 3,300) and added no latency when idle. Called on its
+own, with no HTTP in front, grouping is slower for this model (thread hand-off costs more than the 0.1 ms it
+saves). So it is opt-in per release and should be turned on where the model run dominates: a heavier
+Backbone, a small VM, or a GPU worker on Modal.
+
+**Durable PC queue.** `DurableClient` (`serving/client/durable.py`, store in `store.py`) accepts a request
+onto disk before `submit` returns, then delivers it however long that takes. One SQLite file (WAL, fsync on
+every change, owner-only, deleted data overwritten) holds a reference to each input file, never input bytes
+or tensors. Senders claim rows atomically, most urgent class first then oldest; each attempt runs the Head
+again, tries the nodes in order and, if none answers, waits longer each time (per-class start and cap,
+jitter, never less than a busy node's retry-after). Every attempt carries the same request id. A request
+ends when answered, refused for good (permission, sizes), unreadable, or past its time (urgent 60 s,
+routine 1 h, batch 24 h by default); each such end is reported to an alert callback. The answer is handed
+over once. A client or PC that dies loses nothing: a restarted client resumes, and a row held by a dead
+sender is claimed again when its lease ends. CLI: `--queue FOLDER` with `--submit-only` and `--collect`.
+Changed from the old spec in 05: the expiry is per class rather than 24 h for all, and no "release not
+served" refresh yet (that belongs with the release lifecycle, 06).
+
+Evidence: 223 serving tests pass (57 new: 8 batched-Backbone, 6 batcher, 2 live grouping, 2 worker, 13 store,
+19 delivery, 5 live queue including a client killed with `os._exit` after accepting requests, 2 CLI), stable over
+five full runs; breaking each of 11 grouping rules and 15 queue rules made a test fail; ruff clean. Separate
+processes on loopback: with the node down the client accepted 4 requests and exited, the node started, a later
+`--collect` run answered all four (one served urgent, three demoted to routine by the urgent cap), and the worker
+ran them in 3 model runs, largest group 2. Not built yet: Modal pool, neighbour-region placement, registry in the control log,
+deny-list, measurement harness.
 
 ## Slices
 
@@ -37,7 +72,7 @@ registry in the control log, deny-list, measurement harness.
 | 02 | Artifacts and importers | doing: built; CI not yet run | — | `feature/inference` | 2026-12-05: four runtimes behind one runner interface, split parity. All four formats pass on an NVIDIA L4 (Modal one-off, synthetic data): 98 tests, untrained PathCNN within 6e-6 of PyTorch. Test checkpoint → releases `74b86bcac8d2` (ONNX) and `857253d61564` (`torch.export`), 4 sites × 7,180 images, 100% same top label, largest difference 6.4e-5 and 0; a test-only adapter unlike PathCNN passes in both CPU formats; 94 serving tests pass, 2 GPU tests skipped; breaking each of 15 rules made a test fail; ruff clean |
 | 03 | Deployed path | todo | P 1–4, 7; AWS and Modal go-ahead | — | — |
 | 04 | Gateway protection | todo | P 4 | — | — |
-| 05 | Client queue | todo | P 2 | — | — |
+| 05 | Client queue | doing: built for the regional-node design; not committed | P 2 | `feature/inference-node` | 2026-12-13: see "Request grouping and the durable PC queue" above; 223 serving tests pass; 15 queue rules broken, each caught |
 | 06 | Release lifecycle | todo | P 5 | — | — |
 | 07 | Acceptance A1–A7 | todo | P | — | — |
 
