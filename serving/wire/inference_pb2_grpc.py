@@ -138,3 +138,127 @@ class Inference:
             timeout,
             metadata,
             _registered_method=True)
+
+
+class PeeringStub:
+    """Node to node only (docs/inference/08-neighbour-placement.md). A node that cannot serve a request in time
+    hands it to a neighbour with `Relay`; the neighbour never hands it on. `Report` is how a node tells its
+    neighbours how loaded it is and which releases its workers can serve right now.
+    """
+
+    def __init__(self, channel):
+        """Constructor.
+
+        Args:
+            channel: A grpc.Channel.
+        """
+        self.Relay = channel.unary_unary(
+                '/medweave.inference.v1.Peering/Relay',
+                request_serializer=serving_dot_wire_dot_inference__pb2.RelayRequest.SerializeToString,
+                response_deserializer=serving_dot_wire_dot_inference__pb2.ForwardReply.FromString,
+                _registered_method=True)
+        self.Report = channel.unary_unary(
+                '/medweave.inference.v1.Peering/Report',
+                request_serializer=serving_dot_wire_dot_inference__pb2.ReportRequest.SerializeToString,
+                response_deserializer=serving_dot_wire_dot_inference__pb2.PeerReport.FromString,
+                _registered_method=True)
+
+
+class PeeringServicer:
+    """Node to node only (docs/inference/08-neighbour-placement.md). A node that cannot serve a request in time
+    hands it to a neighbour with `Relay`; the neighbour never hands it on. `Report` is how a node tells its
+    neighbours how loaded it is and which releases its workers can serve right now.
+    """
+
+    def Relay(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def Report(self, request, context):
+        """Missing associated documentation comment in .proto file."""
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+
+def add_PeeringServicer_to_server(servicer, server):
+    rpc_method_handlers = {
+            'Relay': grpc.unary_unary_rpc_method_handler(
+                    servicer.Relay,
+                    request_deserializer=serving_dot_wire_dot_inference__pb2.RelayRequest.FromString,
+                    response_serializer=serving_dot_wire_dot_inference__pb2.ForwardReply.SerializeToString,
+            ),
+            'Report': grpc.unary_unary_rpc_method_handler(
+                    servicer.Report,
+                    request_deserializer=serving_dot_wire_dot_inference__pb2.ReportRequest.FromString,
+                    response_serializer=serving_dot_wire_dot_inference__pb2.PeerReport.SerializeToString,
+            ),
+    }
+    generic_handler = grpc.method_handlers_generic_handler(
+            'medweave.inference.v1.Peering', rpc_method_handlers)
+    server.add_generic_rpc_handlers((generic_handler,))
+    server.add_registered_method_handlers('medweave.inference.v1.Peering', rpc_method_handlers)
+
+
+ # This class is part of an EXPERIMENTAL API.
+class Peering:
+    """Node to node only (docs/inference/08-neighbour-placement.md). A node that cannot serve a request in time
+    hands it to a neighbour with `Relay`; the neighbour never hands it on. `Report` is how a node tells its
+    neighbours how loaded it is and which releases its workers can serve right now.
+    """
+
+    @staticmethod
+    def Relay(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/medweave.inference.v1.Peering/Relay',
+            serving_dot_wire_dot_inference__pb2.RelayRequest.SerializeToString,
+            serving_dot_wire_dot_inference__pb2.ForwardReply.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def Report(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/medweave.inference.v1.Peering/Report',
+            serving_dot_wire_dot_inference__pb2.ReportRequest.SerializeToString,
+            serving_dot_wire_dot_inference__pb2.PeerReport.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)

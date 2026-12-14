@@ -8,26 +8,20 @@ header set by anything in front of it. Only certificates signed by the inference
 """
 
 from concurrent import futures
-from dataclasses import dataclass
-from pathlib import Path
 
 import grpc
 
 from serving.node.backends import Placement
 from serving.node.catalog import Catalog
+from serving.node.health import Health
+from serving.node.peering import Peers
 from serving.node.scheduler import Policy, Scheduler
-from serving.node.service import InferenceService
+from serving.node.service import InferenceService, PeeringService
+from serving.node.tls import Tls
 from serving.wire import inference_pb2_grpc as rpc
 
 MAX_MESSAGE_BYTES = 8 * 1024 * 1024
 SPARE_THREADS = 4
-
-
-@dataclass(frozen=True)
-class Tls:
-    authority: Path
-    certificate: Path
-    key: Path
 
 
 def start(
@@ -37,15 +31,23 @@ def start(
     address: str,
     tls: Tls,
     scheduler: Scheduler | None = None,
+    peers: Peers | None = None,
+    health: Health | None = None,
+    foreign_limit: int | None = None,
 ) -> tuple[grpc.Server, int]:
     scheduler = scheduler or Scheduler(Policy(), weight=catalog.weight)
     threads = scheduler.policy.capacity + scheduler.policy.max_queue + SPARE_THREADS
+    if peers is not None:
+        threads += 2 * peers.max_in_flight  # forwards out and relays in each hold a thread outside the scheduler
     server = grpc.server(
         futures.ThreadPoolExecutor(max_workers=threads, thread_name_prefix=f"node-{node_name}"),
         options=[("grpc.max_receive_message_length", MAX_MESSAGE_BYTES), ("grpc.so_reuseport", 0)],
         maximum_concurrent_rpcs=threads,
     )
-    rpc.add_InferenceServicer_to_server(InferenceService(node_name, catalog, placement, scheduler), server)
+    inference = InferenceService(node_name, catalog, placement, scheduler, peers, health, foreign_limit)
+    rpc.add_InferenceServicer_to_server(inference, server)
+    if peers is not None:
+        rpc.add_PeeringServicer_to_server(PeeringService(inference, peers.names), server)
     credentials = grpc.ssl_server_credentials(
         [(tls.key.read_bytes(), tls.certificate.read_bytes())],
         root_certificates=tls.authority.read_bytes(),

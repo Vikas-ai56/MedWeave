@@ -22,7 +22,13 @@ import numpy as np
 
 from serving.artifacts import read_plugs, read_release
 from serving.contract import RequestClass
-from serving.node.service import CLASS_HEADER, NODE_HEADER, RETRY_AFTER_HEADER
+from serving.node.service import (
+    CLASS_HEADER,
+    FORWARD_MS_HEADER,
+    NODE_HEADER,
+    RETRY_AFTER_HEADER,
+    SERVED_BY_HEADER,
+)
 from serving.wire import inference_pb2 as pb
 from serving.wire import inference_pb2_grpc as rpc
 from serving.wire.messages import make_request, reply_matches
@@ -52,6 +58,13 @@ class Prediction:
     attempts: int
     served_class: str | None = None
     queued_for: float = 0.0
+    served_by: str | None = None
+    forward_ms: int | None = None
+
+    @property
+    def forwarded(self) -> bool:
+        """True when the node that answered handed the request to a neighbour's workers."""
+        return self.served_by is not None and self.served_by != self.node
 
 
 class Rejected(Exception):
@@ -112,7 +125,7 @@ class InferenceClient:
             answered = self.ask(node, request, remaining, busy)
             if answered is None:
                 continue
-            reply, name, served_class = answered
+            reply, name, trailing = answered
             features = from_bytes(reply.tensors, self.manifest.contract.outputs)
             return Prediction(
                 outputs=self.plugs.tail.run(features),
@@ -120,13 +133,15 @@ class InferenceClient:
                 release_id=reply.release_id,
                 node=name,
                 attempts=len(tried),
-                served_class=served_class,
+                served_class=trailing.get(CLASS_HEADER),
+                served_by=trailing.get(SERVED_BY_HEADER),
+                forward_ms=int(trailing[FORWARD_MS_HEADER]) if FORWARD_MS_HEADER in trailing else None,
             )
         raise NotAnswered(tried, min(busy) if busy else None)
 
     def ask(
         self, node: str, request: pb.ForwardRequest, timeout: float, busy: list[float]
-    ) -> tuple[pb.ForwardReply, str, str | None] | None:
+    ) -> tuple[pb.ForwardReply, str, dict[str, str]] | None:
         stub = rpc.InferenceStub(self.channel(node))
         try:
             reply, call = stub.Forward.with_call(request, timeout=timeout)
@@ -144,7 +159,7 @@ class InferenceClient:
         except TensorSizeError:
             return None
         trailing = dict(call.trailing_metadata())
-        return reply, trailing.get(NODE_HEADER, node), trailing.get(CLASS_HEADER)
+        return reply, trailing.get(NODE_HEADER, node), trailing
 
     def channel(self, node: str) -> grpc.Channel:
         with self.channels_lock:

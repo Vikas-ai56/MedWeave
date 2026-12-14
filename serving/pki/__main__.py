@@ -1,10 +1,10 @@
-"""`python -m serving.pki init|issue-node|issue-device <authority folder> ...` writes PEM files under the folder."""
+"""`python -m serving.pki init|issue-node|issue-peer|issue-device <authority folder> ...` writes PEM files under the folder."""
 
 import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
-from serving.pki.authority import create_authority, issue_device, issue_node
+from serving.pki.authority import create_authority, issue_device, issue_node, issue_peer
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -16,6 +16,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     node.add_argument("authority", type=Path)
     node.add_argument("name")
     node.add_argument("--host", action="append", required=True, help="DNS name or IP address; repeatable")
+    peer = commands.add_parser("issue-peer", help="Issue the client certificate a node shows to its neighbours")
+    peer.add_argument("authority", type=Path)
+    peer.add_argument("name")
     device = commands.add_parser("issue-device", help="Issue a client certificate naming one hospital")
     device.add_argument("authority", type=Path)
     device.add_argument("site_id")
@@ -26,6 +29,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "issue-node":
         certificate, key = issue_node(args.authority, args.name, args.host)
         print(f"node {args.name}: {certificate}, {key}")
+    elif args.command == "issue-peer":
+        certificate, key = issue_peer(args.authority, args.name)
+        print(f"peer {args.name}: {certificate}, {key}")
     else:
         certificate, key = issue_device(args.authority, args.site_id)
         print(f"device {args.site_id}: {certificate}, {key}")

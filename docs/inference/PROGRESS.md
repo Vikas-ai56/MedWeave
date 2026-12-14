@@ -26,6 +26,20 @@ test fail; ruff clean. Separate processes on loopback:
 worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
 the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
 checkpoint is not on this machine. 
+### Neighbour-region placement (2026-12-14, `feature/inference-node`, not committed)
+
+Spec: `08-neighbour-placement.md`. A node that cannot serve a request in time hands it to a neighbour node and
+returns the neighbour's answer; the hospital sees a slower answer and the reply says which node ran it and how
+long forwarding took. Triggers: workers down (remembered for a cooldown, so a dead worker is not retried per
+request), busy, and, for urgent requests only, a neighbour whose expected wait plus round trip beats the local
+wait by a margin. One hop only; the neighbour caps forwarded work, re-checks entitlement and sizes, and
+schedules it under the hospital's own name. Nodes authenticate each other with a separate peer certificate.
+
+Evidence: 259 serving tests pass (36 new), three full runs; 16 rules broken one at a time, 3 survived first
+and each got a test, then all 16 were caught; ruff clean. Real processes (two workers, two nodes with
+`--peer`, the client CLI talking only to node-a): healthy, node-a answers; after node-a's worker is killed the
+same three images give the same predictions, "via node-a, run by node-b (+20 ms, then +2 ms)".
+
 ### Request grouping and the durable PC queue (2026-12-13, `feature/inference-node`, not committed)
 
 **Request grouping.** A Backbone can be made to run several requests in one model run (`--max-batch N` on
@@ -73,6 +87,7 @@ deny-list, measurement harness.
 | 03 | Deployed path | todo | P 1–4, 7; AWS and Modal go-ahead | — | — |
 | 04 | Gateway protection | todo | P 4 | — | — |
 | 05 | Client queue | doing: built for the regional-node design; not committed | P 2 | `feature/inference-node` | 2026-12-13: see "Request grouping and the durable PC queue" above; 223 serving tests pass; 15 queue rules broken, each caught |
+| 08 | Neighbour placement | doing: built; not committed | P 4 | `feature/inference-node` | 2026-12-14: see "Neighbour-region placement" above; 259 serving tests pass; 16 rules broken, each caught |
 | 06 | Release lifecycle | todo | P 5 | — | — |
 | 07 | Acceptance A1–A7 | todo | P | — | — |
 

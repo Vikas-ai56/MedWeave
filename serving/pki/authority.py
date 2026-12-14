@@ -73,6 +73,14 @@ def issue_node(authority: Path, node_name: str, hosts: Sequence[str]) -> tuple[P
     return issue(authority, "nodes", node_name, "node", usage, names)
 
 
+def issue_peer(authority: Path, node_name: str) -> tuple[Path, Path]:
+    """The certificate a node shows when it calls a neighbour. It may only authenticate a client, and its
+    unit is `peer`, which a hospital's device certificate never carries, so a neighbour can tell the two apart."""
+    check_name(node_name)
+    usage = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH])
+    return issue(authority, "peers", node_name, "peer", usage, None)
+
+
 def issue_device(authority: Path, site_id: str) -> tuple[Path, Path]:
     check_name(site_id)
     usage = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH])

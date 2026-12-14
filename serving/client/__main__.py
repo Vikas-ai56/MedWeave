@@ -78,8 +78,9 @@ def describe(prediction: Prediction) -> str:
     labels = prediction.labels.get(name)
     top = int(values.argmax())
     shown = labels[top] if labels else f"value {top}"
+    via = f"{prediction.node}, run by {prediction.served_by} (+{prediction.forward_ms} ms)" if prediction.forwarded else prediction.node
     return (
-        f"{shown} ({float(values.flat[top]):.3f}) via {prediction.node} as {prediction.served_class} "
+        f"{shown} ({float(values.flat[top]):.3f}) via {via} as {prediction.served_class} "
         f"after {prediction.attempts} attempt(s), release {prediction.release_id[:12]}"
     )
 

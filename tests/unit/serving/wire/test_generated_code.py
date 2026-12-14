@@ -51,4 +51,7 @@ def test_messages_carry_only_ids_and_tensor_bytes():
             "service_seconds",
         ],
         "ReleaseStatus": ["model_name", "release_id", "latest", "criticality"],
+        "RelayRequest": ["request", "site_id"],
+        "ReportRequest": [],
+        "PeerReport": ["load", "serving"],
     }

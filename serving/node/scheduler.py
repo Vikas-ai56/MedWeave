@@ -142,6 +142,15 @@ class Scheduler:
                 service=self.overall,
             )
 
+    def quote(self, effective: RequestClass, key: str) -> float:
+        """How long a request of this class would wait for a slot right now, without taking one."""
+        with self.condition:
+            now = self.clock()
+            tier = effective
+            if tier is RequestClass.URGENT and self.urgent_open >= self.policy.urgent_limit:
+                tier = RequestClass.ROUTINE
+            return self.estimate_wait(Ticket("", key, tier, now, 0, now))
+
     def enter(self, site: str, key: str, effective: RequestClass, deadline_at: float) -> tuple[Ticket, bool]:
         with self.condition:
             now = self.clock()

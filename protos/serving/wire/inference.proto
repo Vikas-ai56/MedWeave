@@ -11,6 +11,26 @@ service Inference {
   rpc Status(StatusRequest) returns (StatusReply);
 }
 
+// Node to node only (docs/inference/08-neighbour-placement.md). A node that cannot serve a request in time
+// hands it to a neighbour with `Relay`; the neighbour never hands it on. `Report` is how a node tells its
+// neighbours how loaded it is and which releases its workers can serve right now.
+service Peering {
+  rpc Relay(RelayRequest) returns (ForwardReply);
+  rpc Report(ReportRequest) returns (PeerReport);
+}
+
+message RelayRequest {
+  ForwardRequest request = 1;
+  string site_id = 2;
+}
+
+message ReportRequest {}
+
+message PeerReport {
+  NodeLoad load = 1;
+  repeated string serving = 2;
+}
+
 message ForwardRequest {
   string request_id = 1;
   string release_id = 2;

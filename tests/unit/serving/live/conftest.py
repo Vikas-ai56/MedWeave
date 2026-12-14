@@ -96,14 +96,17 @@ from serving.contract import (
 )
 from serving.node import (
     Catalog,
+    Health,
     HttpBackend,
+    Peers,
+    PeerSpec,
     Policy,
     Scheduler,
     Tls,
     Unavailable,
     start,
 )
-from serving.pki import create_authority, issue_device, issue_node
+from serving.pki import create_authority, issue_device, issue_node, issue_peer
 from serving.wire import inference_pb2 as pb
 from serving.worker import create_app
 
@@ -170,6 +173,19 @@ class Recorder:
 
 
 @dataclass
+class Member:
+    """One node of a mesh: where it listens, what it sends its workers, its scheduler and its view of neighbours."""
+
+    name: str
+    address: str
+    recorder: Recorder
+    scheduler: Scheduler
+    peers: Peers
+    health: Health
+    server: object
+
+
+@dataclass
 class Stack:
     release: LiveRelease
     authority: Path
@@ -178,6 +194,44 @@ class Stack:
     servers: list = field(default_factory=list)
     clients: list = field(default_factory=list)
     schedulers: dict = field(default_factory=dict)
+    peer_sets: list = field(default_factory=list)
+
+    def mesh(
+        self,
+        links: dict[str, list[str]],
+        policies: dict[str, Policy] | None = None,
+        interval: float = 0.05,
+        margin: float = 0.02,
+        cooldown: float = 3.0,
+        foreign_limit: int | None = None,
+    ) -> dict[str, Member]:
+        """Start the named nodes, each treating the nodes listed for it in `links` as its neighbours."""
+        ports = {name: free_port() for name in links}
+        members: dict[str, Member] = {}
+        for name, neighbours in links.items():
+            certificate, key = issue_node(self.authority, name, ["127.0.0.1", "localhost"])
+            peer_certificate, peer_key = issue_peer(self.authority, name)
+            tls = Tls(self.authority / "ca.crt", certificate, key)
+            peers = Peers(
+                [PeerSpec(other, f"127.0.0.1:{ports[other]}") for other in neighbours],
+                Tls(self.authority / "ca.crt", peer_certificate, peer_key),
+                interval=interval,
+                margin=margin,
+            )
+            scheduler = Scheduler((policies or {}).get(name, Policy()), weight=self.catalog.weight)
+            health = Health(cooldown=cooldown)
+            recorder = Recorder()
+            server, _ = start(
+                name, self.catalog, recorder, f"127.0.0.1:{ports[name]}", tls, scheduler, peers, health, foreign_limit
+            )
+            self.servers.append(server)
+            self.peer_sets.append(peers)
+            members[name] = Member(name, f"127.0.0.1:{ports[name]}", recorder, scheduler, peers, health, server)
+        deadline = time.monotonic() + 5
+        while any(len(member.peers.seen) < len(member.peers.specs) for member in members.values()):
+            assert time.monotonic() < deadline, "neighbours never reported"
+            time.sleep(0.01)
+        return members
 
     def node(
         self, name: str, policy: Policy | None = None, address: str = "127.0.0.1:0"
@@ -230,6 +284,8 @@ def stack(live_release, tmp_path_factory) -> Iterator[Stack]:
     yield running
     for client in running.clients:
         client.close()
+    for peers in running.peer_sets:
+        peers.close()
     for server in running.servers:
         server.stop(grace=0)
     worker.stop()

@@ -264,6 +264,8 @@ def encode(prediction: Prediction) -> str:
             "attempts": prediction.attempts,
             "served_class": prediction.served_class,
             "queued_for": prediction.queued_for,
+            "served_by": prediction.served_by,
+            "forward_ms": prediction.forward_ms,
         }
     )
 
@@ -281,4 +283,6 @@ def decode(text: str) -> Prediction:
         attempts=found["attempts"],
         served_class=found["served_class"],
         queued_for=found["queued_for"],
+        served_by=found.get("served_by"),
+        forward_ms=found.get("forward_ms"),
     )
