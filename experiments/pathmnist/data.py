@@ -21,6 +21,10 @@ SPLITS = ("train", "val", "test")
 CLASS_NAMES = ("ADI", "BACK", "DEB", "LYM", "MUC", "MUS", "NORM", "STR", "TUM")
 """Label order of PathMNIST: adipose, background, debris, lymphocytes, mucus,
 smooth muscle, normal colon mucosa, cancer-associated stroma, adenocarcinoma epithelium."""
+CLASS_LABELS = {
+    "ADI": "adipose", "BACK": "background", "DEB": "debris", "LYM": "lymphocytes", "MUC": "mucus",
+    "MUS": "smooth_muscle", "NORM": "normal_mucosa", "STR": "stroma", "TUM": "tumour_epithelium",
+}
 
 
 @dataclass(frozen=True)
