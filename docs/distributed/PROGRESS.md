@@ -140,7 +140,7 @@ final report. Broken into items when G3 is in progress.
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
 | D1 | Observatory: evaluator walkthrough on the live pipeline | done | this commit | 8 screens on real code (`observatory/README.md`); browser run on real PathMNIST 2026-12-11: publish round equal to the same-work reference, recover 7/7 checks (lease lapse 3.16 s, A epoch 2), all five faults one training step, serve urgent p95 30.6 ms; see WORKLOG 2026-12-11 |
-| D2 | Recover adaptive placement after `0a1eae5` | done | this commit | Both new tests failed before the fix. Afterward 20 targeted tests passed, then 938 passed with etcd and OpenTofu, no skips. See WORKLOG 2026-12-16. |
+| D2 | Recover adaptive placement after `0a1eae5` | done | `e75953f` | Both new tests failed before the fix. Afterward 20 targeted tests passed, then 938 passed with etcd and OpenTofu, no skips. See WORKLOG 2026-12-16. |
 
 ## Blockers and open questions
 

@@ -17,7 +17,8 @@ Working area for the phase 4 distributed training track. Read in this order:
 
 ## Working rules
 
-- Branch `feature/distributed-training`, cut from `integration/demo` at `32f061e`.
+- Start new work from current `main`. The original training branch started at `32f061e`.
+- See [project context](../PROJECT_CONTEXT.md) for the evidence index and reproduction commands.
 - The Flower path stays runnable and is the baseline for every comparison.
 - One work item at a time: test first, full suite green, then update PROGRESS and WORKLOG in the
   same commit as the change.

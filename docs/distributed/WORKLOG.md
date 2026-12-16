@@ -2635,3 +2635,15 @@ The 12 Dec AWS handoff describes a bounded validation. On 16 Dec read-only EC2 q
 one stopped instance at each handoff address, each with one attached volume and one available
 NAT gateway in its VPC. No resources were changed. The raw report, source revision and charges
 remain outstanding. Review recurring resources with the account owner before any new deployment.
+
+## 2026-12-16 — Report evidence and integration context
+
+[Project context](../PROJECT_CONTEXT.md) links the placement fix `e75953f`, historic measurements,
+limitations and reproduction steps. The reporting checkout at `d7f285c` passed 161 tests
+(`report16-run.log`). PR #3 merged as `60cb7cf` after both hosted suites passed. No accuracy rerun.
+
+The local archive `.medweave_local/archives/evidence-20261216.zip` passed a CRC test and a
+SHA-256 read-back of all 57 entries listed in its manifest. Archive SHA-256
+`9e10ccc7be63d71ba2cd9244f41274a5d2ba8f01e8267b0a66b0b82eaed405f0`.
+It contains historic logs and evidence, no training shards or checkpoints. Keep it private.
+Next, verify the combined tree and keep the Observatory scheduler revision reachable.
