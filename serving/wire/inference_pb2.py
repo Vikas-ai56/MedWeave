@@ -24,25 +24,37 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1cserving/wire/inference.proto\x12\x15medweave.inference.v1\"I\n\x0e\x46orwardRequest\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12\x12\n\nrelease_id\x18\x02 \x01(\t\x12\x0f\n\x07tensors\x18\x03 \x03(\x0c\"G\n\x0c\x46orwardReply\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12\x12\n\nrelease_id\x18\x02 \x01(\t\x12\x0f\n\x07tensors\x18\x03 \x03(\x0c\"\x0f\n\rStatusRequest\"E\n\x0bStatusReply\x12\x36\n\x08releases\x18\x01 \x03(\x0b\x32$.medweave.inference.v1.ReleaseStatus\"\x80\x01\n\rReleaseStatus\x12\x12\n\nmodel_name\x18\x01 \x01(\t\x12\x12\n\nrelease_id\x18\x02 \x01(\t\x12\x0e\n\x06latest\x18\x03 \x01(\x08\x12\x37\n\x0b\x63riticality\x18\x04 \x01(\x0e\x32\".medweave.inference.v1.Criticality*E\n\x0b\x43riticality\x12\x1b\n\x17\x43RITICALITY_UNSPECIFIED\x10\x00\x12\x0c\n\x08\x43RITICAL\x10\x01\x12\x0b\n\x07ROUTINE\x10\x02\x32\xb6\x01\n\tInference\x12U\n\x07\x46orward\x12%.medweave.inference.v1.ForwardRequest\x1a#.medweave.inference.v1.ForwardReply\x12R\n\x06Status\x12$.medweave.inference.v1.StatusRequest\x1a\".medweave.inference.v1.StatusReplyb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x1cserving/wire/inference.proto\x12\x15medweave.inference.v1\"W\n\x0cRelayRequest\x12\x36\n\x07request\x18\x01 \x01(\x0b\x32%.medweave.inference.v1.ForwardRequest\x12\x0f\n\x07site_id\x18\x02 \x01(\t\"\x0f\n\rReportRequest\"L\n\nPeerReport\x12-\n\x04load\x18\x01 \x01(\x0b\x32\x1f.medweave.inference.v1.NodeLoad\x12\x0f\n\x07serving\x18\x02 \x03(\t\"\x85\x01\n\x0e\x46orwardRequest\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12\x12\n\nrelease_id\x18\x02 \x01(\t\x12\x0f\n\x07tensors\x18\x03 \x03(\x0c\x12:\n\rrequest_class\x18\x04 \x01(\x0e\x32#.medweave.inference.v1.RequestClass\"G\n\x0c\x46orwardReply\x12\x12\n\nrequest_id\x18\x01 \x01(\t\x12\x12\n\nrelease_id\x18\x02 \x01(\t\x12\x0f\n\x07tensors\x18\x03 \x03(\x0c\"\x0f\n\rStatusRequest\"t\n\x0bStatusReply\x12\x36\n\x08releases\x18\x01 \x03(\x0b\x32$.medweave.inference.v1.ReleaseStatus\x12-\n\x04load\x18\x02 \x01(\x0b\x32\x1f.medweave.inference.v1.NodeLoad\"\x8b\x01\n\x08NodeLoad\x12\x0f\n\x07running\x18\x01 \x01(\r\x12\x10\n\x08\x63\x61pacity\x18\x02 \x01(\r\x12\x15\n\rqueued_urgent\x18\x03 \x01(\r\x12\x16\n\x0equeued_routine\x18\x04 \x01(\r\x12\x14\n\x0cqueued_batch\x18\x05 \x01(\r\x12\x17\n\x0fservice_seconds\x18\x06 \x01(\x01\"\x80\x01\n\rReleaseStatus\x12\x12\n\nmodel_name\x18\x01 \x01(\t\x12\x12\n\nrelease_id\x18\x02 \x01(\t\x12\x0e\n\x06latest\x18\x03 \x01(\x08\x12\x37\n\x0b\x63riticality\x18\x04 \x01(\x0e\x32\".medweave.inference.v1.Criticality*E\n\x0b\x43riticality\x12\x1b\n\x17\x43RITICALITY_UNSPECIFIED\x10\x00\x12\x0c\n\x08\x43RITICAL\x10\x01\x12\x0b\n\x07ROUTINE\x10\x02*[\n\x0cRequestClass\x12\x15\n\x11\x43LASS_UNSPECIFIED\x10\x00\x12\x10\n\x0c\x43LASS_URGENT\x10\x01\x12\x11\n\rCLASS_ROUTINE\x10\x02\x12\x0f\n\x0b\x43LASS_BATCH\x10\x03\x32\xb6\x01\n\tInference\x12U\n\x07\x46orward\x12%.medweave.inference.v1.ForwardRequest\x1a#.medweave.inference.v1.ForwardReply\x12R\n\x06Status\x12$.medweave.inference.v1.StatusRequest\x1a\".medweave.inference.v1.StatusReply2\xaf\x01\n\x07Peering\x12Q\n\x05Relay\x12#.medweave.inference.v1.RelayRequest\x1a#.medweave.inference.v1.ForwardReply\x12Q\n\x06Report\x12$.medweave.inference.v1.ReportRequest\x1a!.medweave.inference.v1.PeerReportb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'serving.wire.inference_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_CRITICALITY']._serialized_start=422
-  _globals['_CRITICALITY']._serialized_end=491
-  _globals['_FORWARDREQUEST']._serialized_start=55
-  _globals['_FORWARDREQUEST']._serialized_end=128
-  _globals['_FORWARDREPLY']._serialized_start=130
-  _globals['_FORWARDREPLY']._serialized_end=201
-  _globals['_STATUSREQUEST']._serialized_start=203
-  _globals['_STATUSREQUEST']._serialized_end=218
-  _globals['_STATUSREPLY']._serialized_start=220
-  _globals['_STATUSREPLY']._serialized_end=289
-  _globals['_RELEASESTATUS']._serialized_start=292
-  _globals['_RELEASESTATUS']._serialized_end=420
-  _globals['_INFERENCE']._serialized_start=494
-  _globals['_INFERENCE']._serialized_end=676
+  _globals['_CRITICALITY']._serialized_start=856
+  _globals['_CRITICALITY']._serialized_end=925
+  _globals['_REQUESTCLASS']._serialized_start=927
+  _globals['_REQUESTCLASS']._serialized_end=1018
+  _globals['_RELAYREQUEST']._serialized_start=55
+  _globals['_RELAYREQUEST']._serialized_end=142
+  _globals['_REPORTREQUEST']._serialized_start=144
+  _globals['_REPORTREQUEST']._serialized_end=159
+  _globals['_PEERREPORT']._serialized_start=161
+  _globals['_PEERREPORT']._serialized_end=237
+  _globals['_FORWARDREQUEST']._serialized_start=240
+  _globals['_FORWARDREQUEST']._serialized_end=373
+  _globals['_FORWARDREPLY']._serialized_start=375
+  _globals['_FORWARDREPLY']._serialized_end=446
+  _globals['_STATUSREQUEST']._serialized_start=448
+  _globals['_STATUSREQUEST']._serialized_end=463
+  _globals['_STATUSREPLY']._serialized_start=465
+  _globals['_STATUSREPLY']._serialized_end=581
+  _globals['_NODELOAD']._serialized_start=584
+  _globals['_NODELOAD']._serialized_end=723
+  _globals['_RELEASESTATUS']._serialized_start=726
+  _globals['_RELEASESTATUS']._serialized_end=854
+  _globals['_INFERENCE']._serialized_start=1021
+  _globals['_INFERENCE']._serialized_end=1203
+  _globals['_PEERING']._serialized_start=1206
+  _globals['_PEERING']._serialized_end=1381
 # @@protoc_insertion_point(module_scope)

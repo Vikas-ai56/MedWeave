@@ -133,13 +133,13 @@ def test_a_file_that_computes_something_else_fails_its_own_check(
         "tail": lambda inputs, outputs: inputs == contract.outputs,
     }
 
-    def drifting_export(file_format, module, inputs, outputs):
+    def drifting_export(file_format, module, inputs, outputs, max_batch=1):
         if part_specs[drifting_part](inputs, outputs):
             module = copy.deepcopy(module)
             with torch.no_grad():
                 for parameter in module.parameters():
                     parameter.add_(0.01)
-        return export_part(file_format, module, inputs, outputs)
+        return export_part(file_format, module, inputs, outputs, max_batch)
 
     monkeypatch.setattr(pipeline, "export_part", drifting_export)
     release, backbone_report, plug_report = import_release(tmp_path, toy_adapter, toy_checkpoints, FileFormat.ONNX)

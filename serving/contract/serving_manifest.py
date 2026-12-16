@@ -1,4 +1,5 @@
-"""What the gateway serves: per model, the latest release and, during a handover, the previous one."""
+"""What a node serves: per model, the latest release and, during a handover, the previous one; and per
+hospital, the highest request class it may ask for and its weight in the fair share."""
 
 from typing import Self
 
@@ -6,6 +7,7 @@ from pydantic import AwareDatetime, HttpUrl, PositiveInt, model_validator
 
 from serving.contract.base import FrozenModel
 from serving.contract.cards import Criticality, CutContract
+from serving.contract.classes import RequestClass
 
 
 class ServedRelease(FrozenModel):
@@ -29,9 +31,16 @@ class ServedModel(FrozenModel):
         return self
 
 
+class SiteRule(FrozenModel):
+    site_id: str
+    ceiling: RequestClass = RequestClass.ROUTINE
+    weight: PositiveInt = 1
+
+
 class ServingManifest(FrozenModel):
     version: PositiveInt
     models: tuple[ServedModel, ...]
+    sites: tuple[SiteRule, ...] = ()
 
     @model_validator(mode="after")
     def validate_unique(self) -> Self:
@@ -43,4 +52,7 @@ class ServingManifest(FrozenModel):
             raise ValueError("model names must be unique")
         if len(set(release_ids)) != len(release_ids):
             raise ValueError("release ids must be unique")
+        site_ids = [rule.site_id for rule in self.sites]
+        if len(set(site_ids)) != len(site_ids):
+            raise ValueError("site rules must be unique per site")
         return self

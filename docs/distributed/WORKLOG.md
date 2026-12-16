@@ -2690,6 +2690,39 @@ single Linux failure. One of six requests from a second site was refused during 
 burst. The test recorded only the refusal count. Eight Windows trials with fresh fixtures passed
 (`.medweave_local/logs/pr5-fresh16.log`). This observation remains relevant to the load campaign.
 
+## 2026-12-16 — PR #4 merged; PR #5 burst refusal not reproduced (D5)
+
+[PR #4](https://github.com/Vikas-ai56/MedWeave/pull/4) passed Linux, Windows and the secret scan
+at `cb901e0` and was merged with a merge commit as `c542ecc` (parents `60cb7cf` and `cb901e0`).
+The matcher fix `e75953f` and the pin commit `38100fd` are on `main`. The `training-demo` branch
+and the local `feature/distributed-training` (`ef37389`, contained in `main`) were then deleted.
+
+[PR #5](https://github.com/Vikas-ai56/MedWeave/pull/5) at `71b5d05` still fails one Linux test twice:
+`test_a_hospital_flooding_the_node_does_not_keep_another_hospital_out` refuses `inst-1` once in six
+while `inst-2` sends 300 requests. The test records only the count, so the refusal code is unknown.
+I could not reproduce it:
+
+- Windows, 24 threads: 12 isolated runs, 6 runs with 1,500 flood requests and 12 runs with the process
+  pinned by affinity mask (whether the mask took effect is unverified). All passed, with refusal
+  logging added in a scratch copy.
+- Linux (WSL Ubuntu, Python 3.12, torch 2.15 CPU, CI's requirements): 10 isolated runs passed. The
+  serving suite on two cores passed 4 of 4 (288 passed, 6 skipped). The full `tests` tree on four
+  cores passed the flood test; four unrelated failures there come from my setup: a WSL clock 53 s
+  behind the host (two `certificate is not yet valid`), a copy without `.git`, and no pinned stub
+  generator. Log: `.medweave_local/logs/pr5-linux-full-suite-20261216.log`.
+
+Untested hypothesis from reading the code: `serving/node/server.py` sets
+`maximum_concurrent_rpcs` to capacity + queue + 4 (14 here). gRPC applies that cap before the handler
+knows the hospital, so a flood that keeps all 14 slots busy would refuse `inst-1` with
+`RESOURCE_EXHAUSTED` however fairly the scheduler orders work. I could not make that happen.
+
+Next: apply `.medweave_local/patches/pr5-refusal-diagnostics.patch` to the PR #5 branch (it puts each
+refusal's code and details in the assertion message, and leaves the requirement that all six requests
+succeed), and read the next CI failure. Do not merge #5 or loosen the test before the cause is known.
+
+[Update, 2026-12-17] PR #5 passed Linux, Windows and the security scan at `116980b`.
+It merged as `9e9293b`. The earlier burst refusal's cause was still unconfirmed.
+
 ## 2026-12-16 — Four-region AWS run `g3-1216` (D6, T5.5)
 
 The stage was a new `full-4r` OpenTofu workspace in account `296368270626`, operated by the `medweave`

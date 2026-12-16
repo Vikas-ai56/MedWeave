@@ -29,13 +29,18 @@ commit `data/`, `mlruns/`, `.medweave_local/`, checkpoints or credentials.
 Use `git fetch --prune origin` and `git branch -r --no-merged origin/main` for current status.
 Use revisions for reproduction because branch names can disappear after review.
 
-| Source | Revision | Work |
+| Source | Revision | State on 2026-12-16 |
 |---|---|---|
 | `main` before integration | `92cb160` | Includes the original distributed training work through `970e971` |
-| `training-demo` | `5bdaf0e`, `0a1eae5` | Observatory, AWS handoff and initial placement implementation. Use the corrected matcher described in WORKLOG for runs. |
-| `feature/inference-node` | `66532ec` | Regional serving node. The Observatory pins `6cf2b07` for its queue demo. |
-| `feature/pathmnist-reporting` | `d7f285c` | PathMNIST reproduction, figures and recipe notes |
-| `feature/inference-mvp` | `7f43244` | Three additional commits following the inference node, outside this integration |
+| PR #3 `feature/pathmnist-reporting` | merged as `60cb7cf` | PathMNIST reproduction, figures and recipe notes |
+| PR #4 `training-demo` | merged as `c542ecc` (merge commit; head `cb901e0`) | Observatory, AWS handoff, corrected adaptive placement (`e75953f`), fetch-by-commit pin (`38100fd`), portable watchdog test. Linux and Windows CI and the secret scan passed. Branch deleted after merge. |
+| PR #5 `fix/inference-integration` | head `71b5d05`, **open** | Regional inference node plus failover tests; includes `66532ec` and the pinned scheduler `6cf2b07`. Windows CI passes. Linux CI fails one test, see the note below. Do not merge until that is explained. |
+| `feature/inference-node` | `66532ec` | Contained in PR #5. Delete after #5 merges. |
+| `feature/inference-mvp` | `7f43244` | Three commits not in `main` or either PR (`8761340`, `7790973`, `7f43244`). Keep. |
+
+The Observatory's Serve screen pins the scheduler at `6cf2b07`, which `main` does not yet contain.
+It is reachable only from PR #5, `feature/inference-node` and `feature/inference-mvp`, so merge #5 with a
+merge commit (never squash) and keep those branches until it is on `main`.
 
 ## 3. The system in one page
 

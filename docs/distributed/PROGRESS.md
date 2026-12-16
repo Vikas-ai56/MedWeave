@@ -20,6 +20,11 @@ The stage was destroyed and the inventory was clean. Next:
 4. G2 remainder: Compose harness and coordinator death with voter loss.
 5. G4 (recovery and policies).
 
+**Integration.** PRs [#3](https://github.com/Vikas-ai56/MedWeave/pull/3),
+[#4](https://github.com/Vikas-ai56/MedWeave/pull/4) and
+[#5](https://github.com/Vikas-ai56/MedWeave/pull/5) are merged. The inference merge
+`9e9293b` preserves the Observatory's pinned scheduler `6cf2b07`.
+
 The 12 Dec deployment's instances belong to the inference benchmarks. Leave them to their owner.
 
 T5.1–T5.4 are done. Four owners overlapped in process (T5.1), and their same-base updates merge into

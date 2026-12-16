@@ -1,7 +1,22 @@
 # 05 — Client queue
 
-**Status:** SPEC, not built · Grounded at `970e971` · Security-sensitive: yes (stores references and
-predictions on the PC) · Gated by proposal item 2 · Depends on: 03.
+**Status:** BUILT 2026-12-13 on `feature/inference-node` for the regional-node design ·
+Security-sensitive: yes (stores references and predictions on the PC) · Depends on: 03.
+
+> **As built** (`serving/client/store.py`, `durable.py`; evidence in [PROGRESS.md](PROGRESS.md)). The design
+> below is the original spec; the build follows it with these differences. The API is `DurableClient`
+> (`submit` returns a ticket once the row is on disk, `result(ticket, wait)` hands the prediction over once,
+> `predict` submits and waits, `status`), not `HospitalClient.predict -> Prediction | Pending`. Classes are
+> the scheduler's (urgent, routine, batch), not the model's criticality; a request keeps its class across
+> attempts. Expiry is per class (urgent 60 s, routine 1 h, batch 24 h, configurable), not 24 h for all, and
+> every request that ends without an answer is reported to an alert callback. Backoff doubles from a
+> per-class start to a per-class cap, with jitter, and never waits less than a node's retry-after. A row
+> held by a sender that died is claimed again when its lease ends. The "release not served, refresh
+> `Status`" row is not built (it belongs with the release lifecycle, 06). The queue file is created with owner-only permissions on POSIX,
+> written with `synchronous=FULL` and `secure_delete`; it holds input file paths and, until taken, the
+> prediction, never an input or a tensor. The hospital supplies disk encryption. On Windows, use directories
+> with access control restricted to the intended account for both queues and private keys. The POSIX
+> permission tests cannot establish Windows access control.
 
 ## Goal
 
