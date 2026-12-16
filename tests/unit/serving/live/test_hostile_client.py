@@ -73,17 +73,17 @@ def test_a_hospital_flooding_the_node_does_not_keep_another_hospital_out(stack, 
     flood = Flood(stack, live_release, address, "inst-2", count=300)
     flood.start()
     wait_for(lambda: stack.schedulers["node-a"].load().running == 2)
-    refused = 0
+    refusals: list[str] = []
     for _ in range(6):
         stub, channel = raw(stack, "inst-1", address)
         try:
             stub.Forward(forward_request(live_release), timeout=10)
-        except grpc.RpcError:
-            refused += 1
+        except grpc.RpcError as error:
+            refusals.append(f"{error.code().name}: {error.details()}")
         finally:
             channel.close()
     flood.join()
-    assert refused == 0, f"inst-1 was refused {refused} of 6 times during the flood"
+    assert not refusals, f"inst-1 was refused {len(refusals)} of 6 times during the flood: {refusals}"
 
 
 def test_a_flood_is_refused_quickly_rather_than_held_until_it_times_out(stack, live_release):
