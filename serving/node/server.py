@@ -1,7 +1,7 @@
 """Start a node: a gRPC server that requires a device certificate issued by the inference authority.
 
-Every waiting request holds one server thread, so the thread pool is sized to the scheduler's running plus
-queued requests, and calls beyond that are refused at once with `RESOURCE_EXHAUSTED`.
+Every waiting request holds one server thread; excess load is shed by the scheduler after identifying the
+caller, rather than by a site-blind transport cap.
 
 The server ends mutual TLS itself, so the identity it reads is the one the handshake proved; it trusts no
 header set by anything in front of it. Only certificates signed by the inference authority are accepted.
@@ -12,7 +12,8 @@ from concurrent import futures
 import grpc
 
 from serving.node.backends import Placement
-from serving.node.catalog import Catalog
+from serving.node.catalog import MAX_MESSAGE_BYTES, Catalog
+from serving.node.deny import DenyList
 from serving.node.health import Health
 from serving.node.peering import Peers
 from serving.node.scheduler import Policy, Scheduler
@@ -20,7 +21,6 @@ from serving.node.service import InferenceService, PeeringService
 from serving.node.tls import Tls
 from serving.wire import inference_pb2_grpc as rpc
 
-MAX_MESSAGE_BYTES = 8 * 1024 * 1024
 SPARE_THREADS = 4
 
 
@@ -34,17 +34,17 @@ def start(
     peers: Peers | None = None,
     health: Health | None = None,
     foreign_limit: int | None = None,
+    deny_list: DenyList | None = None,
 ) -> tuple[grpc.Server, int]:
     scheduler = scheduler or Scheduler(Policy(), weight=catalog.weight)
     threads = scheduler.policy.capacity + scheduler.policy.max_queue + SPARE_THREADS
     if peers is not None:
         threads += 2 * peers.max_in_flight  # forwards out and relays in each hold a thread outside the scheduler
     server = grpc.server(
-        futures.ThreadPoolExecutor(max_workers=threads, thread_name_prefix=f"node-{node_name}"),
+        futures.ThreadPoolExecutor(max_workers=max(threads, 32), thread_name_prefix=f"node-{node_name}"),
         options=[("grpc.max_receive_message_length", MAX_MESSAGE_BYTES), ("grpc.so_reuseport", 0)],
-        maximum_concurrent_rpcs=threads,
     )
-    inference = InferenceService(node_name, catalog, placement, scheduler, peers, health, foreign_limit)
+    inference = InferenceService(node_name, catalog, placement, scheduler, peers, health, foreign_limit, deny_list)
     rpc.add_InferenceServicer_to_server(inference, server)
     if peers is not None:
         rpc.add_PeeringServicer_to_server(PeeringService(inference, peers.names), server)

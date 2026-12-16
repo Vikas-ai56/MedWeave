@@ -1,0 +1,8 @@
+# Generic hospital client: named ONNX Head/Tail inputs plus S3 release bootstrap.
+boto3==1.45.1
+cryptography==50.0.2
+grpcio==1.85.4
+numpy==2.5.4
+onnxruntime==1.32.0
+protobuf==6.33.6
+pydantic==2.14.3

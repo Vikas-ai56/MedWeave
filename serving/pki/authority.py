@@ -1,7 +1,7 @@
 """A certificate authority used only for inference, and the certificates it issues.
 
-A device certificate names one hospital: its common name is the site id, and it may be used only to
-authenticate a client. A node certificate may be used only to authenticate a server, so a node's key can
+A device certificate names its hospital in a single DNS SAN and its device in the common name; it may
+only authenticate a client. A node certificate may only authenticate a server, so a node's key can
 never pass as a hospital. Training certificates come from another authority and do not open this service.
 Keys are ECDSA P-256 and are written readable by their owner only.
 """
@@ -81,10 +81,13 @@ def issue_peer(authority: Path, node_name: str) -> tuple[Path, Path]:
     return issue(authority, "peers", node_name, "peer", usage, None)
 
 
-def issue_device(authority: Path, site_id: str) -> tuple[Path, Path]:
+def issue_device(authority: Path, site_id: str, device_id: str | None = None) -> tuple[Path, Path]:
     check_name(site_id)
+    device_id = device_id or site_id
+    check_name(device_id)
     usage = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH])
-    return issue(authority, "devices", site_id, "device", usage, None)
+    names = x509.SubjectAlternativeName([x509.DNSName(site_id)])
+    return issue(authority, "devices", device_id, "device", usage, names)
 
 
 def issue(

@@ -1,0 +1,94 @@
+{
+  "vertical_scale_up": {
+    "1_slots": {
+      "capacity": 1,
+      "threads": 16,
+      "ok": 2234,
+      "err": 0,
+      "throughput_rps": 444.25,
+      "p50_ms": 35.21,
+      "p95_ms": 38.65
+    },
+    "2_slots": {
+      "capacity": 2,
+      "threads": 16,
+      "ok": 2236,
+      "err": 0,
+      "throughput_rps": 444.69,
+      "p50_ms": 35.34,
+      "p95_ms": 38.62
+    },
+    "4_slots": {
+      "capacity": 4,
+      "threads": 16,
+      "ok": 2542,
+      "err": 0,
+      "throughput_rps": 506.12,
+      "p50_ms": 30.3,
+      "p95_ms": 40.42
+    },
+    "8_slots": {
+      "capacity": 8,
+      "threads": 16,
+      "ok": 2537,
+      "err": 0,
+      "throughput_rps": 499.56,
+      "p50_ms": 30.78,
+      "p95_ms": 43.44
+    }
+  },
+  "priority_flood_local_only": {
+    "batch_flood": {
+      "ok": 1151,
+      "busy": 1934,
+      "other_err": 3361,
+      "p50_ms": 44.09,
+      "p95_ms": 61.47
+    },
+    "urgent_stream": {
+      "ok": 20,
+      "err": 20,
+      "served_by": {
+        "mumbai": 20
+      },
+      "p50_ms": 27.49,
+      "p95_ms": 35.06
+    },
+    "routine_stream": {
+      "ok": 18,
+      "err": 22,
+      "served_by": {
+        "mumbai": 18
+      },
+      "p50_ms": 23.67,
+      "p95_ms": 34.34
+    }
+  },
+  "priority_flood_with_peer_load_balancing": {
+    "batch_flood": {
+      "ok": 1510,
+      "busy": 2982,
+      "other_err": 1,
+      "p50_ms": 44.76,
+      "p95_ms": 101.85
+    },
+    "urgent_stream": {
+      "ok": 40,
+      "err": 0,
+      "served_by": {
+        "mumbai": 40
+      },
+      "p50_ms": 17.84,
+      "p95_ms": 24.39
+    },
+    "routine_stream": {
+      "ok": 40,
+      "err": 0,
+      "served_by": {
+        "mumbai": 40
+      },
+      "p50_ms": 18.14,
+      "p95_ms": 25.21
+    }
+  }
+}

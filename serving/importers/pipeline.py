@@ -13,8 +13,10 @@ docs/inference/02-artifacts-and-importer.md.
 """
 
 import hashlib
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
+import numpy as np
 from pydantic import BaseModel
 
 from serving.artifacts import load_backbone, load_head, load_tail
@@ -59,6 +61,7 @@ def import_backbone(
     reference = TorchRunner(module, contract.inputs, contract.outputs)
     served = load_backbone(card, contract, data)
     stage = Stage(role="backbone", reference=reference, served=served)
+    smoke_inputs = list(cut_samples(contract.inputs, 16))
     check = compare((stage,), (), cut_samples(contract.inputs))
     if max_batch > 1:
         check = check.model_copy(
@@ -66,11 +69,30 @@ def import_backbone(
         )
     report = BackboneParityReport(backbone_sha256=card.file_sha256, check=check)
     release.mkdir(parents=True, exist_ok=True)
+    write_smoke_samples(release, smoke_inputs, reference.run)
     (release / part_file_name("backbone", file_format)).write_bytes(data)
     write_json(release / "backbone.json", card)
     write_json(release / "contract.json", contract)
     write_json(release / "backbone-parity.json", report)
     return report
+
+
+def write_smoke_samples(
+    release: Path,
+    samples: list[dict[str, np.ndarray]],
+    run: Callable[[Mapping[str, np.ndarray]], dict[str, np.ndarray]],
+) -> None:
+    """Save 16 synthetic cut tensors and PyTorch reference outputs for release-time worker checks."""
+    values = {}
+    for index, sample in enumerate(samples):
+        for name, array in sample.items():
+            values[f"input_{index}_{name}"] = array
+        for name, array in run(sample).items():
+            values[f"output_{index}_{name}"] = array
+    temporary = release / ".smoke.npz.tmp"
+    with temporary.open("wb") as file:
+        np.savez_compressed(file, **values)
+    temporary.replace(release / "smoke.npz")
 
 
 def import_plugs(

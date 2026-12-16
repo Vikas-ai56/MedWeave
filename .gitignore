@@ -19,3 +19,8 @@ certs/
 
 # macOS Finder metadata
 .DS_Store
+
+# Control plane frontend build artifacts
+control_plane/web/node_modules/
+control_plane/web/dist/
+

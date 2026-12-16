@@ -25,10 +25,14 @@ def common_name(certificate):
 
 
 def test_a_device_certificate_names_its_site_and_may_only_authenticate_a_client(authority):
-    certificate_path, _ = issue_device(authority, "inst-1")
+    certificate_path, _ = issue_device(authority, "inst-1", "device-a")
     certificate = load(certificate_path)
     usage = certificate.extensions.get_extension_for_class(x509.ExtendedKeyUsage).value
-    assert common_name(certificate) == "inst-1"
+    names = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    units = certificate.subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)
+    assert common_name(certificate) == "device-a"
+    assert names.get_values_for_type(x509.DNSName) == ["inst-1"]
+    assert [unit.value for unit in units] == ["device"]
     assert list(usage) == [ExtendedKeyUsageOID.CLIENT_AUTH]
     assert certificate.issuer == load(authority / "ca.crt").subject
 

@@ -4,6 +4,7 @@ neighbours, and only as much as a neighbour agrees to take."""
 
 import threading
 import time
+import uuid
 
 import grpc
 import numpy as np
@@ -50,9 +51,10 @@ def test_the_neighbour_receives_the_same_request_id_and_class_as_the_hospital_se
     nodes = stack.mesh(PAIR)
     nodes["node-a"].recorder.broken = True
     client = stack.client("inst-1", [nodes["node-a"].address])
-    client.predict(image(live_release), request_class=URGENT, request_id="ticket-1")
+    ticket_id = str(uuid.uuid4())
+    client.predict(image(live_release), request_class=URGENT, request_id=ticket_id)
     [seen] = nodes["node-b"].recorder.requests
-    assert seen.request_id == "ticket-1"
+    assert seen.request_id == ticket_id
     assert seen.request_class == pb.CLASS_URGENT
 
 
@@ -228,7 +230,7 @@ def test_a_neighbours_certificate_cannot_pass_as_a_hospital(stack, live_release)
     inner = make_request(client.release_id, to_bytes(client.plugs.head.run(image(live_release)), client.manifest.contract.inputs))
     with pytest.raises(grpc.RpcError) as refused:
         rpc.InferenceStub(grpc.secure_channel(nodes["node-a"].address, credentials)).Forward(inner, timeout=5)
-    assert refused.value.code() == grpc.StatusCode.PERMISSION_DENIED
+    assert refused.value.code() == grpc.StatusCode.UNAUTHENTICATED
 
 
 def test_a_node_takes_only_as_much_forwarded_work_as_it_allows(stack, live_release):

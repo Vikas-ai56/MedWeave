@@ -4,6 +4,9 @@ import argparse
 from collections.abc import Sequence
 from pathlib import Path
 
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+
 from serving.pki.authority import create_authority, issue_device, issue_node, issue_peer
 
 
@@ -22,6 +25,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     device = commands.add_parser("issue-device", help="Issue a client certificate naming one hospital")
     device.add_argument("authority", type=Path)
     device.add_argument("site_id")
+    device.add_argument("device_id", nargs="?")
     args = parser.parse_args(argv)
     if args.command == "init":
         create_authority(args.authority)
@@ -33,8 +37,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         certificate, key = issue_peer(args.authority, args.name)
         print(f"peer {args.name}: {certificate}, {key}")
     else:
-        certificate, key = issue_device(args.authority, args.site_id)
-        print(f"device {args.site_id}: {certificate}, {key}")
+        certificate, key = issue_device(args.authority, args.site_id, args.device_id)
+        fingerprint = x509.load_pem_x509_certificate(certificate.read_bytes()).fingerprint(hashes.SHA256()).hex()
+        print(f"device {args.site_id}/{args.device_id or args.site_id}: {certificate}, {key}, SHA-256 {fingerprint}")
     return 0
 
 

@@ -20,6 +20,7 @@ this node is. Only a certificate from a configured neighbour opens it.
 
 import threading
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -30,6 +31,7 @@ from cryptography.x509.oid import NameOID
 from serving.contract import RequestClass, ServedRelease, lowest, model_ceiling
 from serving.node.backends import Placement, Unavailable
 from serving.node.catalog import Catalog, Offer
+from serving.node.deny import DenyList
 from serving.node.health import Health
 from serving.node.peering import PeerRefused, Peers
 from serving.node.scheduler import Busy, Cancelled, Expired, Granted, Scheduler
@@ -51,20 +53,32 @@ CRITICALITY = {"critical": pb.CRITICAL, "routine": pb.ROUTINE}
 
 
 def caller_site(context: grpc.ServicerContext) -> str | None:
-    names = context.auth_context().get("x509_common_name")
-    if not names or len(names) != 1:
+    certificates = context.auth_context().get("x509_pem_cert")
+    if not certificates or len(certificates) != 1:
         return None
-    return names[0].decode()
+    certificate = x509.load_pem_x509_certificate(certificates[0])
+    units = certificate.subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)
+    if [unit.value for unit in units] != ["device"]:
+        return None
+    try:
+        names = certificate.extensions.get_extension_for_class(x509.SubjectAlternativeName).value.get_values_for_type(
+            x509.DNSName
+        )
+    except x509.ExtensionNotFound:
+        return None
+    return names[0] if len(names) == 1 else None
 
 
 def caller_peer(context: grpc.ServicerContext, known: frozenset[str]) -> str | None:
     """The neighbour's name if the certificate is a peer certificate for a configured neighbour."""
-    name = caller_site(context)
     pems = context.auth_context().get("x509_pem_cert")
-    if name is None or name not in known or not pems or len(pems) != 1:
+    if not pems or len(pems) != 1:
         return None
-    units = x509.load_pem_x509_certificate(pems[0]).subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)
-    return name if [unit.value for unit in units] == [PEER_UNIT] else None
+    certificate = x509.load_pem_x509_certificate(pems[0])
+    names = certificate.subject.get_attributes_for_oid(NameOID.COMMON_NAME)
+    units = certificate.subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)
+    name = names[0].value if len(names) == 1 else None
+    return name if name in known and [unit.value for unit in units] == [PEER_UNIT] else None
 
 
 def gone(context: grpc.ServicerContext) -> Callable[[], bool]:
@@ -119,6 +133,7 @@ class InferenceService(rpc.InferenceServicer):
         peers: Peers | None = None,
         health: Health | None = None,
         foreign_limit: int | None = None,
+        deny_list: DenyList | None = None,
     ) -> None:
         self.node_name = node_name
         self.catalog = catalog
@@ -127,8 +142,12 @@ class InferenceService(rpc.InferenceServicer):
         self.peers = peers
         self.health = health or Health()
         self.foreign = Limiter(foreign_limit if foreign_limit is not None else max(1, scheduler.policy.capacity // 2))
+        self.deny_list = deny_list or DenyList()
 
     def Forward(self, request: pb.ForwardRequest, context: grpc.ServicerContext) -> pb.ForwardReply:
+        certificates = context.auth_context().get("x509_pem_cert", ())
+        if certificates and self.deny_list.denies(certificates[0]):
+            context.abort(grpc.StatusCode.PERMISSION_DENIED, "device certificate is denied")
         site = caller_site(context)
         if site is None:
             context.abort(grpc.StatusCode.UNAUTHENTICATED, "no site identity in the certificate")
@@ -176,6 +195,11 @@ class InferenceService(rpc.InferenceServicer):
         offer = self.catalog.find(request.release_id)
         if offer is None or site not in offer.release.site_ids:
             context.abort(grpc.StatusCode.PERMISSION_DENIED, "this release is not available to this site")
+        try:
+            if str(uuid.UUID(request.request_id)) != request.request_id:
+                raise ValueError("not a canonical UUID")
+        except ValueError:
+            context.abort(grpc.StatusCode.INVALID_ARGUMENT, "request_id must be a UUID")
         try:
             from_bytes(request.tensors, offer.release.contract.inputs)
         except TensorSizeError as error:

@@ -1,0 +1,113 @@
+{
+  "worker_failure_neighbour_forwarding": {
+    "before": {
+      "n": 60,
+      "ok": 60,
+      "availability": 1.0,
+      "forwarded_share": 0.0,
+      "p50_ms": 4.61,
+      "p95_ms": 4.79,
+      "served_by_counts": {
+        "mumbai": 60
+      }
+    },
+    "during": {
+      "n": 67,
+      "ok": 67,
+      "availability": 1.0,
+      "forwarded_share": 0.0299,
+      "p50_ms": 5.01,
+      "p95_ms": 1806.06,
+      "served_by_counts": {
+        "mumbai": 65,
+        "singapore": 2
+      }
+    },
+    "after": {
+      "n": 37,
+      "ok": 37,
+      "availability": 1.0,
+      "forwarded_share": 0.0,
+      "p50_ms": 4.81,
+      "p95_ms": 4.96,
+      "served_by_counts": {
+        "mumbai": 37
+      }
+    },
+    "overall_availability": 1.0
+  },
+  "node_failure_client_failover": {
+    "before": {
+      "n": 60,
+      "ok": 60,
+      "availability": 1.0,
+      "forwarded_share": 0.0,
+      "p50_ms": 4.72,
+      "p95_ms": 4.96,
+      "served_by_counts": {
+        "mumbai": 60
+      }
+    },
+    "during": {
+      "n": 67,
+      "ok": 67,
+      "availability": 1.0,
+      "forwarded_share": 0.0,
+      "p50_ms": 66.01,
+      "p95_ms": 66.29,
+      "served_by_counts": {
+        "singapore": 67
+      }
+    },
+    "after": {
+      "n": 37,
+      "ok": 37,
+      "availability": 1.0,
+      "forwarded_share": 0.0,
+      "p50_ms": 4.78,
+      "p95_ms": 5.01,
+      "served_by_counts": {
+        "mumbai": 37
+      }
+    },
+    "overall_availability": 1.0
+  },
+  "worker_hang_sigstop": {
+    "before": {
+      "n": 60,
+      "ok": 60,
+      "availability": 1.0,
+      "forwarded_share": 0.0,
+      "p50_ms": 4.73,
+      "p95_ms": 4.99,
+      "served_by_counts": {
+        "mumbai": 60
+      }
+    },
+    "during": {
+      "n": 67,
+      "ok": 50,
+      "availability": 0.7463,
+      "forwarded_share": 0.94,
+      "p50_ms": 140.81,
+      "p95_ms": 943.22,
+      "served_by_counts": {
+        "mumbai": 3,
+        "sydney": 7,
+        "tokyo": 40
+      }
+    },
+    "after": {
+      "n": 37,
+      "ok": 37,
+      "availability": 1.0,
+      "forwarded_share": 0.0,
+      "p50_ms": 4.9,
+      "p95_ms": 5.08,
+      "served_by_counts": {
+        "mumbai": 37
+      }
+    },
+    "overall_availability": 0.8857
+  }
+}

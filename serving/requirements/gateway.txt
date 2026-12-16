@@ -1,0 +1,8 @@
+# Regional gateway runtime; no model runtime is installed here.
+boto3==1.45.1
+cryptography==50.0.2
+grpcio==1.85.4
+httpx==0.28.1
+numpy==2.5.4
+protobuf==6.33.6
+pydantic==2.14.3

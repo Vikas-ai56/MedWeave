@@ -6,7 +6,7 @@ import grpc
 import numpy as np
 import pytest
 
-from serving.client import NotAnswered, Rejected
+from serving.client import InvalidOutput, NotAnswered, Rejected
 from serving.contract import ServedModel, ServedRelease, ServingManifest
 from serving.node import NODE_HEADER, Catalog
 from serving.wire import inference_pb2 as pb
@@ -44,6 +44,14 @@ def test_every_prediction_matches_the_unsplit_model(stack, live_release, site):
         assert prediction.release_id == live_release.manifest.release_id
         assert prediction.node == "node-a"
     assert prediction.labels["probabilities"][0] == "adipose"
+
+
+def test_a_non_finite_tail_output_is_never_returned(stack, live_release, monkeypatch):
+    address, _, _ = stack.node("node-a")
+    client = stack.client("inst-1", [address])
+    monkeypatch.setattr(client.plugs.tail, "run", lambda _: {"probabilities": np.full((1, 9), np.nan)})
+    with pytest.raises(InvalidOutput, match="invalid output"):
+        client.predict({"image": live_release.images[:1]})
 
 
 def test_only_the_cut_tensor_crosses_to_the_worker(stack, live_release):
