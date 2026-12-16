@@ -385,7 +385,7 @@ def _get_durable() -> DurableClient:
             creds = _client_credentials("inst-1")
             addrs = [f"{n.private_ip}:443" for n in HOSPITALS]
             _dq_client = InferenceClient(rel_dir, "inst-1", "tile", "tissue-class", addrs, creds)
-            _dq_instance = DurableClient(_dq_client, DURABLE_QUEUE_DIR)
+            _dq_instance = DurableClient(_dq_client, DURABLE_QUEUE_DIR / "queue.sqlite3")
         return _dq_instance
 
 
@@ -393,25 +393,22 @@ def durable_queue_status() -> dict[str, Any]:
     if not IN_VPC:
         return {"rows": [], "counts": {}}
     dq = _get_durable()
-    rows = dq.store.list_recent(limit=40) if hasattr(dq.store, "list_recent") else []
-    if not rows:
-        with dq.store.lock:
-            cur = dq.store.connection.execute(
-                "SELECT ticket, state, request_class, attempts, reason, created_at, expires_at "
-                "FROM requests ORDER BY created_at DESC LIMIT 40"
-            )
-            rows = [
-                {
-                    "ticket": r[0][:12],
-                    "state": r[1],
-                    "request_class": r[2],
-                    "attempts": r[3],
-                    "reason": r[4],
-                    "created_at": r[5],
-                    "expires_at": r[6],
-                }
-                for r in cur.fetchall()
-            ]
+    cur = dq.store.connection().execute(
+        "SELECT ticket, state, request_class, attempts, reason, created_at, valid_until "
+        "FROM requests ORDER BY created_at DESC LIMIT 40"
+    )
+    rows = [
+        {
+            "ticket": r[0][:12],
+            "state": r[1],
+            "request_class": r[2],
+            "attempts": r[3],
+            "reason": r[4],
+            "created_at": r[5],
+            "valid_until": r[6],
+        }
+        for r in cur.fetchall()
+    ]
     counts: dict[str, int] = {}
     for row in rows:
         counts[row["state"]] = counts.get(row["state"], 0) + 1

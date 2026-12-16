@@ -403,7 +403,7 @@ export default function InferencePanel({
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 10 }} className="mono">
             <span className="badge badge-info">pending: {durableData?.counts?.pending ?? 0}</span>
-            <span className="badge badge-ok">answered: {durableData?.counts?.answered ?? 0}</span>
+            <span className="badge badge-ok">done: {durableData?.counts?.done ?? 0}</span>
             <span className="badge badge-err">failed: {durableData?.counts?.failed ?? 0}</span>
           </div>
 
@@ -428,7 +428,7 @@ export default function InferencePanel({
                     <td>
                       <span
                         className={`badge ${
-                          it.state === "answered" ? "badge-ok" : it.state === "failed" ? "badge-err" : "badge-warn"
+                          it.state === "done" ? "badge-ok" : it.state === "failed" ? "badge-err" : "badge-warn"
                         }`}
                       >
                         {it.state}
