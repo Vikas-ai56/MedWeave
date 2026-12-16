@@ -36,27 +36,31 @@ class StandIn:
     def __init__(self, release: str = RELEASE) -> None:
         self.site_id = "inst-1"
         self.release_id = release
+        self.model_name = "pathmnist"
         self.plugs = types.SimpleNamespace(
             head_card=types.SimpleNamespace(inputs=(TensorSpec(name="image", dtype=DType.FLOAT32, shape=(1, 2)),))
         )
         self.calls: list[dict] = []
         self.script: list[object] = []
 
+    def close(self):
+        pass
+
     def predict(self, inputs, deadline, request_class, request_id):
         self.calls.append(
             {"id": request_id, "class": request_class, "deadline": deadline, "image": inputs["image"].copy()}
         )
-        outcome = self.script.pop(0) if self.script else answer(inputs)
+        outcome = self.script.pop(0) if self.script else answer(inputs, self.release_id)
         if isinstance(outcome, BaseException):
             raise outcome
         return outcome
 
 
-def answer(inputs) -> Prediction:
+def answer(inputs, release: str = RELEASE) -> Prediction:
     return Prediction(
         outputs={"classes": inputs["image"] * 2},
         labels={"classes": ("low", "high")},
-        release_id=RELEASE,
+        release_id=release,
         node="node-a",
         attempts=1,
         served_class="routine",
@@ -149,6 +153,24 @@ def test_when_no_node_answers_the_request_waits_and_is_tried_again_under_the_sam
 
     assert [call["id"] for call in stand_in.calls] == [ticket] * 3
     assert durable.result(ticket) is not None
+
+
+def test_queued_request_switches_to_the_new_release_and_runs_its_new_client(make, inbox):
+    durable, old = make()
+    old.script = [nobody()]
+    ticket = durable.submit(inbox("switch"))
+    assert durable.step()
+    assert durable.store.get(ticket).release_id == RELEASE
+
+    latest = StandIn("new-release")
+    assert durable.switch_client(latest) == 1
+    assert durable.store.get(ticket).release_id == "new-release"
+    assert durable.step()
+    prediction = durable.result(ticket)
+
+    assert [call["id"] for call in old.calls] == [ticket]
+    assert [call["id"] for call in latest.calls] == [ticket]
+    assert prediction.release_id == "new-release"
 
 
 def test_each_failure_waits_longer_up_to_the_class_cap_and_never_less_than_a_busy_nodes_retry_after(

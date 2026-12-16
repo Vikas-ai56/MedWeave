@@ -1,0 +1,38 @@
+{
+  "source": "AWS_INFRASTRUCTURE_HANDOFF.md snapshot dated 2026-12-12; verify instance private IPs and bucket names before deployment",
+  "nodes": {
+    "ap-south-1": {
+      "site_id": "inst-1",
+      "node_name": "mumbai",
+      "private_ip": "10.10.2.5",
+      "shared_bucket": "medweave-mumbai-bucket-shared",
+      "private_bucket": "medweave-mumbai-bucket-private"
+    },
+    "ap-southeast-1": {
+      "site_id": "inst-2",
+      "node_name": "singapore",
+      "private_ip": "10.20.2.246",
+      "shared_bucket": "medweave-singapore-bucket-shared",
+      "private_bucket": "medweave-singapore-bucket-private"
+    },
+    "ap-northeast-1": {
+      "site_id": "inst-3",
+      "node_name": "tokyo",
+      "private_ip": "10.30.2.191",
+      "shared_bucket": "medweave-tokyo-bucket-shared",
+      "private_bucket": "medweave-tokyo-bucket-private"
+    },
+    "ap-southeast-2": {
+      "site_id": "inst-4",
+      "node_name": "sydney",
+      "private_ip": "10.40.2.133",
+      "shared_bucket": "medweave-sydney-bucket-shared",
+      "private_bucket": "medweave-sydney-bucket-private"
+    }
+  },
+  "witness": {
+    "region": "ap-northeast-2",
+    "node_name": "witness-w",
+    "inference_enabled": false
+  }
+}

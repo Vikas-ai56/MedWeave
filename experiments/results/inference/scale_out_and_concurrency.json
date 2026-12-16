@@ -1,0 +1,170 @@
+{
+  "1_nodes": {
+    "node_count": 1,
+    "threads_per_node": 8,
+    "total_concurrent_clients": 8,
+    "cluster_throughput_rps": 569.85,
+    "total_completed": 3425,
+    "total_errors": 0,
+    "nodes": [
+      {
+        "region": "mumbai",
+        "site": "inst-1",
+        "threads": 8,
+        "elapsed_s": 6.01,
+        "ok": 3425,
+        "err": 0,
+        "throughput_rps": 569.85,
+        "p50_ms": 13.31,
+        "p95_ms": 21.02,
+        "p99_ms": 33.4
+      }
+    ],
+    "speedup_vs_1": 1.0,
+    "scaling_efficiency_pct": 100.0
+  },
+  "2_nodes": {
+    "node_count": 2,
+    "threads_per_node": 8,
+    "total_concurrent_clients": 16,
+    "cluster_throughput_rps": 1113.45,
+    "total_completed": 6691,
+    "total_errors": 0,
+    "nodes": [
+      {
+        "region": "mumbai",
+        "site": "inst-1",
+        "threads": 8,
+        "elapsed_s": 6.01,
+        "ok": 3493,
+        "err": 0,
+        "throughput_rps": 581.23,
+        "p50_ms": 13.37,
+        "p95_ms": 19.94,
+        "p99_ms": 25.72
+      },
+      {
+        "region": "singapore",
+        "site": "inst-2",
+        "threads": 8,
+        "elapsed_s": 6.009,
+        "ok": 3198,
+        "err": 0,
+        "throughput_rps": 532.22,
+        "p50_ms": 14.72,
+        "p95_ms": 21.04,
+        "p99_ms": 25.42
+      }
+    ],
+    "speedup_vs_1": 1.95,
+    "scaling_efficiency_pct": 97.7
+  },
+  "3_nodes": {
+    "node_count": 3,
+    "threads_per_node": 8,
+    "total_concurrent_clients": 24,
+    "cluster_throughput_rps": 1608.61,
+    "total_completed": 9669,
+    "total_errors": 0,
+    "nodes": [
+      {
+        "region": "mumbai",
+        "site": "inst-1",
+        "threads": 8,
+        "elapsed_s": 6.009,
+        "ok": 3314,
+        "err": 0,
+        "throughput_rps": 551.47,
+        "p50_ms": 13.57,
+        "p95_ms": 20.23,
+        "p99_ms": 29.69
+      },
+      {
+        "region": "singapore",
+        "site": "inst-2",
+        "threads": 8,
+        "elapsed_s": 6.011,
+        "ok": 3138,
+        "err": 0,
+        "throughput_rps": 522.06,
+        "p50_ms": 14.79,
+        "p95_ms": 21.08,
+        "p99_ms": 26.45
+      },
+      {
+        "region": "tokyo",
+        "site": "inst-3",
+        "threads": 8,
+        "elapsed_s": 6.012,
+        "ok": 3217,
+        "err": 0,
+        "throughput_rps": 535.08,
+        "p50_ms": 14.53,
+        "p95_ms": 21.63,
+        "p99_ms": 27.33
+      }
+    ],
+    "speedup_vs_1": 2.82,
+    "scaling_efficiency_pct": 94.1
+  },
+  "4_nodes": {
+    "node_count": 4,
+    "threads_per_node": 8,
+    "total_concurrent_clients": 32,
+    "cluster_throughput_rps": 2225.23,
+    "total_completed": 13374,
+    "total_errors": 0,
+    "nodes": [
+      {
+        "region": "mumbai",
+        "site": "inst-1",
+        "threads": 8,
+        "elapsed_s": 6.01,
+        "ok": 3429,
+        "err": 0,
+        "throughput_rps": 570.51,
+        "p50_ms": 13.47,
+        "p95_ms": 20.75,
+        "p99_ms": 29.05
+      },
+      {
+        "region": "singapore",
+        "site": "inst-2",
+        "threads": 8,
+        "elapsed_s": 6.01,
+        "ok": 3203,
+        "err": 0,
+        "throughput_rps": 532.96,
+        "p50_ms": 14.57,
+        "p95_ms": 21.06,
+        "p99_ms": 26.29
+      },
+      {
+        "region": "tokyo",
+        "site": "inst-3",
+        "threads": 8,
+        "elapsed_s": 6.011,
+        "ok": 3211,
+        "err": 0,
+        "throughput_rps": 534.17,
+        "p50_ms": 14.35,
+        "p95_ms": 20.75,
+        "p99_ms": 25.95
+      },
+      {
+        "region": "sydney",
+        "site": "inst-4",
+        "threads": 8,
+        "elapsed_s": 6.009,
+        "ok": 3531,
+        "err": 0,
+        "throughput_rps": 587.59,
+        "p50_ms": 13.16,
+        "p95_ms": 19.33,
+        "p99_ms": 26.05
+      }
+    ],
+    "speedup_vs_1": 3.9,
+    "scaling_efficiency_pct": 97.6
+  }
+}

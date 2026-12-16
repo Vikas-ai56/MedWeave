@@ -1,0 +1,47 @@
+{
+  "wire_bytes": {
+    "raw_input_image_bytes": 2352,
+    "cut_input_tensor_bytes": 25088,
+    "forward_request_protobuf_bytes": 25198,
+    "cut_output_tensor_bytes": 25088,
+    "forward_reply_protobuf_bytes": 25196,
+    "total_wire_bytes_roundtrip": 50394
+  },
+  "stages_ms": {
+    "head_ms": {
+      "p50": 0.1095,
+      "p95": 0.1478,
+      "mean": 0.1155
+    },
+    "pack_ms": {
+      "p50": 0.026,
+      "p95": 0.0376,
+      "mean": 0.0273
+    },
+    "rpc_ms": {
+      "p50": 2.3168,
+      "p95": 2.7399,
+      "mean": 2.4168
+    },
+    "unpack_ms": {
+      "p50": 0.0204,
+      "p95": 0.0242,
+      "mean": 0.021
+    },
+    "tail_ms": {
+      "p50": 0.0589,
+      "p95": 0.0796,
+      "mean": 0.0616
+    },
+    "local_backbone_ms": {
+      "p50": 0.2957,
+      "p95": 0.3525,
+      "mean": 0.2992
+    },
+    "total_ms": {
+      "p50": 2.53,
+      "p95": 2.9957,
+      "mean": 2.6423
+    }
+  }
+}

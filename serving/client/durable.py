@@ -27,7 +27,14 @@ from pathlib import Path
 
 import numpy as np
 
-from serving.client.client import InferenceClient, NotAnswered, Prediction, Rejected
+from serving.client.client import (
+    InferenceClient,
+    InvalidOutput,
+    MissingReleasePlugs,
+    NotAnswered,
+    Prediction,
+    Rejected,
+)
 from serving.client.store import DONE, FINISHED, PENDING, SENDING, Row, Store
 from serving.contract import RequestClass
 
@@ -79,8 +86,14 @@ class DurableClient:
         on_alert: Alert | None = None,
         clock: Callable[[], float] = time.time,
         start: bool = True,
+        plug_store: Path | None = None,
     ) -> None:
         self.client = client
+        self.model_name = client.model_name
+        self.release_ids = {client.release_id}
+        self.clients = [client]
+        self.client_lock = threading.RLock()
+        self.plug_store = plug_store
         self.policy = policy or QueuePolicy()
         self.on_alert = on_alert
         self.clock = clock
@@ -104,7 +117,9 @@ class DurableClient:
         request_class: RequestClass = RequestClass.ROUTINE,
         valid_for: float | None = None,
     ) -> str:
-        expected = {spec.name for spec in self.client.plugs.head_card.inputs}
+        with self.client_lock:
+            client = self.client
+        expected = {spec.name for spec in client.plugs.head_card.inputs}
         if set(inputs) != expected:
             raise ValueError(f"this Head takes inputs {sorted(expected)}, got {sorted(inputs)}")
         missing = [str(path) for path in inputs.values() if not Path(path).is_file()]
@@ -113,8 +128,8 @@ class DurableClient:
         ticket = str(uuid.uuid4())
         self.store.add(
             ticket,
-            self.client.site_id,
-            self.client.release_id,
+            client.site_id,
+            client.release_id,
             request_class,
             {name: str(Path(path).resolve()) for name, path in inputs.items()},
             self.policy.valid_for[request_class] if valid_for is None else valid_for,
@@ -163,7 +178,34 @@ class DurableClient:
         return TicketStatus(row.state, row.attempts, end - row.created_at, row.reason)
 
     def tickets(self) -> list[str]:
-        return self.store.tickets(self.client.site_id, self.client.release_id)
+        with self.client_lock:
+            client = self.client
+            releases = set(self.release_ids)
+        return self.store.tickets(client.site_id, releases)
+
+    def switch_client(self, client: InferenceClient) -> int:
+        """Move queued attempts to another installed release of this model and site."""
+        with self.client_lock:
+            current = self.client
+            if client.site_id != current.site_id or client.model_name != self.model_name:
+                raise ValueError("a queue can switch only to another release of the same model and site")
+            if client.release_id == current.release_id:
+                return 0
+            if client.plugs.head_card.inputs != current.plugs.head_card.inputs:
+                raise ValueError("queued input references do not match the new release's Head contract")
+            changed = self.store.switch_release(current.site_id, current.release_id, client.release_id)
+            self.release_ids.add(client.release_id)
+            self.clients.append(client)
+            self.client = client
+        self.poke()
+        return changed
+
+    def refresh_release(self, plug_store: Path, timeout: float = 5.0) -> int:
+        """Use Status to select the latest installed release and rebind queued work to its client."""
+        with self.client_lock:
+            current = self.client
+        selected = current.refresh_release(plug_store, timeout=timeout)
+        return 0 if selected is current else self.switch_client(selected)
 
     def waiting(self) -> int:
         counts = self.store.counts()
@@ -177,17 +219,26 @@ class DurableClient:
                         self.condition.wait(self.pause())
 
     def pause(self) -> float:
-        due = self.store.next_due(self.client.site_id, self.client.release_id)
+        with self.client_lock:
+            client = self.client
+        due = self.store.next_due(client.site_id, client.release_id)
         if due is None:
             return self.policy.idle_check
         return min(max(due - self.clock(), 0.005), self.policy.idle_check)
 
     def step(self) -> bool:
         """One round for one sender: end what has expired, then take and attempt the most urgent due request."""
+        if self.plug_store is not None:
+            try:
+                self.refresh_release(self.plug_store, timeout=min(1.0, self.policy.attempt_deadline))
+            except (NotAnswered, Rejected, MissingReleasePlugs):
+                pass
         for late in self.store.expire():
             self.alert(late, "expired")
         self.store.purge(self.policy.keep_finished)
-        row = self.store.claim(self.client.site_id, self.client.release_id, self.policy.attempt_deadline + 2)
+        with self.client_lock:
+            client = self.client
+        row = self.store.claim(client.site_id, client.release_id, self.policy.attempt_deadline + 2)
         if row is None:
             return False
         self.attempt(row)
@@ -204,7 +255,9 @@ class DurableClient:
             self.end(row, f"input unreadable: {error}")
             return
         try:
-            prediction = self.client.predict(
+            with self.client_lock:
+                client = self.client
+            prediction = client.predict(
                 inputs,
                 deadline=min(self.policy.attempt_deadline, remaining),
                 request_class=row.request_class,
@@ -212,6 +265,8 @@ class DurableClient:
             )
         except Rejected as error:
             self.end(row, f"refused: {error.code.name}: {error.details}")
+        except InvalidOutput:
+            self.end(row, "invalid output")
         except NotAnswered as error:
             self.store.retry(row.ticket, self.clock() + self.delay(row, error.retry_after), "no node answered")
             self.poke()
@@ -249,6 +304,8 @@ class DurableClient:
             thread.join(self.policy.attempt_deadline + 2)
         self.threads.clear()
         self.store.close()
+        for client in self.clients:
+            client.close()
 
 
 def encode(prediction: Prediction) -> str:

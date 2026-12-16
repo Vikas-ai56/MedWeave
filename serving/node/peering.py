@@ -112,7 +112,7 @@ class Peers:
         options = [
             ("grpc.max_receive_message_length", MAX_MESSAGE_BYTES),
             ("grpc.initial_reconnect_backoff_ms", 200),
-            ("grpc.min_reconnect_backoff_ms", 200),
+            # Do not lower grpc.min_reconnect_backoff_ms: gRPC C-core uses it as the TLS handshake timeout too.
             ("grpc.max_reconnect_backoff_ms", 2000),  # the default is two minutes: a neighbour that came back would stay unused
         ]
         self.channels = {spec.name: grpc.secure_channel(spec.address, credentials, options=options) for spec in self.specs}

@@ -61,6 +61,23 @@ def test_bytes_that_are_not_a_request_are_refused(client):
     assert client.post("/v1/forward", content=b"\xff\xff\xff").status_code == 400
 
 
+def test_worker_key_is_required_when_configured(live_release):
+    protected = TestClient(create_app(live_release.folder, worker_key="secret"))
+    _, payloads = cut_tensor(live_release)
+    request = make_request(live_release.manifest.release_id, payloads)
+    assert post(protected, request).status_code == 401
+    assert protected.post(
+        "/v1/forward",
+        content=request.SerializeToString(),
+        headers={"X-MedWeave-Worker-Key": "secret"},
+    ).status_code == 200
+
+
+def test_worker_refuses_oversized_http_body(client, live_release):
+    body = b"x" * (sum(spec.nbytes for spec in live_release.manifest.contract.inputs) + 1025)
+    assert client.post("/v1/forward", content=body).status_code == 400
+
+
 def test_status_reports_the_release_and_counts_served_requests(client, live_release):
     before = client.get("/v1/status").json()
     _, payloads = cut_tensor(live_release)
@@ -69,6 +86,73 @@ def test_status_reports_the_release_and_counts_served_requests(client, live_rele
     assert after["ready"] is True
     assert after["release_id"] == live_release.manifest.release_id
     assert (after["served"], after["active"]) == (before["served"] + 1, 0)
+
+
+def test_healthz_reports_ready_only_for_the_loaded_release(client, live_release):
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {"ready": True, "release_id": live_release.manifest.release_id}
+
+
+def test_one_ec2_worker_serves_current_and_outgoing_installed_releases(live_release, tmp_path):
+    import shutil
+
+    from serving.contract import release_id as make_release_id
+    from serving.worker import create_multi_app
+
+    store = tmp_path / "releases"
+    first = store / live_release.manifest.release_id
+    first.parent.mkdir()
+    shutil.copytree(live_release.folder, first)
+    model = live_release.manifest.model.model_copy(update={"model_name": "generic-model"})
+    backbone = live_release.manifest.backbone.model_copy(update={"model_name": "generic-model"})
+    second_id = make_release_id(model, live_release.manifest.contract, backbone, live_release.manifest.heads, live_release.manifest.tails)
+    second = store / second_id
+    shutil.copytree(live_release.folder, second)
+    alternate = live_release.manifest.model_copy(update={"release_id": second_id, "model": model, "backbone": backbone})
+    (second / "release.json").write_text(alternate.model_dump_json())
+
+    with TestClient(create_multi_app(store, worker_key="shared-secret")) as client:
+        health = client.get("/healthz").json()
+        assert health["release_ids"] == sorted([live_release.manifest.release_id, second_id])
+        _, payloads = cut_tensor(live_release)
+        for release in (live_release.manifest.release_id, second_id):
+            request = make_request(release, payloads)
+            response = client.post(
+                "/v1/forward",
+                content=request.SerializeToString(),
+                headers={"X-MedWeave-Worker-Key": "shared-secret"},
+            )
+            reply = pb.ForwardReply.FromString(response.content)
+            assert response.status_code == 200
+            assert reply.release_id == release
+
+
+def test_release_smoke_verifier_runs_all_packaged_cases_against_the_live_worker(live_release, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from serving.release import verify as verify_module
+
+    app_client = TestClient(create_app(live_release.folder, worker_key="secret"))
+
+    class LocalHttpClient:
+        def __init__(self, **_):
+            self.headers = {"X-MedWeave-Worker-Key": "secret"}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return None
+
+        def get(self, path):
+            return app_client.get(path, headers=self.headers)
+
+        def post(self, path, **kwargs):
+            return app_client.post(path, headers={**self.headers, **kwargs.pop("headers", {})}, **kwargs)
+
+    monkeypatch.setattr(verify_module.httpx, "Client", LocalHttpClient)
+    verify_module.verify_worker(live_release.folder, "http://local-worker", worker_key="secret")
 
 
 def test_the_worker_does_not_start_with_a_backbone_that_does_not_match_its_card(live_release, tmp_path):

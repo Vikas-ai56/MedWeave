@@ -156,6 +156,17 @@ class Store:
                 (PENDING, next_try, reason, ticket, SENDING),
             )
 
+    def switch_release(self, site_id: str, old_release: str, new_release: str) -> int:
+        """Retarget uncompleted rows so their next attempt runs the newly selected Head and Backbone."""
+        now = self.clock()
+        with self.transaction() as database:
+            changed = database.execute(
+                "UPDATE requests SET release_id = ?, next_try = CASE WHEN state = ? THEN ? ELSE next_try END"
+                " WHERE site_id = ? AND release_id = ? AND state IN (?, ?)",
+                (new_release, PENDING, now, site_id, old_release, PENDING, SENDING),
+            )
+            return changed.rowcount
+
     def finish(self, ticket: str, result: str) -> None:
         with self.transaction() as database:
             database.execute(
@@ -205,9 +216,14 @@ class Store:
             database.execute("DELETE FROM requests WHERE ticket = ?", (ticket,))
             return row_of(found)
 
-    def tickets(self, site_id: str, release_id: str) -> list[str]:
+    def tickets(self, site_id: str, release_ids: str | set[str]) -> list[str]:
+        releases = {release_ids} if isinstance(release_ids, str) else release_ids
+        if not releases:
+            return []
+        placeholders = ",".join("?" for _ in releases)
         found = self.connection().execute(
-            "SELECT ticket FROM requests WHERE site_id = ? AND release_id = ? ORDER BY created_at", (site_id, release_id)
+            f"SELECT ticket FROM requests WHERE site_id = ? AND release_id IN ({placeholders}) ORDER BY created_at",
+            (site_id, *sorted(releases)),
         )
         return [row["ticket"] for row in found]
 

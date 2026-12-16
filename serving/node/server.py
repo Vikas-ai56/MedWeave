@@ -12,7 +12,8 @@ from concurrent import futures
 import grpc
 
 from serving.node.backends import Placement
-from serving.node.catalog import Catalog
+from serving.node.catalog import MAX_MESSAGE_BYTES, Catalog
+from serving.node.deny import DenyList
 from serving.node.health import Health
 from serving.node.peering import Peers
 from serving.node.scheduler import Policy, Scheduler
@@ -20,7 +21,6 @@ from serving.node.service import InferenceService, PeeringService
 from serving.node.tls import Tls
 from serving.wire import inference_pb2_grpc as rpc
 
-MAX_MESSAGE_BYTES = 8 * 1024 * 1024
 SPARE_THREADS = 4
 
 
@@ -34,6 +34,7 @@ def start(
     peers: Peers | None = None,
     health: Health | None = None,
     foreign_limit: int | None = None,
+    deny_list: DenyList | None = None,
 ) -> tuple[grpc.Server, int]:
     scheduler = scheduler or Scheduler(Policy(), weight=catalog.weight)
     threads = scheduler.policy.capacity + scheduler.policy.max_queue + SPARE_THREADS
@@ -44,7 +45,7 @@ def start(
         options=[("grpc.max_receive_message_length", MAX_MESSAGE_BYTES), ("grpc.so_reuseport", 0)],
         maximum_concurrent_rpcs=threads,
     )
-    inference = InferenceService(node_name, catalog, placement, scheduler, peers, health, foreign_limit)
+    inference = InferenceService(node_name, catalog, placement, scheduler, peers, health, foreign_limit, deny_list)
     rpc.add_InferenceServicer_to_server(inference, server)
     if peers is not None:
         rpc.add_PeeringServicer_to_server(PeeringService(inference, peers.names), server)
