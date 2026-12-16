@@ -35,7 +35,30 @@ With every option at its default, a run is the original baseline: v1,
 BatchNorm, Adam (AdamW with no weight decay is the same optimizer) at a
 constant 1e-3, no augmentation and no activation noise.
 
-## Running
+## Reproducing the curated results
+
+One command retrains the four models shown in MLflow (Step 1 baseline, Step 2
+augmentation, Step 3 GroupNorm + weight decay + cosine LR, and the centralized
+reference) and draws the figures. See [docs/cnn_improvements.md](../../docs/cnn_improvements.md)
+for what each step changed and why.
+
+```bash
+pip install -r experiments/requirements.txt
+python -m experiments.pathmnist.reproduce            # exact rerun: 3 repeats (2 for Step 3), 11 trainings
+python -m experiments.pathmnist.reproduce --quick    # 1 repeat per step, 4 trainings
+python -m experiments.pathmnist.report               # redraw figures from mlflow.db without retraining
+mlflow ui --backend-store-uri sqlite:///mlflow.db    # http://127.0.0.1:5000
+```
+
+Each step is one top-level run named after what it changed, with the repeats
+nested under it as "Repeat 1 of 3" and so on. The top-level run holds
+plain-named means and `_std` values (`training_accuracy`, `validation_macro_f1`,
+`test_auc`, `hospital_gap_points`, per-class test recall), per-round mean
+curves under `by_round/`, and the figures under `figures/`. `--workers N` sets
+how many trainings run at once (default 3; each needs about 2.5 GB of RAM).
+`--replace` soft-deletes older runs with the same names afterwards.
+
+## Running single configurations
 
 ```bash
 pip install -r experiments/requirements.txt
@@ -85,14 +108,15 @@ gitignored.
 | --- | --- | --- |
 | `train/loss`, `train/accuracy` (and `/inst-N`) | Backbone version (one per turn; centralized logs at round × 4) | Mean over the pass, in train mode |
 | `val/{metric}/{id}`, `val/{metric}/mean` | round | Validation scores using the latest Backbone |
-| `best_round`, `best_val/{metric}/mean` | final | The round selected on validation, and its scores |
+| `train_eval/{metric}/{id}`, `train_eval/{metric}/mean` | round | Training scores: eval mode, no augmentation, on a fixed 10,000-image sample of the training data (2,500 from each institution's own partition in split mode) |
+| `best_round`, `best_val/{metric}/mean`, `best_train_eval/{metric}/mean` | final | The round selected on validation, and its scores |
 | `test/{metric}/{id}`, `test/{metric}/mean` | final | Test scores for the selected round |
 | `diag/train_eval_accuracy/{id}` | final | Eval-mode accuracy on the institution's own training partition |
 | `diag/recal_{val,test}_accuracy/{id}` | final | Split only: accuracy after recomputing Head and Backbone BatchNorm statistics from that institution's partition |
 | `test_tta/{metric}/{id}` | final | With `--tta`: test scores with logits averaged over 8 orientations |
 | `handoffs` | final | Split only: Backbone checkpoint handoffs in the run |
 | params | | Run config, seed, split shapes, parameter counts, partition sizes |
-| artifacts | | `test_metrics.json` (metrics and confusion matrix per institution), `test_tta_metrics.json` with `--tta`, `backbone_best.pt` (split only) |
+| artifacts | | `test_metrics.json` (metrics and confusion matrix per institution), `test_logits.pt` (raw test logits and labels, used by `report.py`), `test_tta_metrics.json` with `--tta`, `backbone_best.pt` (split only) |
 
 `{id}` is `inst-1` to `inst-4`, or `central` in centralized mode. Metrics are
 `loss` (cross-entropy), `accuracy`, `balanced_accuracy`, `macro_f1`, `auc`

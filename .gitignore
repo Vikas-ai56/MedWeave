@@ -16,3 +16,6 @@ wandb/
 # TLS material from make_certs.sh: private keys never go in Git
 certs/
 *.key
+
+# macOS Finder metadata
+.DS_Store

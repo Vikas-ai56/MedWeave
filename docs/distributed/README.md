@@ -9,7 +9,8 @@ Working area for the phase 4 distributed training track. Read in this order:
 | [../medweave-distributed-training-plan.md](../medweave-distributed-training-plan.md) | **Governing plan.** AWS topology, etcd coordination, training path, gates G0–G5, evidence. |
 | [../medweave-distributed-design.md](../medweave-distributed-design.md) | Geo-distributed design and completion checklist the plan implements. |
 | [../phase4-laptop-plan.md](../phase4-laptop-plan.md) | Earlier laptop-based plan. Source of code findings C1–C10 and the fault matrix. |
-| [../medweave-distributed-inference-plan.md](../medweave-distributed-inference-plan.md) | Companion serving track. Training only owns the commit → release hand-off. |
+| [../inference/README.md](../inference/README.md) | Inference specs: serving trained checkpoints to hospitals. Training produces checkpoints; inference serves them. Supersedes the inference plan below for inference once approved. |
+| [../medweave-distributed-inference-plan.md](../medweave-distributed-inference-plan.md) | Earlier companion serving plan; superseded in part by the inference proposal. |
 | [../DECISIONS.md](../DECISIONS.md) | Decision log. Every distributed design choice gets an entry here. |
 | [spec-phase4-proposal.md](spec-phase4-proposal.md) | **Proposed** SPEC amendment and approval checklist for all four members. |
 | [baseline.md](baseline.md) | Pinned reference: revision, data hash, settings, test count, smoke-run result. |

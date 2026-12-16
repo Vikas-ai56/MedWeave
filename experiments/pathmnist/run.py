@@ -35,6 +35,7 @@ from itertools import chain, islice, repeat
 from pathlib import Path
 
 import mlflow
+import numpy as np
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
@@ -71,6 +72,7 @@ from split_learning.training import Perturb, Summary, evaluation_mode, summarize
 INSTITUTION_IDS = ("inst-1", "inst-2", "inst-3", "inst-4")
 CENTRAL_ID = "central"
 EVAL_BATCH_SIZE = 256
+TRAIN_EVAL_SAMPLES = 10_000
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BATCH_NORMS = (nn.BatchNorm1d, nn.BatchNorm2d, nn.BatchNorm3d)
 MODELS = {"v1": path_cnn_v1_config, "v2": path_cnn_v2_config}
@@ -181,6 +183,12 @@ def gaussian_noise(std: float) -> Perturb | None:
     if std == 0:
         return None
     return lambda activations: activations + std * torch.randn_like(activations)
+
+
+def training_sample(split: Split, size: int, seed: int) -> Split:
+    """A fixed random subset of training data, scored in eval mode after every round."""
+    size = min(size, len(split))
+    return split.subset(np.sort(np.random.default_rng(seed).choice(len(split), size, replace=False)))
 
 
 def epoch_stream(
@@ -346,8 +354,18 @@ def log_test_report(path: Path, best_round: int, logits: Mapping[str, Tensor], s
     mlflow.log_artifact(str(path))
 
 
+def log_test_logits(path: Path, logits: Mapping[str, Tensor], split: Split) -> None:
+    """Raw test logits per model, for ROC curves and confusion matrices in `report.py`."""
+    torch.save({"labels": split.labels, "logits": dict(logits)}, path)
+    mlflow.log_artifact(str(path))
+
+
 class BestRound:
-    """Tracks the round with the highest mean validation accuracy."""
+    """Tracks the round with the highest mean validation accuracy.
+
+    `offer` takes every metric scored that round (validation and training), and
+    `summary` reports all of their means at the selected round.
+    """
 
     def __init__(self) -> None:
         self.round = 0
@@ -372,6 +390,9 @@ def run_split(config: RunConfig, seed: int, splits: Mapping[str, Split], workdir
     torch.manual_seed(seed)
     partitions = iid_partitions(len(splits["train"]), len(INSTITUTION_IDS), seed)
     local_data = {id_: splits["train"].subset(indices) for id_, indices in zip(INSTITUTION_IDS, partitions)}
+    train_eval_data = {
+        id_: training_sample(data, TRAIN_EVAL_SAMPLES // len(INSTITUTION_IDS), seed) for id_, data in local_data.items()
+    }
 
     model = model_config(config, seed)
     optimizer = adamw(config.lr, config.weight_decay)
@@ -441,15 +462,21 @@ def run_split(config: RunConfig, seed: int, splits: Mapping[str, Split], workdir
             {id_: scores(predict(inst, evaluator, splits["val"], perturb=perturb), splits["val"])
              for id_, inst in institutions.items()},
         )
-        mlflow.log_metrics(validation, step=round_)
-        if best.offer(round_, validation):
+        training = flatten(
+            "train_eval",
+            {id_: scores(predict(inst, evaluator, train_eval_data[id_], perturb=perturb), train_eval_data[id_])
+             for id_, inst in institutions.items()},
+        )
+        mlflow.log_metrics(validation | training, step=round_)
+        if best.offer(round_, validation | training):
             save_backbone_checkpoint(workdir / "backbone_best.pt", canonical, version=str(version))
             for id_, institution in institutions.items():
                 save_institution_checkpoint(workdir / f"{id_}_best.pt", institution)
         trained = combine(turns)
         print(
             f"seed {seed} round {round_} ({len(turns)} turns, backbone v{version}): "
-            f"train loss {trained.loss:.4f} acc {trained.accuracy:.4f} | "
+            f"train loss {trained.loss:.4f} acc {trained.accuracy:.4f} "
+            f"(eval {training['train_eval/accuracy/mean']:.4f}) | "
             f"val acc {validation['val/accuracy/mean']:.4f} auc {validation['val/auc/mean']:.4f} "
             f"(best: round {best.round}) [{time.perf_counter() - started:.0f}s]",
             flush=True,
@@ -468,6 +495,7 @@ def run_split(config: RunConfig, seed: int, splits: Mapping[str, Split], workdir
         | {"train_seconds": train_seconds, "handoffs": float(version)}
     )
     log_test_report(workdir / "test_metrics.json", best.round, test_logits, splits["test"])
+    log_test_logits(workdir / "test_logits.pt", test_logits, splits["test"])
     if config.tta:
         tta_logits = {
             id_: predict(inst, evaluator, splits["test"], tta=True, perturb=perturb)
@@ -511,6 +539,7 @@ def run_centralized(config: RunConfig, seed: int, splits: Mapping[str, Split], w
 
     mlflow.log_params({"seed": seed} | model_params(config, model_cfg, head, backbone, tail))
     mlflow.log_params({f"samples_{name}": len(split) for name, split in splits.items()})
+    train_eval_data = training_sample(splits["train"], TRAIN_EVAL_SAMPLES, seed)
 
     best, best_state = BestRound(), copy.deepcopy(model.state_dict())
     started = time.perf_counter()
@@ -528,11 +557,13 @@ def run_centralized(config: RunConfig, seed: int, splits: Mapping[str, Split], w
             step=round_ * len(INSTITUTION_IDS),
         )
         validation = flatten("val", {CENTRAL_ID: scores(predict_model(model, splits["val"]), splits["val"])})
-        mlflow.log_metrics(validation, step=round_)
-        if best.offer(round_, validation):
+        training = flatten("train_eval", {CENTRAL_ID: scores(predict_model(model, train_eval_data), train_eval_data)})
+        mlflow.log_metrics(validation | training, step=round_)
+        if best.offer(round_, validation | training):
             best_state = copy.deepcopy(model.state_dict())
         print(
-            f"seed {seed} round {round_} centralized: train loss {summary.loss:.4f} acc {summary.accuracy:.4f} | "
+            f"seed {seed} round {round_} centralized: train loss {summary.loss:.4f} acc {summary.accuracy:.4f} "
+            f"(eval {training['train_eval/accuracy/mean']:.4f}) | "
             f"val acc {validation['val/accuracy/mean']:.4f} (best: round {best.round}) "
             f"[{time.perf_counter() - started:.0f}s]",
             flush=True,
@@ -549,6 +580,7 @@ def run_centralized(config: RunConfig, seed: int, splits: Mapping[str, Split], w
         | {"train_seconds": train_seconds}
     )
     log_test_report(workdir / "test_metrics.json", best.round, test_logits, splits["test"])
+    log_test_logits(workdir / "test_logits.pt", test_logits, splits["test"])
     if config.tta:
         tta_logits = {CENTRAL_ID: predict_model(model, splits["test"], tta=True)}
         final |= test_metrics(tta_logits, splits["test"], "test_tta")
@@ -561,16 +593,26 @@ def run_centralized(config: RunConfig, seed: int, splits: Mapping[str, Split], w
 
 
 def aggregate(results: Sequence[Metrics]) -> Metrics:
-    """Mean over seeds as `{key}`, sample standard deviation as `std/{key}`."""
+    """Mean over seeds as `{key}`, sample standard deviation as `std/{key}`; NaN if any seed is NaN."""
     summary = {}
     for key in results[0]:
-        values = [result[key] for result in results]
+        values = [float(result[key]) for result in results]
+        if any(math.isnan(value) for value in values):
+            summary[key] = summary[f"std/{key}"] = math.nan
+            continue
         summary[key] = statistics.fmean(values)
         summary[f"std/{key}"] = statistics.stdev(values) if len(values) > 1 else 0.0
     return summary
 
 
-def run_seed(config: RunConfig, seed: int, parent_run_id: str, tracking_uri: str) -> Metrics:
+def run_seed(
+    config: RunConfig,
+    seed: int,
+    parent_run_id: str,
+    tracking_uri: str,
+    run_name: str = "",
+    tags: Mapping[str, str] | None = None,
+) -> Metrics:
     """One seed as a child run of `parent_run_id`; safe to call in a worker process."""
     threads = config.threads or (max(1, (os.cpu_count() or 1) // config.workers) if config.workers > 1 else 0)
     if threads:
@@ -581,10 +623,10 @@ def run_seed(config: RunConfig, seed: int, parent_run_id: str, tracking_uri: str
     runner = run_centralized if config.centralized else run_split
     with (
         mlflow.start_run(
-            run_name=f"seed-{seed}",
+            run_name=run_name or f"seed-{seed}",
             nested=True,
             parent_run_id=parent_run_id,
-            tags=config.tags | {"seed": str(seed)},
+            tags=config.tags | {"seed": str(seed)} | dict(tags or {}),
         ),
         tempfile.TemporaryDirectory() as tmp,
     ):
@@ -592,6 +634,7 @@ def run_seed(config: RunConfig, seed: int, parent_run_id: str, tracking_uri: str
 
 
 HEADLINE = (
+    "best_train_eval/accuracy/mean",
     "best_val/accuracy/mean",
     "test/accuracy/mean",
     "test/balanced_accuracy/mean",
