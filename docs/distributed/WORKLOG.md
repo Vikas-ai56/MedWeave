@@ -2674,3 +2674,18 @@ Windows results under `.medweave_local/logs/` from the project environment:
 
 Next, confirm both integration tips are reachable from main before retiring their refs.
 For the AWS evidence follow-up see PROGRESS.
+
+## 2026-12-16 — Hosted integration checks (D4)
+
+[Training PR #4](https://github.com/Vikas-ai56/MedWeave/pull/4) failed one Linux test at
+`38100fd`. The watchdog checks executable availability with `shutil.which`. The fixture created
+an empty file without execute permission. A WSL check reproduced the lookup failure, then found
+the file when created with mode 0700. The test now gives its placeholder that mode. It still
+checks the missing-binary case and never invokes a cloud operation. All seven watchdog tests
+and Ruff passed locally. The full default suite passed 922 with 120 skips in 219.56 seconds
+(`.medweave_local/logs/pr4-watchdog16.log`, without etcd, OpenTofu or GPU runtimes).
+
+[Inference PR #5](https://github.com/Vikas-ai56/MedWeave/pull/5) at `71b5d05` initially had a
+single Linux failure. One of six requests from a second site was refused during a 300-request
+burst. The test recorded only the refusal count. Eight Windows trials with fresh fixtures passed
+(`.medweave_local/logs/pr5-fresh16.log`). This observation remains relevant to the load campaign.

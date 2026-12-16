@@ -63,7 +63,7 @@ def test_it_refuses_to_arm_when_the_deadline_could_not_work(tmp_path):
     pins = tmp_path / "pins.tfvars.json"
     pins.write_text("{}")
     tofu = tmp_path / "tofu.exe"
-    tofu.write_text("")
+    tofu.touch(mode=0o700)
     good = wd.Watch(deadline=1000.0 + 180 * 60, destroy=[str(tofu)], inventory=[])
     assert wd.problems(good, [str(pins)], 1000.0, {"TF_VAR_alert_email": "x"}) == []
     found = wd.problems(wd.Watch(deadline=1000.0 + 400 * 60, destroy=[str(tmp_path / "none")], inventory=[]),
