@@ -26,6 +26,35 @@ test fail; ruff clean. Separate processes on loopback:
 worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
 the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
 checkpoint is not on this machine. 
+### MVP work (2026-12-16, `feature/inference-mvp` off `feature/inference-node` `66532ec`, not committed)
+
+Scope: DECISIONS 2026-12-16 "Inference MVP scope". Done so far:
+- **Importer accuracy check.** One adapter per training pipeline (`path_cnn_v1-group` ÷255,
+  `path_cnn_v1-group-experiment` ÷127.5 − 1); `import-plugs --training-accuracy` refuses a pair more than 0.01
+  below training's recorded accuracy. The test checkpoint was being served at 13–25%; release `b6d5790d7a44`
+  now matches training exactly at all four sites (0.8171, 0.8444, 0.8350, 0.8291 on 7,180 images).
+- **One certificate per PC, deny list, registry.** `issue-device <authority> <site> <pc>`; the node reads the
+  site from the certificate's DNS name and refuses any non-device certificate (a peer certificate named like
+  an entitled site used to pass); `denied_devices` in the serving manifest; the node follows the manifest file
+  and takes only higher versions.
+- **Modal test run** (one-off, removed): 503 at once with no container, and that request starts one (200
+  after 5.2 s on a CPU container); 429 at `max_concurrency`; RBAC workspaces need the proxy token allowed per
+  environment. Details in DECISIONS 2026-12-16 "Modal Server behaviour measured".
+
+Evidence: serving tests 302 passed, 6 skipped (GPU), 3 failed: the pre-existing harness and proxy timing
+failures below. 4 mutations of the new security and registry rules (deny check, device unit, one DNS name,
+version must grow) each make a test fail; ruff clean.
+
+Found, not yet fixed (Udit's code; needs a decision on who fixes):
+- Neighbour load reports get a deadline equal to the poll interval (`peering.py:138`) and any failure drops
+  the neighbour, so over a 120 ms link a node never forwards.
+- `grpc.min_reconnect_backoff_ms=200` (client and peering channels) is also gRPC's minimum connect timeout:
+  a first connection to a node about 35 ms or more away fails every time.
+- The global call cap ahead of the fair scheduler (see spec 04 note).
+- `test_proxy` asserts 0.4 s, which depends on how late the machine's timers fire.
+
+Next: Modal worker pool (deploy module, `ModalBackend`, placement), monitoring, the `medweave-client` package.
+
 ### Measurement and fault-injection harness (2026-12-14, `feature/inference-node`, not committed)
 
 Spec and results: `09-harness.md`. `python -m serving.harness <scenario>` runs real processes (worker + node per

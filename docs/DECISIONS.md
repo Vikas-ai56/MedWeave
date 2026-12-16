@@ -2236,6 +2236,54 @@ PathCNN matched PyTorch within 6e-6 in every format, 100% same top label. Findin
 - The local Modal client on the development Mac was disconnected mid-run three times, which cancels an
   attached run; detached runs that print their report to Modal's logs completed.
 
+
+## [2026-12-16] Serving runs on a regional node per region (logged retroactively)
+**Status:** Accepted (built on `feature/inference-node`; recorded only in PROGRESS until now).
+**Decision:** Serving moves from one AWS gateway to a regional node per region. A node ends mutual TLS,
+checks the caller, schedules the work by request class and places it on its own Backbone workers, on a
+neighbouring node, or (next) on a Modal worker pool. The PC client tries nodes in order within one deadline.
+**Why:** the inference track must show fault tolerance, availability, priority, load balancing and
+scalability; one gateway is a single point of failure and has nowhere to send work when it is busy.
+**Rejected alternatives:** one AWS gateway in front of Modal workers (slice 03 as first specced).
+**Risks / edge cases found:** specs 03–07 still describe the single gateway and must be rewritten around
+nodes. Two builds of slice 03 exist (the gateway build on the inference lead's unpushed `main` commit
+`0f289ef`, the node build on `feature/inference-node`); the node build is the base and the gateway build is
+mined for parts, not merged.
+
+## [2026-12-16] Inference MVP scope
+**Status:** Accepted (inference lead, 2026-12-16).
+**Decision:** The MVP keeps every mechanism an inference service needs to be correct, safe and available,
+and defers what only adds reach or speed.
+- **In:** Backbone worker; regional nodes with client failover and neighbour placement (built); per-class
+  scheduling and admission (built); request grouping, opt-in per release (built); the durable PC queue
+  (built); mutual TLS with **one certificate per PC**; a **deny list** of PC certificates; a **release
+  registry** in the form of a versioned serving manifest that nodes re-read, keeping the last good one, so a
+  release can be switched or withdrawn without a restart; a **Modal worker pool**; an **accuracy check at
+  import**; basic monitoring (latency, errors and queue depth per class, never inputs or tensors); the client
+  shipped as a pip package.
+- **Last:** moving the nodes to AWS.
+**Why:** correctness (accuracy gate), safety (per-PC identity, deny list), availability (failover, queue,
+pool) and operability (registry, monitoring) are what every inference service needs. The cut items are
+reach (AWS) only; the rest of the earlier "cut" list was already built or small.
+**Rejected alternatives:** cutting the registry and deny list (they are small and the deny list is the only
+way to shut out a lost PC before its certificate expires); cutting the client queue (a Modal Server answers
+503 when no container runs instead of waiting, so without the queue a routine request after an idle period
+fails).
+**Risks / edge cases found:** the release registry is a file or parameter source, not a service; a registry
+service in the control log is not in the MVP.
+
+## [2026-12-16] The hospital client ships as a pip package
+**Status:** Accepted (inference lead, 2026-12-16).
+**Decision:** The PC side ships as an installable Python package, `medweave-client`: the client library
+(`InferenceClient`, `DurableClient`), its command line, and only the serving modules it needs (contract,
+wire, artifacts and the runner of the release's file format). No app in the MVP.
+**Why:** today a hospital PC needs the whole repository. A package is the smallest thing a hospital can
+install, pin and update, and a later app can be built on it.
+**Rejected alternatives:** a desktop or web app first (more to build and support before the service is
+proven); shipping the repository.
+**Risks / edge cases found:** the client must not import node code (today it takes three header names from
+`serving/node/service.py`); Windows is untested.
+
 ## [2026-12-16] One importer adapter per training pipeline, and an accuracy check at import
 **Status:** Accepted (inference lead, 2026-12-16).
 **Decision:** An importer adapter prepares inputs exactly as the training pipeline that made the checkpoint
@@ -2281,3 +2329,28 @@ control log (not needed for the MVP).
 is enforced by the node the hospital called; every node must follow the same manifest. The CA key is still
 unencrypted and lasts 10 years, against the 2026-12-05 certificate defaults (5 years, encrypted); not
 changed yet.
+
+## [2026-12-16] Modal Server behaviour measured: what the node must do with 503 and 429
+**Status:** Accepted (evidence from a one-off test the inference lead approved; nothing left deployed).
+**Decision:** The node's Modal backend treats 503 (no container running) and 429 (all containers at
+`max_concurrency`) as "this backend cannot answer now" and moves on within the deadline; 401 and 403 are
+configuration errors, never retried. A `CRITICAL` model keeps warm containers, because a request that finds
+none is refused, not queued. PathCNN's Backbone runs on a CPU container.
+**Why (measured 2026-12-16, Udit's worker with release `b6d5790d7a44`, 2 CPUs, `routing_region="ap-south"`,
+proxy auth on, snapshots off, `max_containers=1`, `max_concurrency=4`, `scaledown_window=20`):**
+- Without a token: 401. A Modal workspace with RBAC accepts a proxy token only for environments it is allowed
+  in (`modal workspace proxy-tokens allow <id> <env>`); before that the Server answered 401 "Webhook token
+  not found", not the 403 the docs describe.
+- With nothing running, a request gets 503 at once, and that request does start a container: from zero,
+  polling every 0.5 s gave 503 for 5.2 s, then 200. Modal never holds a request until a container is ready.
+- 256 requests, 64 at once, against one container: 67 answered, 189 got 429 immediately.
+- After the scale-down window with no traffic, the container stopped and the next request got 503.
+- Answers matched the local Backbone to 9.1e-6 with the same diagnosis 20 of 20 times.
+- From the development machine, one forward took a median 186 ms (p95 306 ms) with compute not pinned to a
+  region.
+**Rejected alternatives:** SCALA's pattern (spawning Modal Functions whose containers dial back to a
+control plane): it suits long jobs, needs a control plane for millisecond requests, and Function inputs are
+kept up to 7 days.
+**Risks / edge cases found:** pinning compute to `ap-south` (1.75× price) is unmeasured; a GPU wakes far
+slower (SCALA measured 6.9 s to 13 min to get an L4), so a GPU model that scales to zero cannot meet 5 s and
+relies on the client queue. Modal's plan limit on concurrent containers is unchecked.
