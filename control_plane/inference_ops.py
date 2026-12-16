@@ -147,7 +147,10 @@ def probe_gateways_status() -> dict[str, Any]:
                     "load": {
                         "running": rep.load.running,
                         "capacity": rep.load.capacity,
-                        "queued": rep.load.queued,
+                        "queued": rep.load.queued_urgent + rep.load.queued_routine + rep.load.queued_batch,
+                        "queued_urgent": rep.load.queued_urgent,
+                        "queued_routine": rep.load.queued_routine,
+                        "queued_batch": rep.load.queued_batch,
                         "service_ms": round(rep.load.service_seconds * 1000, 2),
                     },
                     "releases": [
