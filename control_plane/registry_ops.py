@@ -241,7 +241,9 @@ def _install_release_everywhere(model_name: str, release_id: str) -> dict[str, A
 
     def install_node(node: Any) -> tuple[str, dict[str, Any]]:
         script = (
-            f"sudo bash /opt/medweave/serving/serving/deploy/aws/install_release.sh "
+            f"installer=/opt/medweave/serving/deploy/aws/install_release.sh; "
+            f"[ -f \"$installer\" ] || installer=/opt/medweave/serving/serving/deploy/aws/install_release.sh; "
+            f"sudo bash \"$installer\" "
             f"--model {model_name} --release {release_id} --site {node.site_id} --region {node.region}"
         )
         return node.name, run_ssm_shell(node, [script], timeout_s=120)
