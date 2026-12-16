@@ -28,7 +28,11 @@ from coordinator.agent.deployment import Deployment, Host
 from coordinator.control.etcd_store import EtcdControlStore
 from coordinator.control.etcd_tls import EtcdTLS
 from coordinator.control.records import ArtifactManifest
-from coordinator.engine.fingerprint import fingerprint, institution_state
+from coordinator.engine.fingerprint import (
+    fingerprint,
+    institution_checkpoint_state,
+    institution_state,
+)
 from coordinator.engine.handlers import Site, load_institution, owner_batches
 from coordinator.engine.manifest import Assignment
 from coordinator.session.hospital import SiteLost
@@ -176,15 +180,13 @@ def reference(deployment: Deployment, host: Host, plan: dict[str, Any], out: Pat
     elapsed = time.monotonic() - started
     update = peer.backbone_update().state_dict
     committed = Site(host.site, host.path("state"), host.path("data")).checkpoint
-    committed_institution = Institution(host.site, deployment.preset.config)
-    load_institution_checkpoint(committed, committed_institution)
     buffer = io.BytesIO()
     torch.save({key: tensor.cpu() for key, tensor in update.items()}, buffer)
     out.write_text(json.dumps({
         "site": host.site, "contribution": assignment.contribution_id, "samples": summary.num_samples, "batches": summary.num_batches,
         "seconds_alone": round(elapsed, 3), "threads": host.threads,
         "private_reference": fingerprint(institution_state(institution)),
-        "private_committed": fingerprint(institution_state(committed_institution)),
+        "private_committed": fingerprint(institution_checkpoint_state(committed)),
         "update": base64.b64encode(buffer.getvalue()).decode(),
     }), encoding="utf-8")  # fmt: skip
 
@@ -193,9 +195,10 @@ def evaluate_rounds(deployment: Deployment, host: Host, plan: dict[str, Any], ev
     """Held-out accuracy of this hospital after each round: its archived Head and Tail with that round's Backbone."""
     torch.set_num_threads(host.threads)
     held_out = open_evaluation(eval_data, plan.get("split", "test"))
+    settings = deployment.settings()
     results = []
     for entry in plan["rounds"]:
-        institution = Institution(host.site, deployment.preset.config)
+        institution = Institution(host.site, deployment.preset.config, settings.optimizer_at(deployment.base_rate))  # the run's optimizer
         load_institution_checkpoint(Path(entry["checkpoint"]), institution)
         backbone = read_backbone(region_object(host, deployment.run_id, entry["object"]), deployment.run_id, entry["version"])
         peer = ComputePeer(deployment.preset.config)
