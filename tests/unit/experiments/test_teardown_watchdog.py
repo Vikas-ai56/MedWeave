@@ -81,3 +81,13 @@ def test_the_commands_cover_exactly_the_stage_and_carry_the_profile():
 def test_destroy_runs_in_the_stage_workspace_with_the_deploy_profile():
     env = wd.runner_env({"PATH": "p", "TF_WORKSPACE": "default"}, "smoke-2r", "deploy")
     assert env == {"PATH": "p", "TF_WORKSPACE": "smoke-2r", "AWS_PROFILE": "deploy"}
+
+
+def test_an_upper_cased_windows_environment_still_arms_and_reaches_tofu(tmp_path):
+    # Windows os.environ upper-cases every name; tofu matches the part after TF_VAR_ exactly.
+    tofu = tmp_path / "tofu.exe"
+    tofu.touch(mode=0o700)
+    env = wd.operator_env({"PATH": "p", "TF_VAR_ALERT_EMAIL": "x"})
+    watch = wd.Watch(deadline=1000.0 + 180 * 60, destroy=[str(tofu)], inventory=[])
+    assert wd.problems(watch, [], 1000.0, env) == []
+    assert wd.runner_env(env, "full-4r", None) == {"PATH": "p", "TF_VAR_alert_email": "x", "TF_WORKSPACE": "full-4r"}
