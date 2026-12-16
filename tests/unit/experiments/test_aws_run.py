@@ -1,3 +1,5 @@
+import json
+
 import numpy as np
 
 from experiments.distributed.aws_run import ops
@@ -37,3 +39,29 @@ def test_the_wan_matrix_covers_six_hospital_links_and_four_witness_links_from_bo
     measured = {site: ops.wan_script(site, NODES).count("ping ") for site in NODES}
     assert measured == {"inst-1": 4, "inst-2": 4, "inst-3": 4, "inst-4": 4, "witness-w": 4}
     assert sum(measured.values()) == 2 * (6 + 4)
+
+
+def test_ping_summaries_become_a_matrix_per_measuring_host(tmp_path):
+    from experiments.distributed.aws_run import analyze
+
+    output = "== inst-2 10.20.1.5\n50 packets transmitted, 50 received, 0% packet loss, time 9800ms\nrtt min/avg/max/mdev = 61.2/61.9/63.0/0.4 ms\n"
+    (tmp_path / "wan.json").write_text(json.dumps({"inst-1": output}))
+    assert analyze.wan(tmp_path / "wan.json") == {"inst-1": {"inst-2": {"loss_pct": 0.0, "min_ms": 61.2, "avg_ms": 61.9, "max_ms": 63.0, "mdev_ms": 0.4}}}
+
+
+def test_owner_intervals_come_from_each_hosts_own_trace_and_prove_overlap(tmp_path):
+    from experiments.distributed.aws_run import analyze
+
+    calibration = {}
+    for index, site in enumerate(analyze.HOSPITALS):
+        offset = 100.0 * index  # each host clock far from the leader's
+        events = [{"site": site, "owner": site, "contribution": f"run/r1-{site}/1", "point": "batches-started", "value": offset + 10},
+                  {"site": site, "owner": site, "contribution": f"run/r1-{site}/1", "point": "batches-finished", "value": offset + 70}]  # fmt: skip
+        (tmp_path / site).mkdir()
+        (tmp_path / site / "trace.jsonl").write_text("\n".join(json.dumps(e) for e in events))
+        calibration[site] = offset
+    rounds = [{site: {"at": at, "offset": offset, "bound": 0.05} for site, offset in calibration.items()} for at in (0.0, 100.0)]
+    (tmp_path / analyze.LEADER / "calibration.jsonl").write_text("\n".join(json.dumps(r) for r in rounds))
+    result = analyze.overlap(tmp_path, 1)
+    assert result["overlap_proven"] and 59.0 < result["lower_bound_s"] < 60.0
+    assert {owner["seconds"] for owner in result["owners"].values()} == {60.0}
