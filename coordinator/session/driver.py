@@ -53,15 +53,15 @@ from coordinator.control.records import (
     VersionRecord,
 )
 from coordinator.control.store import ControlStore
+from coordinator.engine.adapters import DEFAULT_ADAPTER, ModelAdapter, adapter_of
 from coordinator.engine.manifest import (
     Assignment,
     Contribution,
     RunManifest,
-    TensorSpec,
-    tensor_specs,
 )
-from coordinator.engine.turn import MODEL_CONFIG, RunSettings
+from coordinator.engine.turn import RunSettings
 from coordinator.policy.spec import SEQUENTIAL
+from coordinator.scheduling.adaptive import AdaptiveScheduler
 from coordinator.scheduling.schedule import (
     SchedulingError,
     Turn,
@@ -119,18 +119,24 @@ def logical_tasks(plan: SessionPlan) -> list[LogicalTask]:
 
 
 def session_manifest(
-    run_id: str, hospitals: Sequence[str], settings: RunSettings, model_seed: int = 0, aggregation_policy: str = SEQUENTIAL
+    run_id: str,
+    hospitals: Sequence[str],
+    settings: RunSettings,
+    model_seed: int = 0,
+    aggregation_policy: str = SEQUENTIAL,
+    adapter: ModelAdapter = DEFAULT_ADAPTER,
 ) -> RunManifest:
-    """The run manifest of a direct-path session on `MODEL_CONFIG`; sequential unless a policy key is given."""
+    """The run manifest of a direct-path session: the adapter's id, version and tensor schema pinned
+    (v1 unless another preset is given), sequential unless a policy key is given."""
     return RunManifest(
         run_id=run_id,
-        adapter="path_cnn_v1-group",
-        adapter_version="1",
+        adapter=adapter.adapter_id,
+        adapter_version=adapter.version,
         dataset_id="pathmnist",
         partition_id=f"seed-{settings.partition_seed}",
-        shared_tensors=tensor_specs(build_backbone(MODEL_CONFIG).state_dict()),
-        head_boundary=TensorSpec("head_output", MODEL_CONFIG.head_output_shape, "torch.float32"),
-        backbone_boundary=TensorSpec("backbone_output", MODEL_CONFIG.backbone_output_shape, "torch.float32"),
+        shared_tensors=adapter.shared_tensors,
+        head_boundary=adapter.head_boundary,
+        backbone_boundary=adapter.backbone_boundary,
         serialization_version=1,
         checkpoint_schema="institution-checkpoint-v1",
         sharing_policy="backbone",
@@ -173,14 +179,15 @@ class SessionDriver:
     trace: list[TraceEvent] = field(default_factory=list)
     away: set[str] = field(default_factory=set)
     blocked: set[str] = field(default_factory=set)  # may provide compute, never own work (C6 reconciliation)
+    scheduler: AdaptiveScheduler = field(default_factory=AdaptiveScheduler)
 
     @property
     def run_id(self) -> str:
         return self.manifest.run_id
 
     def open(self) -> VersionRecord:
-        """Replicate the initial Backbone and open the run on it as version 0."""
-        data = backbone_bytes(self.run_id, 0, build_backbone(MODEL_CONFIG).state_dict())
+        """Replicate the initial Backbone of the run's adapter and open the run on it as version 0."""
+        data = backbone_bytes(self.run_id, 0, build_backbone(adapter_of(self.manifest).config).state_dict())
         result = self.control.open_run(self.fence, self.manifest, self.artifacts.replicate("backbone", data).evidence())
         if result.verdict not in (Verdict.RECORDED, Verdict.ALREADY):
             raise SessionError(f"open_run: {result.verdict} {result.reason}")

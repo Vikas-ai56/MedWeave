@@ -14,10 +14,12 @@ Working area for the phase 4 distributed training track. Read in this order:
 | [../DECISIONS.md](../DECISIONS.md) | Decision log. Every distributed design choice gets an entry here. |
 | [spec-phase4-proposal.md](spec-phase4-proposal.md) | **Proposed** SPEC amendment and approval checklist for all four members. |
 | [baseline.md](baseline.md) | Pinned reference: revision, data hash, settings, test count, smoke-run result. |
+| [aws-readiness.md](aws-readiness.md) | T5.5 readiness: P1–P6 status, the cross-host path, the regional evidence, and the request for the first billable stage. |
 
 ## Working rules
 
-- Branch `feature/distributed-training`, cut from `integration/demo` at `32f061e`.
+- Start new work from current `main`. The original training branch started at `32f061e`.
+- See [project context](../PROJECT_CONTEXT.md) for the evidence index and reproduction commands.
 - The Flower path stays runnable and is the baseline for every comparison.
 - One work item at a time: test first, full suite green, then update PROGRESS and WORKLOG in the
   same commit as the change.
