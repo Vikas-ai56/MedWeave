@@ -30,8 +30,6 @@ from control_plane.events import BUS
 from serving.artifacts import read_release
 from serving.artifacts.regional import RegionalArtifactStore
 from serving.contract import Criticality, FileFormat, ServedRelease, ServingManifest
-from serving.importers.adapters import find_adapter
-from serving.importers.pipeline import import_backbone, import_plugs
 from serving.pki.authority import PkiError, issue_device
 from serving.release.assemble import assemble
 from serving.release.transitions import expire as expire_manifest
@@ -328,6 +326,9 @@ def promote_checkpoint(
     handover_seconds: int = 300,
 ) -> dict[str, Any]:
     """Export backbone + 4-site plugs to ONNX, assemble, publish to S3, install on 4 nodes, and update SSM."""
+    from serving.importers.adapters import find_adapter
+    from serving.importers.pipeline import import_backbone, import_plugs
+
     if not _PROMOTE_LOCK.acquire(blocking=False):
         raise RuntimeError("Another model promotion is already running")
     try:
