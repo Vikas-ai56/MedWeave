@@ -1,9 +1,15 @@
 """A certificate authority used only for inference, and the certificates it issues.
 
-A device certificate names one hospital: its common name is the site id, and it may be used only to
-authenticate a client. A node certificate may be used only to authenticate a server, so a node's key can
-never pass as a hospital. Training certificates come from another authority and do not open this service.
-Keys are ECDSA P-256 and are written readable by their owner only.
+Each certificate's organisational unit says what it is for, and nodes read identity only from that and the
+names below (`serving/node/identity.py`):
+- **device**, one per hospital PC: common name the PC's name, exactly one DNS name, the hospital's site id; it
+  may only authenticate a client. Its SHA-256 is the PC's device id, which the deny list holds, so one lost
+  PC can be shut out without touching the others at its hospital. Written to `devices/<site>/<pc>.crt`.
+- **node**: a server certificate listing the node's host names and addresses, so a node's key can never
+  pass as a hospital.
+- **peer**: the client certificate a node shows when it calls a neighbour; its unit is never a hospital's.
+Training certificates come from another authority and do not open this service. Keys are ECDSA P-256 and
+are written readable by their owner only.
 """
 
 import ipaddress
@@ -74,17 +80,17 @@ def issue_node(authority: Path, node_name: str, hosts: Sequence[str]) -> tuple[P
 
 
 def issue_peer(authority: Path, node_name: str) -> tuple[Path, Path]:
-    """The certificate a node shows when it calls a neighbour. It may only authenticate a client, and its
-    unit is `peer`, which a hospital's device certificate never carries, so a neighbour can tell the two apart."""
     check_name(node_name)
     usage = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH])
     return issue(authority, "peers", node_name, "peer", usage, None)
 
 
-def issue_device(authority: Path, site_id: str) -> tuple[Path, Path]:
+def issue_device(authority: Path, site_id: str, device_name: str) -> tuple[Path, Path]:
     check_name(site_id)
+    check_name(device_name)
     usage = x509.ExtendedKeyUsage([ExtendedKeyUsageOID.CLIENT_AUTH])
-    return issue(authority, "devices", site_id, "device", usage, None)
+    names = x509.SubjectAlternativeName([x509.DNSName(site_id)])
+    return issue(authority, f"devices/{site_id}", device_name, "device", usage, names)
 
 
 def issue(
@@ -114,7 +120,7 @@ def issue(
         builder = builder.add_extension(names, critical=False)
     certificate = builder.sign(ca_key, hashes.SHA256())
     target = authority / folder
-    target.mkdir(exist_ok=True)
+    target.mkdir(parents=True, exist_ok=True)
     certificate_path, key_path = target / f"{common_name}.crt", target / f"{common_name}.key"
     write_key(key_path, key)
     certificate_path.write_bytes(certificate.public_bytes(serialization.Encoding.PEM))

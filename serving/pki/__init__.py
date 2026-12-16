@@ -1,4 +1,4 @@
-"""The inference certificate authority: one CA, node certificates, one certificate per hospital device."""
+"""The inference certificate authority: one CA, node and peer certificates, one certificate per hospital PC."""
 
 from serving.pki.authority import (
     PkiError,

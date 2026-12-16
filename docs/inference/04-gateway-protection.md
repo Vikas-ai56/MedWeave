@@ -3,6 +3,15 @@
 **Status:** SPEC, not built · Grounded at `970e971` · Security-sensitive: **yes** (second-agent review
 required) · Gated by proposal item 4 · Depends on: 03.
 
+> **Built differently in the regional-node build (2026-12-16, `feature/inference-mvp`).** Lost devices,
+> fair share and admission now live in the node, not a gateway. The deny list is `denied_devices` in the
+> serving manifest, not a separate SSM parameter; a PC's identity comes from its own certificate
+> (`serving/node/identity.py`); fair share and admission are the node's scheduler. See DECISIONS
+> 2026-12-16 "One certificate per hospital PC; the deny list and the registry are the serving manifest".
+> Open from this spec: a per-hospital limit on calls in flight ahead of the global cap (found 2026-12-16:
+> the cap of capacity + queue + 4 calls applies to all hospitals together, so a flood can refuse another
+> hospital before the fair scheduler sees it).
+
 ## Goal
 
 Finish the gateway's defences: block lost devices, keep one hospital's burst from slowing another,

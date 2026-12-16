@@ -1,4 +1,5 @@
-"""`python -m serving.pki init|issue-node|issue-peer|issue-device <authority folder> ...` writes PEM files under the folder."""
+"""`python -m serving.pki init|issue-node|issue-peer|issue-device <authority folder> ...` writes PEM files under the folder;
+`issue-device <authority> <site> <pc>` issues one PC's certificate."""
 
 import argparse
 from collections.abc import Sequence
@@ -19,9 +20,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     peer = commands.add_parser("issue-peer", help="Issue the client certificate a node shows to its neighbours")
     peer.add_argument("authority", type=Path)
     peer.add_argument("name")
-    device = commands.add_parser("issue-device", help="Issue a client certificate naming one hospital")
+    device = commands.add_parser("issue-device", help="Issue the client certificate of one hospital PC")
     device.add_argument("authority", type=Path)
     device.add_argument("site_id")
+    device.add_argument("device_name", help="the PC's name, unique within its hospital")
     args = parser.parse_args(argv)
     if args.command == "init":
         create_authority(args.authority)
@@ -33,8 +35,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         certificate, key = issue_peer(args.authority, args.name)
         print(f"peer {args.name}: {certificate}, {key}")
     else:
-        certificate, key = issue_device(args.authority, args.site_id)
-        print(f"device {args.site_id}: {certificate}, {key}")
+        certificate, key = issue_device(args.authority, args.site_id, args.device_name)
+        print(f"device {args.device_name} of {args.site_id}: {certificate}, {key}")
     return 0
 
 

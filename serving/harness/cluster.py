@@ -39,6 +39,7 @@ from serving.pki import create_authority, issue_device, issue_node, issue_peer
 # Approximate one-way latency between the four AWS regions, milliseconds. They are rough, public-internet
 # style figures used only to make the local run look like the deployment; real numbers come from EC2.
 REGIONS = ("mumbai", "singapore", "tokyo", "sydney")
+HOSPITAL_PC = "pc-1"
 ONE_WAY_MS = {
     ("mumbai", "singapore"): 35,
     ("mumbai", "tokyo"): 65,
@@ -107,7 +108,7 @@ class Cluster:
             issue_node(self.authority, f"node-{name}", ["127.0.0.1"])
             issue_peer(self.authority, f"node-{name}")
         for site in self.sites.values():
-            issue_device(self.authority, site)
+            issue_device(self.authority, site, HOSPITAL_PC)
         for name in self.regions:
             worker_port = free_port()
             proxy = TcpProxy(f"127.0.0.1:{worker_port}", delay=self.service_ms / 1000)
@@ -267,14 +268,14 @@ class Cluster:
     def client(self, region: str, order: Sequence[str] | None = None) -> InferenceClient:
         site = self.sites[region]
         nodes = [self.client_proxies[(region, target)].address for target in (order or self.order_for(region))]
-        certificate = self.authority / "devices"
+        certificate = self.authority / "devices" / site
         client = InferenceClient(
             release_folder=self.release,
             site_id=site,
             head="tile",
             tail="tissue-class",
             nodes=nodes,
-            credentials=Credentials(self.authority / "ca.crt", certificate / f"{site}.crt", certificate / f"{site}.key"),
+            credentials=Credentials(self.authority / "ca.crt", certificate / f"{HOSPITAL_PC}.crt", certificate / f"{HOSPITAL_PC}.key"),
         )
         self.clients.append(client)
         return client

@@ -1,8 +1,9 @@
 """The node's gRPC services: check the caller and the bytes, schedule the work, place it, check the reply.
 
 `Forward` (hospitals) checks in this order and each check refuses before any worker is called: who is
-calling (the site id in the device certificate), whether that site may use this release, whether the tensors
-are the contract's count and sizes. The request's class is then limited to the lowest of what it asked for,
+calling (a hospital PC's device certificate, `identity.py`; anything else is `UNAUTHENTICATED`), whether that
+PC is on the serving manifest's deny list (`PERMISSION_DENIED`), whether its site may use this release,
+whether the tensors are the contract's count and sizes. `Status` makes the first two checks too. The request's class is then limited to the lowest of what it asked for,
 what its site may ask for and what its model allows, and the scheduler grants a slot or refuses:
 `RESOURCE_EXHAUSTED` with a retry-after ("busy, try another node") or `DEADLINE_EXCEEDED`. The reply is
 checked too (same ids, contract sizes) and stamped with this node's name, the node whose workers ran it and
@@ -24,13 +25,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import grpc
-from cryptography import x509
-from cryptography.x509.oid import NameOID
 
 from serving.contract import RequestClass, ServedRelease, lowest, model_ceiling
 from serving.node.backends import Placement, Unavailable
 from serving.node.catalog import Catalog, Offer
 from serving.node.health import Health
+from serving.node.identity import Caller, device_caller, peer_caller
 from serving.node.peering import PeerRefused, Peers
 from serving.node.scheduler import Busy, Cancelled, Expired, Granted, Scheduler
 from serving.wire import inference_pb2 as pb
@@ -46,25 +46,7 @@ SERVED_BY_HEADER = "x-medweave-served-by"
 FORWARD_MS_HEADER = "x-medweave-forward-ms"
 DEFAULT_TIMEOUT = 5.0
 RESERVE = 0.05
-PEER_UNIT = "peer"
 CRITICALITY = {"critical": pb.CRITICAL, "routine": pb.ROUTINE}
-
-
-def caller_site(context: grpc.ServicerContext) -> str | None:
-    names = context.auth_context().get("x509_common_name")
-    if not names or len(names) != 1:
-        return None
-    return names[0].decode()
-
-
-def caller_peer(context: grpc.ServicerContext, known: frozenset[str]) -> str | None:
-    """The neighbour's name if the certificate is a peer certificate for a configured neighbour."""
-    name = caller_site(context)
-    pems = context.auth_context().get("x509_pem_cert")
-    if name is None or name not in known or not pems or len(pems) != 1:
-        return None
-    units = x509.load_pem_x509_certificate(pems[0]).subject.get_attributes_for_oid(NameOID.ORGANIZATIONAL_UNIT_NAME)
-    return name if [unit.value for unit in units] == [PEER_UNIT] else None
 
 
 def gone(context: grpc.ServicerContext) -> Callable[[], bool]:
@@ -129,9 +111,7 @@ class InferenceService(rpc.InferenceServicer):
         self.foreign = Limiter(foreign_limit if foreign_limit is not None else max(1, scheduler.policy.capacity // 2))
 
     def Forward(self, request: pb.ForwardRequest, context: grpc.ServicerContext) -> pb.ForwardReply:
-        site = caller_site(context)
-        if site is None:
-            context.abort(grpc.StatusCode.UNAUTHENTICATED, "no site identity in the certificate")
+        site = self.hospital(context).site_id
         offer, effective, deadline_at = self.admit(request, site, context)
         release = offer.release
         key = release.release_id
@@ -168,6 +148,14 @@ class InferenceService(rpc.InferenceServicer):
             if relayed is not None:
                 return self.answer(context, relayed)
         self.refuse(context, failure)
+
+    def hospital(self, context: grpc.ServicerContext) -> Caller:
+        caller = device_caller(context)
+        if caller is None:
+            context.abort(grpc.StatusCode.UNAUTHENTICATED, "not a hospital device certificate")
+        if self.catalog.denied(caller.device_id):
+            context.abort(grpc.StatusCode.PERMISSION_DENIED, "this device is blocked")
+        return caller
 
     def admit(
         self, request: pb.ForwardRequest, site: str, context: grpc.ServicerContext
@@ -259,9 +247,7 @@ class InferenceService(rpc.InferenceServicer):
         raise NoWorker
 
     def Status(self, request: pb.StatusRequest, context: grpc.ServicerContext) -> pb.StatusReply:
-        site = caller_site(context)
-        if site is None:
-            context.abort(grpc.StatusCode.UNAUTHENTICATED, "no site identity in the certificate")
+        site = self.hospital(context).site_id
         context.set_trailing_metadata(((NODE_HEADER, self.node_name),))
         return pb.StatusReply(
             releases=[
@@ -299,7 +285,7 @@ class PeeringService(rpc.PeeringServicer):
 
     def Relay(self, request: pb.RelayRequest, context: grpc.ServicerContext) -> pb.ForwardReply:
         inference = self.inference
-        if caller_peer(context, self.known) is None:
+        if peer_caller(context, self.known) is None:
             context.abort(grpc.StatusCode.PERMISSION_DENIED, "only a configured neighbour may relay work")
         site, inner = request.site_id, request.request
         offer, effective, deadline_at = inference.admit(inner, site, context)
@@ -330,7 +316,7 @@ class PeeringService(rpc.PeeringServicer):
         context.set_trailing_metadata(((NODE_HEADER, self.inference.node_name), (CLASS_HEADER, granted.tier.value)))
 
     def Report(self, request: pb.ReportRequest, context: grpc.ServicerContext) -> pb.PeerReport:
-        if caller_peer(context, self.known) is None:
+        if peer_caller(context, self.known) is None:
             context.abort(grpc.StatusCode.PERMISSION_DENIED, "only a configured neighbour may read this node's load")
         inference = self.inference
         serving = [

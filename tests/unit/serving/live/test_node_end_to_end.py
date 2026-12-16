@@ -130,7 +130,7 @@ def test_a_certificate_from_another_authority_cannot_connect(stack, live_release
     address, recorder, _ = stack.node("node-a")
     rogue = tmp_path / "rogue"
     create_authority(rogue)
-    certificate, key = issue_device(rogue, "inst-1")
+    certificate, key = issue_device(rogue, "inst-1", "pc-1")
     channel = grpc.secure_channel(
         address,
         grpc.ssl_channel_credentials(

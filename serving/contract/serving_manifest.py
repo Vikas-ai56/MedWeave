@@ -1,9 +1,19 @@
-"""What a node serves: per model, the latest release and, during a handover, the previous one; and per
-hospital, the highest request class it may ask for and its weight in the fair share."""
+"""The serving manifest, the release registry every node follows: per model, the latest release and, during
+a handover, the previous one; per hospital, the highest request class it may ask for and its weight in the
+fair share; and the deny list, the device ids (SHA-256 of a PC's certificate) that may not call any node.
+`version` only grows: a node takes a manifest only if its version is higher than the one it has, so
+withdrawing a release or blocking a PC is a new version, never an older file. Design:
+docs/inference/06-release-lifecycle.md."""
 
-from typing import Self
+from typing import Annotated, Self
 
-from pydantic import AwareDatetime, HttpUrl, PositiveInt, model_validator
+from pydantic import (
+    AwareDatetime,
+    HttpUrl,
+    PositiveInt,
+    StringConstraints,
+    model_validator,
+)
 
 from serving.contract.base import FrozenModel
 from serving.contract.cards import Criticality, CutContract
@@ -37,10 +47,14 @@ class SiteRule(FrozenModel):
     weight: PositiveInt = 1
 
 
+DeviceId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+
+
 class ServingManifest(FrozenModel):
     version: PositiveInt
     models: tuple[ServedModel, ...]
     sites: tuple[SiteRule, ...] = ()
+    denied_devices: frozenset[DeviceId] = frozenset()
 
     @model_validator(mode="after")
     def validate_unique(self) -> Self:

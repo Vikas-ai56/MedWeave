@@ -106,7 +106,7 @@ Skip [`wire/inference_pb2.py`](../../serving/wire/inference_pb2.py): it is gener
 | [`formats.py`](../../serving/contract/formats.py) | The four file formats and each one's file suffix | `FileFormat`, `part_file_name` |
 | [`cards.py`](../../serving/contract/cards.py) | The cards that make up a release. Each part card names its file's format and SHA-256; the Backbone card also names its checkpoint's SHA-256. Cut tensors must be float32. Heads and Tails have a name, any number of inputs or outputs, and a Tail has optional labels per output | `CutContract`, `BackboneCard`, `HeadCard`, `TailCard`, `ReleaseManifest` |
 | [`parity.py`](../../serving/contract/parity.py) | `ParityCheck`: largest difference per `role/tensor`, top-label agreement per labelled output, served accuracy against true labels; passes at ≤ 1e-3 and 100%. `PairCheck` also holds the site's `training_accuracy` and passes only when served accuracy is at most 0.01 below it. `BackboneParityReport` holds one check; `PlugParityReport` one `PairCheck` per Head–Tail pair | `ParityCheck.passed`, `PairCheck.passed`, `PARITY_TOLERANCE`, `ACCURACY_TOLERANCE` |
-| [`serving_manifest.py`](../../serving/contract/serving_manifest.py) | Per model: the latest release and, during a switch-over, the previous one with its end time | `ServedModel`, `ServingManifest` |
+| [`serving_manifest.py`](../../serving/contract/serving_manifest.py) | The release registry nodes follow: per model the latest release and, during a switch-over, the previous one with its end time; per site the class ceiling and fair-share weight; `denied_devices`, the deny list of PC certificate SHA-256s; `version` only grows | `ServedModel`, `SiteRule`, `ServingManifest` |
 | [`ids.py`](../../serving/contract/ids.py) | SHA-256 of sorted-key JSON. A release id ignores the release's own id and its creation time | `contract_id`, `release_id` |
 | [`__init__.py`](../../serving/contract/__init__.py) | Public names; re-exports pydantic's `ValidationError` | `__all__` |
 
@@ -153,6 +153,26 @@ Skip [`wire/inference_pb2.py`](../../serving/wire/inference_pb2.py): it is gener
 |---|---|---|
 | [`assemble.py`](../../serving/release/assemble.py) | Reads only JSON. Refuses a missing, stale or failed Backbone parity report, cards made for another Backbone or contract, misfiled cards, a site without a Head or Tail, duplicate names, and a missing, stale or failed plug parity report | `assemble`, `check_backbone_parity`, `check_cards`, `check_parity` |
 | [`__main__.py`](../../serving/release/__main__.py) | `assemble` command; writes `release.json` | `main` |
+
+### The regional-node build: `serving/node/`, `serving/worker/`, `serving/client/`, `serving/pki/`, `serving/harness/`
+
+Built on `feature/inference-node` (DECISIONS 2026-12-16, "Serving runs on a regional node per region"). Rows
+marked **new** or **changed** were added for the MVP on 2026-12-16; the others describe that build as it is.
+
+| File | What it owns | Key names |
+|---|---|---|
+| [`node/service.py`](../../serving/node/service.py) | **changed:** the node's gRPC services; checks the caller (device certificate), the deny list, entitlement and sizes before any worker is called, schedules, places, checks the reply | `InferenceService`, `PeeringService` |
+| [`node/identity.py`](../../serving/node/identity.py) | **new:** who is calling, from the proved certificate only: unit `device` with one DNS name (the site) is a hospital PC, its SHA-256 the device id; unit `peer` is a neighbour. Nothing else passes as a hospital | `Caller`, `device_caller`, `peer_caller` |
+| [`node/catalog.py`](../../serving/node/catalog.py) | **changed:** the serving manifest read as "which releases may this site use now", site ceilings and weights, and `denied(device_id)`; one manifest snapshot per call | `Catalog`, `Offer` |
+| [`node/registry.py`](../../serving/node/registry.py) | **new:** follows the serving manifest file; a higher version replaces the catalog's while the node runs; an older or unreadable file keeps the last good one | `ManifestFollower` |
+| [`node/scheduler.py`](../../serving/node/scheduler.py) | Request classes, fair share, admission, retry-after | `Scheduler`, `Policy` |
+| [`node/backends.py`](../../serving/node/backends.py) | Where the Backbone work goes; `Placement` picks backends in order | `Backend`, `Placement`, `OwnWorkers` |
+| [`node/peering.py`](../../serving/node/peering.py), [`health.py`](../../serving/node/health.py) | Neighbours, their load reports, forwarding; whether own workers are worth trying | `Peers`, `Health` |
+| [`node/server.py`](../../serving/node/server.py), [`tls.py`](../../serving/node/tls.py), [`__main__.py`](../../serving/node/__main__.py) | **changed (`__main__`):** start the gRPC server with mutual TLS; the CLI also starts the manifest follower (`--manifest-interval`) | `start`, `Tls` |
+| [`pki/authority.py`](../../serving/pki/authority.py), [`__main__.py`](../../serving/pki/__main__.py) | **changed:** the inference CA; **one certificate per hospital PC** (`issue-device <authority> <site> <pc>`, CN the PC, DNS name the site, unit `device`), node and peer certificates | `create_authority`, `issue_device`, `issue_node`, `issue_peer` |
+| [`worker/app.py`](../../serving/worker/app.py), [`batching.py`](../../serving/worker/batching.py) | The Backbone worker over HTTP, one release; opt-in request grouping | `create_app`, `Batcher` |
+| [`client/client.py`](../../serving/client/client.py), [`durable.py`](../../serving/client/durable.py), [`store.py`](../../serving/client/store.py) | The PC client (Head, send cut tensors, Tail, ordered failover); the durable SQLite queue | `InferenceClient`, `DurableClient` |
+| [`harness/`](../../serving/harness/) | Real processes behind fault-injecting proxies, open-loop load, result tables | `python -m serving.harness` |
 
 ### Outside `serving/`
 

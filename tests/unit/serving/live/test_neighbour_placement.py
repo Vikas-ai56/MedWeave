@@ -169,8 +169,12 @@ def test_a_neighbour_that_is_down_is_skipped_and_the_next_one_answers(stack, liv
 
 
 def relay_stub(stack, certificate_holder, target, folder=None):
-    folder = folder or ("peers" if certificate_holder.startswith("node") else "devices")
-    certificate, key = stack.authority / folder / f"{certificate_holder}.crt", stack.authority / folder / f"{certificate_holder}.key"
+    if folder is None and not certificate_holder.startswith("node"):
+        hospital = stack.credentials(certificate_holder)
+        certificate, key = hospital.certificate, hospital.key
+    else:
+        folder = stack.authority / (folder or "peers")
+        certificate, key = folder / f"{certificate_holder}.crt", folder / f"{certificate_holder}.key"
     credentials = grpc.ssl_channel_credentials(
         root_certificates=(stack.authority / "ca.crt").read_bytes(),
         private_key=key.read_bytes(),
@@ -228,7 +232,23 @@ def test_a_neighbours_certificate_cannot_pass_as_a_hospital(stack, live_release)
     inner = make_request(client.release_id, to_bytes(client.plugs.head.run(image(live_release)), client.manifest.contract.inputs))
     with pytest.raises(grpc.RpcError) as refused:
         rpc.InferenceStub(grpc.secure_channel(nodes["node-a"].address, credentials)).Forward(inner, timeout=5)
-    assert refused.value.code() == grpc.StatusCode.PERMISSION_DENIED
+    assert refused.value.code() == grpc.StatusCode.UNAUTHENTICATED
+
+
+def test_a_peer_certificate_named_like_an_entitled_site_cannot_pass_as_that_hospital(stack, live_release):
+    nodes = stack.mesh(PAIR)
+    certificate, key = issue_peer(stack.authority, "inst-1")
+    credentials = grpc.ssl_channel_credentials(
+        root_certificates=(stack.authority / "ca.crt").read_bytes(),
+        private_key=key.read_bytes(),
+        certificate_chain=certificate.read_bytes(),
+    )
+    client = stack.client("inst-1", [])
+    inner = make_request(client.release_id, to_bytes(client.plugs.head.run(image(live_release)), client.manifest.contract.inputs))
+    with pytest.raises(grpc.RpcError) as refused:
+        rpc.InferenceStub(grpc.secure_channel(nodes["node-a"].address, credentials)).Forward(inner, timeout=5)
+    assert refused.value.code() == grpc.StatusCode.UNAUTHENTICATED
+    assert not nodes["node-a"].recorder.requests
 
 
 def test_a_node_takes_only_as_much_forwarded_work_as_it_allows(stack, live_release):
@@ -262,8 +282,8 @@ def test_forwarded_work_is_still_scheduled_under_the_hospitals_own_class_ceiling
 
 def test_a_hospital_certificate_that_carries_a_neighbours_name_is_still_refused(stack, live_release):
     nodes = stack.mesh(PAIR)
-    issue_device(stack.authority, "node-b")
-    stub = relay_stub(stack, "node-b", nodes["node-a"].address, folder="devices")
+    issue_device(stack.authority, "inst-1", "node-b")
+    stub = relay_stub(stack, "node-b", nodes["node-a"].address, folder="devices/inst-1")
     with pytest.raises(grpc.RpcError) as refused:
         stub.Relay(relay_request(stack, live_release), timeout=5)
     assert refused.value.code() == grpc.StatusCode.PERMISSION_DENIED

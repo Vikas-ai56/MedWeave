@@ -248,11 +248,11 @@ class Stack:
         self.servers.append(server)
         return f"127.0.0.1:{port}", recorder, server
 
-    def credentials(self, site: str) -> Credentials:
-        certificate = self.authority / "devices" / f"{site}.crt"
-        if not certificate.exists():
-            issue_device(self.authority, site)
-        return Credentials(self.authority / "ca.crt", certificate, self.authority / "devices" / f"{site}.key")
+    def credentials(self, site: str, device: str = "pc-1") -> Credentials:
+        folder = self.authority / "devices" / site
+        if not (folder / f"{device}.crt").exists():
+            issue_device(self.authority, site, device)
+        return Credentials(self.authority / "ca.crt", folder / f"{device}.crt", folder / f"{device}.key")
 
     def client(self, site: str, nodes: list[str]) -> InferenceClient:
         client = InferenceClient(

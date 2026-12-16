@@ -9,7 +9,9 @@ from serving.node.backends import (
 )
 from serving.node.catalog import Catalog, Offer
 from serving.node.health import Health
+from serving.node.identity import Caller, device_caller, peer_caller
 from serving.node.peering import Candidate, PeerRefused, Peers, PeerSpec, parse_peer
+from serving.node.registry import ManifestFollower
 from serving.node.scheduler import Busy, Cancelled, Expired, Load, Policy, Scheduler
 from serving.node.server import start
 from serving.node.service import (
@@ -31,6 +33,7 @@ __all__ = [
     "SERVED_BY_HEADER",
     "Backend",
     "Busy",
+    "Caller",
     "Cancelled",
     "Candidate",
     "Catalog",
@@ -39,6 +42,7 @@ __all__ = [
     "HttpBackend",
     "InferenceService",
     "Load",
+    "ManifestFollower",
     "Offer",
     "OwnWorkers",
     "PeerRefused",
@@ -50,6 +54,8 @@ __all__ = [
     "Scheduler",
     "Tls",
     "Unavailable",
+    "device_caller",
     "parse_peer",
+    "peer_caller",
     "start",
 ]

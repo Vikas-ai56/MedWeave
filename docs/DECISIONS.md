@@ -2256,3 +2256,28 @@ operator chooses the adapter; a wrong choice now fails the accuracy check instea
 training pipelines scaling PathCNN's input differently is a training-side inconsistency, reported to the
 training owners, not changed here. Releases `74b86bcac8d2` and `857253d61564` are superseded by
 `b6d5790d7a44`.
+
+## [2026-12-16] One certificate per hospital PC; the deny list and the registry are the serving manifest
+**Status:** Accepted (inference lead, 2026-12-16); built on `feature/inference-mvp`.
+**Decision:**
+- Every hospital PC has its own certificate from the inference authority: unit `device`, common name the
+  PC's name, exactly one DNS name, the hospital's site id. A node reads identity only from the certificate
+  the TLS handshake proved (`serving/node/identity.py`): the site from the DNS name, the device id from the
+  certificate's SHA-256. A certificate of any other unit (a node's, a neighbour's `peer`) is refused as
+  `UNAUTHENTICATED`, whatever its names.
+- The serving manifest carries `denied_devices`, device ids that no node serves (`PERMISSION_DENIED` before
+  entitlement, sizes or any worker).
+- The serving manifest is the release registry: each node follows its file and takes a manifest only if its
+  `version` is higher; an older, missing or unreadable file keeps the last good one. Publishing is writing a
+  new file and renaming it over the old.
+**Why:** one certificate per hospital meant one lost PC could be shut out only by shutting out the whole
+hospital. The node took the site from the common name alone, so a neighbour's peer certificate whose name
+matched an entitled site would have passed as that hospital (tested: it is now refused). Keeping releases,
+entitlements and the deny list in one versioned file gives one thing to publish, roll back and audit.
+**Rejected alternatives:** a separate deny-list source polled beside the manifest (two files that can
+disagree); certificate revocation lists (more PKI machinery than one list of ids); a registry service in the
+control log (not needed for the MVP).
+**Risks / edge cases found:** a forwarded request reaches a neighbour with the site id only, so the deny list
+is enforced by the node the hospital called; every node must follow the same manifest. The CA key is still
+unencrypted and lasts 10 years, against the 2026-12-05 certificate defaults (5 years, encrypted); not
+changed yet.

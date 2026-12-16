@@ -3,6 +3,12 @@
 **Status:** SPEC, not built · Grounded at `970e971` · Security-sensitive: yes (decides what is served) ·
 Gated by proposal item 5 · Depends on: 03.
 
+> **Partly built in the regional-node build (2026-12-16, `feature/inference-mvp`).** The serving manifest is
+> the release registry: each node follows its file (`serving/node/registry.py`) and takes a manifest only
+> when its `version` is higher; an older, missing or unreadable file keeps the last good one. Publishing is
+> writing a new file and renaming it over the old. Not built: the `publish` / `withdraw` / `status` tool,
+> the smoke check through a deployed worker, and SSM as the source.
+
 ## Goal
 
 Serve the latest stable release of each model, switch to a new one without breaking PCs that have not
