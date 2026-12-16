@@ -25,6 +25,7 @@ from coordinator.control.etcd_slots import EtcdSlotLedger
 from coordinator.control.etcd_store import EtcdControlStore
 from coordinator.control.etcd_tls import EtcdTLS
 from coordinator.session.driver import SessionDriver
+from coordinator.session.concurrent import NoQuorumError
 from coordinator.session.round import run_round
 from coordinator.transport.tls import SiteTLS
 
@@ -65,7 +66,15 @@ def main(argv: list[str] | None = None) -> int:
     report("manifest", adapter=driver.manifest.adapter, adapter_version=driver.manifest.adapter_version, manifest_id=driver.manifest.manifest_id,
            genesis=asdict(store.head(deployment.run_id).artifact))  # fmt: skip
     ledger = EtcdSlotLedger(host.etcd_endpoint, deployment.namespace, tls=etcd_tls)
-    run_round(driver, ledger, report, slot_ttl=deployment.slot_ttl)
+    for round_number in range(1, deployment.rounds + 1):
+        try:
+            outcome = run_round(driver, ledger, report, round_number=round_number, slot_ttl=deployment.slot_ttl)
+        except NoQuorumError as error:
+            report("paused", round=round_number, reason=str(error))
+            return 2
+        if outcome.version is None:
+            report("paused", round=round_number, reason=outcome.detail or outcome.closure)
+            break
     head = store.head(deployment.run_id)
     report("head", version=head.version, artifact=asdict(head.artifact), consumed=list(head.consumed))
     if audit is not None:

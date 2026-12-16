@@ -61,6 +61,7 @@ from coordinator.engine.manifest import (
 )
 from coordinator.engine.turn import RunSettings
 from coordinator.policy.spec import SEQUENTIAL
+from coordinator.scheduling.adaptive import AdaptiveScheduler
 from coordinator.scheduling.schedule import (
     SchedulingError,
     Turn,
@@ -178,6 +179,7 @@ class SessionDriver:
     trace: list[TraceEvent] = field(default_factory=list)
     away: set[str] = field(default_factory=set)
     blocked: set[str] = field(default_factory=set)  # may provide compute, never own work (C6 reconciliation)
+    scheduler: AdaptiveScheduler = field(default_factory=AdaptiveScheduler)
 
     @property
     def run_id(self) -> str:

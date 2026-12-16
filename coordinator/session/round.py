@@ -12,7 +12,7 @@ from dataclasses import asdict
 
 from coordinator.control.records import WindowRecord
 from coordinator.control.slots import SlotLedger
-from coordinator.session.aggregation import SyncBackboneFedAvg, WindowOutcome
+from coordinator.session.aggregation import SyncBackboneFedAvg, WindowOutcome, sync_policy
 from coordinator.session.concurrent import round_assignments, run_concurrently
 from coordinator.session.driver import SessionDriver
 
@@ -30,16 +30,25 @@ def run_round(
     poll: float = 0.2,
 ) -> WindowOutcome:
     withheld = frozenset(withhold)
-    assignments = round_assignments(driver, round_number)
+    policy = sync_policy(driver)
+    assignments = round_assignments(driver, round_number, ledger, policy.floor, report)
 
     def frozen(record: WindowRecord) -> None:
         report("frozen", window=asdict(record))
         if on_frozen is not None:
             on_frozen(record)
 
-    window = SyncBackboneFedAvg.open(driver, assignments, on_frozen=frozen)
-    report("window-opened", window=asdict(window.record), remaining=window.remaining)
-    attempts = run_concurrently(driver, ledger, assignments, ttl=slot_ttl)
+    opened: dict[str, SyncBackboneFedAvg] = {}
+
+    def open_window() -> None:
+        window = SyncBackboneFedAvg.open(driver, assignments, on_frozen=frozen)
+        opened["window"] = window
+        report("window-opened", window=asdict(window.record), remaining=window.remaining)
+
+    # Reserving every chosen owner/provider role and recording its attempt must
+    # succeed before the store pins this cohort and starts the deadline.
+    attempts = run_concurrently(driver, ledger, assignments, ttl=slot_ttl, on_assigned=open_window)
+    window = opened["window"]
     report("trained", attempts=[
         {
             "contribution": a.assignment.contribution_id, "owner": a.assignment.owner_id, "provider": a.assignment.provider_id,
@@ -56,6 +65,15 @@ def run_round(
         report("offered", contribution=attempt.assignment.contribution_id, verdict=str(offered.verdict), reason=offered.reason)
     while (outcome := window.close_if_due()) is None:
         time.sleep(poll)
+    included = set(outcome.included)
+    for attempt in attempts:
+        driver.scheduler.observe(
+            attempt.assignment.owner_id,
+            attempt.assignment.provider_id,
+            attempt.elapsed_seconds,
+            attempt.completed,
+            progressed=attempt.assignment.contribution_id in included,
+        )
     report("outcome", state=str(outcome.state), closure=outcome.closure, included=list(outcome.included), excluded=list(outcome.excluded),
            version=None if outcome.version is None else outcome.version.version, weights=outcome.weights, detail=outcome.detail)  # fmt: skip
     report("settled", settled={site: hospital.reconcile(driver.control) for site, hospital in driver.hospitals.items()})
