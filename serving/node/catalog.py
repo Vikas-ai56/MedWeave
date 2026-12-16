@@ -47,14 +47,24 @@ class Catalog:
             raise ValueError("a serving manifest or manifest source is required")
         if poll_seconds <= 0:
             raise ValueError("manifest poll interval must be positive")
-        self.manifest = manifest if manifest is not None else source.load()
+        self._manifest = manifest if manifest is not None else source.load()
         self.now = now
         self.source = source
         self.poll_seconds = poll_seconds
         self.clock = clock
         self.last_poll = clock()
         self.refresh_lock = threading.Lock()
-        self._offers, self._by_release = self._index(self.manifest)
+        self._offers, self._by_release = self._index(self._manifest)
+
+    @property
+    def manifest(self) -> ServingManifest:
+        return self._manifest
+
+    @manifest.setter
+    def manifest(self, value: ServingManifest) -> None:
+        offers, by_release = self._index(value)
+        self._manifest = value
+        self._offers, self._by_release = offers, by_release
 
     @staticmethod
     def _index(manifest: ServingManifest) -> tuple[tuple[Offer, ...], dict[str, Offer]]:

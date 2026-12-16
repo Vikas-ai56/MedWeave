@@ -1,7 +1,7 @@
 """Start a node: a gRPC server that requires a device certificate issued by the inference authority.
 
-Every waiting request holds one server thread, so the thread pool is sized to the scheduler's running plus
-queued requests, and calls beyond that are refused at once with `RESOURCE_EXHAUSTED`.
+Every waiting request holds one server thread; excess load is shed by the scheduler after identifying the
+caller, rather than by a site-blind transport cap.
 
 The server ends mutual TLS itself, so the identity it reads is the one the handshake proved; it trusts no
 header set by anything in front of it. Only certificates signed by the inference authority are accepted.
@@ -41,9 +41,8 @@ def start(
     if peers is not None:
         threads += 2 * peers.max_in_flight  # forwards out and relays in each hold a thread outside the scheduler
     server = grpc.server(
-        futures.ThreadPoolExecutor(max_workers=threads, thread_name_prefix=f"node-{node_name}"),
+        futures.ThreadPoolExecutor(max_workers=max(threads, 32), thread_name_prefix=f"node-{node_name}"),
         options=[("grpc.max_receive_message_length", MAX_MESSAGE_BYTES), ("grpc.so_reuseport", 0)],
-        maximum_concurrent_rpcs=threads,
     )
     inference = InferenceService(node_name, catalog, placement, scheduler, peers, health, foreign_limit, deny_list)
     rpc.add_InferenceServicer_to_server(inference, server)

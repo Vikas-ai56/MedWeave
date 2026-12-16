@@ -67,11 +67,7 @@ class HttpBackend:
                     timeout=remaining,
                 )
             except httpx.HTTPError as error:
-                if deadline - time.monotonic() <= WORKER_RESERVE:
-                    raise Unavailable(f"worker unreachable: {type(error).__name__}") from error
-                time.sleep(min(delay, max(0.0, deadline - time.monotonic() - WORKER_RESERVE)))
-                delay = min(delay * 2, 0.2)
-                continue
+                raise Unavailable(f"worker unreachable: {type(error).__name__}") from error
             if response.status_code in (429, 503):
                 if deadline - time.monotonic() <= WORKER_RESERVE:
                     raise Unavailable(f"worker answered {response.status_code} through the deadline margin")
