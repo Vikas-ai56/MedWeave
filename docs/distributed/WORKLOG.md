@@ -2647,3 +2647,30 @@ SHA-256 read-back of all 57 entries listed in its manifest. Archive SHA-256
 `9e10ccc7be63d71ba2cd9244f41274a5d2ba8f01e8267b0a66b0b82eaed405f0`.
 It contains historic logs and evidence, no training shards or checkpoints. Keep it private.
 Next, verify the combined tree and keep the Observatory scheduler revision reachable.
+
+## 2026-12-16 — Integration checks and Observatory pin (D3)
+
+The reporting merge `60cb7cf` joined training in `803d28b`. The only conflict was DECISIONS.
+Both versions' nonblank lines were verified in order. The inference candidate `71b5d05` preserves
+`66532ec` and scheduler `6cf2b07`. Three additional commits at `7f43244` remain a separate track.
+
+Windows results under `.medweave_local/logs/` from the project environment:
+
+- Inference initially failed collection with two test modules called `test_store.py`. After the
+  rename the first live run had 13 failures and a teardown error (`node16-run.log`).
+  With the portability fixes, serving passed 288 with 8 skips (`node-serving16.log`).
+  The default inference suite passed 1,057 with 116 skips (`node-default16.log`).
+- Combined checkout of reporting, training and inference before D3, verified against the proposed
+  merge outside docs, with live etcd. 1,225 passed, 12 skipped in 539.23 s (`integrated16.log`).
+  Skips were four OpenTofu tests (passed in the D2 run), six GPU tests and two POSIX mode checks.
+- D3 reproduced the missing-commit hint pointing to a branch slated for removal. The new test
+  failed before the fix, then all six Observatory tests and Ruff passed. Default suite on the
+  training and reporting merge after D3 passed 922 with 120 skips (`training-merged16.log`,
+  without etcd, OpenTofu or GPU runtimes).
+- Production web build passed. The initial restricted browser run could not launch Git Bash for
+  certificate setup. With normal local access, the state endpoint returned 200. The Serve screen
+  identified `6cf2b07`, processed 16 urgent, 42 routine and 90 batch requests, and capped both
+  urgent requests from D at routine. The workload simulates model service time.
+
+Next, confirm both integration tips are reachable from main before retiring their refs.
+For the AWS evidence follow-up see PROGRESS.

@@ -69,7 +69,7 @@ PROPERTIES = [
      "items": "T3.7"},
     {"property": "Load balancing", "status": "Partial", "evidence": "A lost provider's work is reassigned and still matches the reference. No load-aware placement.",
      "items": "T4.2"},
-    {"property": "Priority", "status": "Built", "evidence": "Urgent, routine and batch serving with per-hospital ceilings, on feature/inference-node.",
+    {"property": "Priority", "status": "Built", "evidence": "Urgent, routine and batch serving with per-hospital ceilings at commit 6cf2b07.",
      "items": "serving/node/scheduler.py @ 6cf2b07"},
     {"property": "Scale out", "status": "Pending", "evidence": "The 1 vs 2 vs 4 owner benchmark has not been run.", "items": "G5"},
     {"property": "Scale up", "status": "Pending", "evidence": "The CPU and thread-count benchmark has not been run.", "items": "G5"},

@@ -98,7 +98,7 @@ export default function Serve({ index, go }) {
               16 urgent, 42 routine and 90 batch requests from four hospitals over about four seconds.
             </span>
           </div>
-          {info.data?.available === false && <div className="error">The serving branch is not fetched here. Run: {info.data.hint}</div>}
+          {info.data?.available === false && <div className="error">Fetch the missing scheduler commit with <code>{info.data.hint}</code></div>}
           {error && <div className="error">{error}</div>}
           <div className="hr" />
           <div className="grid2">
@@ -123,9 +123,8 @@ export default function Serve({ index, go }) {
       }
       source={
         <>
-          Source: the inference node's scheduler from <code>{info.data?.branch?.replace("origin/", "") || "feature/inference-node"}</code> at commit{" "}
-          {info.data?.commit || "6cf2b07"}, loaded unchanged and run live here (not merged into this branch yet). Each granted request
-          sleeps {shown?.service_ms ?? 40} ms in place of running the model, so these waits measure the queue, not the model.
+          This screen runs the inference scheduler from commit <code>{info.data?.commit || "6cf2b07"}</code>.
+          Each request waits {shown?.service_ms ?? 40} ms to simulate model execution. The chart measures queueing time.
         </>
       }
     >

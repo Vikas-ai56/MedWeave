@@ -1,9 +1,8 @@
 """The serving screen: the inference node's scheduler under a mixed load, measured.
 
-The scheduler lives on the `feature/inference-node` branch, not on this one. Rather than copy it, this module
-reads `serving/node/scheduler.py` and the `serving/contract` package it imports from that branch's commit
-(`git show`), unchanged, into `.medweave_local/observatory/serving-<rev>/`, and imports them from there. The
-`serving.node` package itself is not imported (its server pulls in the model runtimes); only the scheduler.
+The demo reads the pinned scheduler and contract files directly from Git history into
+`.medweave_local/observatory/serving-<rev>/`. The original branch name records provenance only.
+The node package would pull in the model runtimes, so only its scheduler is loaded.
 
 The load: four hospitals send urgent, routine and batch requests at once to a node with two slots. Each
 granted request sleeps for SERVICE seconds in place of running the model, so the waits measure the
@@ -58,7 +57,7 @@ def available() -> dict:
         _git("cat-file", "-e", f"{PINNED}^{{commit}}")
         return {"available": True, "commit": PINNED[:7], "branch": BRANCH}
     except subprocess.CalledProcessError:
-        return {"available": False, "commit": PINNED[:7], "branch": BRANCH, "hint": f"git fetch origin {BRANCH.split('/', 1)[1]}"}
+        return {"available": False, "commit": PINNED[:7], "branch": BRANCH, "hint": f"git fetch origin {PINNED}"}
 
 
 def workload() -> list[tuple[float, str, str]]:

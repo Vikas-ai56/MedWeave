@@ -23,6 +23,7 @@ Requirements:
 
 - the project venv (system Python has the wrong protobuf for the generated stubs);
 - etcd 3.6.17: `MEDWEAVE_ETCD_BIN`, else the bundled copy under `.medweave_local/c1/etcd/`, else `etcd` on `PATH`;
+- Git history containing `6cf2b07` for Serve. In a shallow checkout, use the fetch command shown by the screen.
 - Node 20+ only to build the page (`observatory/web`, `npm install` then `npm run build`).
 
 Data: if the real PathMNIST partitions exist under `.medweave_local/t21-data/pathmnist/partition-seed0/`,
@@ -43,7 +44,7 @@ Each live scenario gets its own etcd namespace, so runs never see each other.
 | 4 Faults | live | the production `FaultInjector` on a real turn; the fingerprints are compared with the same turn run with no fault. |
 | 5 Publish | live | `overlap_run` from the four-process harness: hospital processes, the coordinator's report, the artifact regions, a same-work reference. |
 | 6 Recover | live | a coordinator stopped at the lock point and killed; hospital A takes over through etcd and finishes from the records. Seven checks, each from etcd or the checkpoints. |
-| 7 Serve | live | the inference node's scheduler from `feature/inference-node @ 6cf2b07`, extracted with `git show` and run unchanged. Model time is a 40 ms sleep, so the numbers measure the queue. |
+| 7 Serve | live | the inference scheduler pinned to `6cf2b07`, extracted with `git show` and run unchanged. Model time is a 40 ms sleep, so the numbers measure the queue. |
 | 8 Evidence | recorded | `recorded.py`: each headline number with the commit and date it was measured at, plus a block for whatever ran during this session. |
 
 ## Layout

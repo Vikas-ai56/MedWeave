@@ -2482,3 +2482,12 @@ PathCNN matched PyTorch within 6e-6 in every format, 100% same top label. Findin
 - The code, written against TensorRT 10's interface, ran unchanged on 11.4.
 - The local Modal client on the development Mac was disconnected mid-run three times, which cancels an
   attached run; detached runs that print their report to Modal's logs completed.
+
+## [2026-12-16] Recover the Observatory scheduler by commit
+
+**Decision:** Fetch the exact scheduler revision when a checkout lacks it.
+**Why:** The source branch can disappear after integration. The demonstration measures one
+specific scheduler revision.
+**Rejected alternatives:** Reading the current scheduler would silently change the workload.
+**Risks / edge cases found:** A shallow checkout may lack the object even after a merge.
+The missing-object test checks the full commit ID in the recovery command.
