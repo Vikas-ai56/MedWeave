@@ -2689,3 +2689,122 @@ and Ruff passed locally. The full default suite passed 922 with 120 skips in 219
 single Linux failure. One of six requests from a second site was refused during a 300-request
 burst. The test recorded only the refusal count. Eight Windows trials with fresh fixtures passed
 (`.medweave_local/logs/pr5-fresh16.log`). This observation remains relevant to the load campaign.
+
+## 2026-12-16 — Four-region AWS run `g3-1216` (D6, T5.5)
+
+The stage was a new `full-4r` OpenTofu workspace in account `296368270626`, operated by the `medweave`
+profile:
+
+| Site | Region | Instance |
+|---|---|---|
+| inst-1 | Mumbai | c7i.xlarge |
+| inst-2 | Singapore | c7i.xlarge |
+| inst-3 | Tokyo | c7i.xlarge |
+| inst-4 | Sydney | c7i.xlarge |
+| witness | Seoul | t3.small |
+
+- **Preflight:** P1 ran with no problems: zones pinned by ID, verified Ubuntu 24.04 AMIs, and 12 vCPUs
+  of headroom per region.
+- **Plan and apply:** the saved plan had 128 resources to add (sha256 `64e0cc4d…6eda`). It created five
+  VPCs, 10 peering links, five instances, eight S3 buckets with KMS and a $25 budget. Apply finished
+  around 17:27Z.
+- **Cutoffs:** the teardown watchdog was armed before apply, with a 21:25Z deadline. Each host also
+  had an on-host power-off deadline.
+- **Code on the hosts:** training code was deployed at `bf715de`, an archive with sha256
+  `31375674…`. Only the evidence script `aws_run/host.py` was replaced later, at `3e55c86`.
+- **Local records:** raw outputs are in `.medweave_local/aws/g3-1216/`: `records/`, `summary-*.json`,
+  `wan.json`, `ssm.jsonl` and the apply and destroy logs.
+
+**Boot.**
+- A five-voter etcd 3.6.17 cluster with mutual TLS (heartbeat 250 ms, election 2500 ms). All five
+  were healthy, with the members listed at their private addresses.
+- One bundle per host. inst-1's bundle held only its own certificate and key, shard, etcd pair and
+  validation/test file. The witness bundle held only the etcd CA and its member pair.
+
+**WAN (P5).** 50 ICMP echoes each way on every link, 0% loss. Average RTT in ms, row = sender:
+
+| From | inst-1 | inst-2 | inst-3 | inst-4 | witness |
+|---|---|---|---|---|---|
+| inst-1 | – | 82.6 | 155.8 | 154.9 | 128.0 |
+| inst-2 | 60.0 | – | 77.1 | 93.3 | 66.7 |
+| inst-3 | 154.6 | 68.2 | – | 103.3 | 33.0 |
+| inst-4 | 173.7 | 93.1 | 102.7 | – | 142.2 |
+| witness | 128.8 | 64.7 | 31.5 | 142.7 | – |
+
+**Run 1, `g3-parity`: one full-epoch round.**
+- **Setup:** leader candidate inst-3. Ring placement: inst-1→2, 2→3, 3→4, 4→1. 351 batches of 64 per
+  owner, 702 provider steps each.
+- **Outcome:** v1 published and complete, weights 0.25 each.
+- **Overlap:** proven lower bound 66.75 s (point estimate 66.91 s). The calibration bounds were all
+  ≤ 68.7 ms; drift was under 0.25 ms.
+- **Owner epoch time across regions:** inst-1 66.9 s, inst-2 79.9 s, inst-3 108.3 s, inst-4 138.7 s.
+  The same work run alone in-process on the same host took 12.3, 11.6, 11.8 and 15.4 s.
+- **Same-work parity:**
+  - Each host recomputed its own assignment in-process.
+  - Private state (Head and Tail) was identical on every host, compared there.
+  - The four Backbone updates, merged by the operator, are identical to published v1: maximum
+    absolute difference 0.0.
+- **Counts:** 22,464 samples per owner; every cursor at 351. etcd held 24 keys, the largest
+  1,400 bytes.
+- **Refusals:** etcd without TLS → UNAVAILABLE; a split-step certificate used against etcd →
+  UNAVAILABLE; `provide` without the live leadership → PERMISSION_DENIED.
+- **Isolation:** each hospital's `open` audit shows 12 files, none belonging to another hospital.
+
+**Run 2, `g3-train`: five rounds** (17:54:29Z–18:08:39Z, cosine learning rate).
+- **Outcome:** every round published and complete, with four contributions. Cursors 1,755 each;
+  etcd 88 keys, largest 1,399 bytes. The same three refusals. Audits show 16 files per hospital, none
+  foreign.
+- **Overlap lower bounds (all proven):** 67.69, 68.19, 67.82, 70.12 and 83.24 s.
+- **Adaptive placement:**
+
+  | Round | Placement (owner→provider) | Slowest owner |
+  |---|---|---|
+  | r1 | ring | 136.8 s |
+  | r2 | 1→2, 2→4, 3→1, 4→3 | — |
+  | r3–r5 | 1→2, 2→1, 3→4, 4→3 | 103.6–110.1 s |
+
+- **Test accuracy:** the official 7,180-image PathMNIST test split, evaluated on each host with its own
+  private parts and the published Backbone.
+
+  | Site | r1 | r2 | r3 | r4 | r5 |
+  |---|---|---|---|---|---|
+  | inst-1 | .6223 | .6599 | .7545 | .8297 | .8334 |
+  | inst-2 | .6054 | .7486 | .7903 | .8220 | .8325 |
+  | inst-3 | .6212 | .7492 | .7909 | .8124 | .8292 |
+  | inst-4 | .6089 | .7448 | .8001 | .8238 | .8343 |
+
+**v1 differs between the runs.** The two runs had the same genesis Backbone, checked by fingerprint.
+Their v1s differ because the cosine schedule advances once per task across `rounds × hospitals`
+tasks, and round 1's four owners got these rates:
+- `g3-parity`: 0.001, 0.001, 0.00075, 0.00025 (from inst-3's report);
+- `g3-train`: 0.001, 0.001, 0.000993, 0.000973.
+
+Recorded in DECISIONS as a proposal, not changed.
+
+**Fixes made during the run** (each with a test or a local check before the host update):
+- the watchdog did not arm on Windows (`99e2590`, failing test first);
+- dash under SSM;
+- `base_version` given as a string;
+- the checkpoint optimizer (AdamW versus SGD).
+
+The evaluation path was checked locally on the T5.5 checkpoint: 0.1748 accuracy on 7,180 images.
+
+**Teardown (E9).**
+- `tofu destroy` removed 128 resources, finishing at 18:20Z.
+- `aws_inventory` over the five regions exited 0: nothing remains, and four KMS keys are
+  `PendingDeletion`.
+- The watchdog (pid 230924) was stopped after that check.
+
+**Cost (estimate).** About 55 minutes of compute:
+- on-demand prices from the Pricing API: c7i.xlarge $0.1785 (Mumbai), $0.2058 (Singapore), $0.2247
+  (Tokyo) and $0.2331 (Sydney) per hour; t3.small $0.026 per hour;
+- compute about $0.85, plus five public IPv4 addresses and small volumes.
+
+Inter-region transfer was not metered by the run. The account's Cost Explorer figure follows in about
+24 h.
+
+**Not covered by this run:**
+- the smoke's byte, step-latency and channel-setup measurements (E4–E6) and the two-region
+  no-publication refusal (E7);
+- a second adapter on AWS (T5.4 covered it locally);
+- coordinator death with voter loss.
