@@ -163,7 +163,7 @@ def reference(deployment: Deployment, host: Host, plan: dict[str, Any], out: Pat
     """
     assignment = Assignment.from_dict(plan["assignment"])
     settings = deployment.settings()
-    parent = read_backbone(region_object(host, deployment.run_id, plan["parent_object"]), deployment.run_id, assignment.base_version)
+    parent = read_backbone(region_object(host, deployment.run_id, plan["parent_object"]), deployment.run_id, int(assignment.base_version))
     scratch = host.path("reference")
     site = Site(assignment.owner_id, scratch, host.path("data"))
     torch.set_num_threads(host.threads)

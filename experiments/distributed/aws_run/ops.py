@@ -138,6 +138,14 @@ def prepare(nodes: dict[str, dict[str, Any]], work: Path, revision: str, data_di
     return record
 
 
+def as_bash(script: str) -> str:
+    """AWS-RunShellScript runs `sh` (dash on Ubuntu, no `pipefail`): hand the script to bash unexpanded."""
+    if "\nMEDWEAVE_SCRIPT\n" in f"\n{script}\n":
+        raise ValueError("the script contains the heredoc delimiter")
+    # Written to a file first: bash reading the script from stdin would let a step that reads stdin eat the rest.
+    return f"f=$(mktemp)\ncat > \"$f\" <<'MEDWEAVE_SCRIPT'\n{script}\nMEDWEAVE_SCRIPT\nbash \"$f\"; code=$?\nrm -f \"$f\"\nexit $code"
+
+
 class Fleet:
     """SSM commands to the run's hosts, several at once, each waited for."""
 
@@ -148,7 +156,7 @@ class Fleet:
     def run_one(self, site: str, script: str, timeout: int = 1800) -> dict[str, Any]:
         client, node = self.clients[site], self.nodes[site]
         command = client.send_command(InstanceIds=[node["instance_id"]], DocumentName="AWS-RunShellScript",
-                                      Parameters={"commands": [script], "executionTimeout": [str(timeout)]},
+                                      Parameters={"commands": [as_bash(script)], "executionTimeout": [str(timeout)]},
                                       Comment=f"medweave g3 {site}"[:100])["Command"]["CommandId"]  # fmt: skip
         started = time.monotonic()
         while True:
