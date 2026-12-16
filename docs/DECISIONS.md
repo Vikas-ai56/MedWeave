@@ -1,5 +1,16 @@
 # Decisions
 
+## [2026-12-16] Make local inference faults reproducible on Windows
+
+**Decision:** Terminate workers with the subprocess API. Bound local proxy connection setup to
+200 ms, disable buffering of small TCP writes and use one intra-op thread per CPU ONNX session.
+**Why:** A refused loopback connection took 2.04 s on Windows. A thread pool per model part
+also competed with concurrent requests. Both interfered with the failover timing tests.
+**Rejected alternatives:** Increasing the request deadlines or relaxing the forwarding checks
+would change what those tests demonstrate.
+**Risks / edge cases found:** Remeasure throughput when comparing against older builds.
+Process suspension still needs POSIX signals. Windows permissions need separate ACL verification.
+
 ## [2026-11-12] PathMNIST from the pinned Zenodo file, not the `medmnist` package
 **Decision:** Download `pathmnist.npz` from Zenodo record 10519652 and verify MD5
 `a8b06965200029087d5bd730944a56c1` (both from medmnist 3.0.2 metadata); read it with NumPy.

@@ -20,10 +20,15 @@ EXPORTERS = {
 }
 
 
-def export_part(file_format: FileFormat, module: nn.Module, inputs: TensorSpecs, outputs: TensorSpecs) -> bytes:
+def export_part(
+    file_format: FileFormat, module: nn.Module, inputs: TensorSpecs, outputs: TensorSpecs, max_batch: int = 1
+) -> bytes:
+    if max_batch > 1 and file_format != FileFormat.ONNX:
+        raise ImporterError(f"only ONNX parts can run several requests at once, not {file_format}")
     module_name, function_name = EXPORTERS[file_format].split(":")
     try:
         exporter = importlib.import_module(module_name)
     except ModuleNotFoundError as error:
         raise ImporterError(f"exporting {file_format} parts needs {error.name!r}, which is not installed here") from error
-    return getattr(exporter, function_name)(module, inputs, outputs)
+    export = getattr(exporter, function_name)
+    return export(module, inputs, outputs, max_batch) if max_batch > 1 else export(module, inputs, outputs)

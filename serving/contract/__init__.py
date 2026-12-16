@@ -11,6 +11,7 @@ from serving.contract.cards import (
     ReleaseManifest,
     TailCard,
 )
+from serving.contract.classes import RANK, RequestClass, lowest, model_ceiling
 from serving.contract.formats import FileFormat, part_file_name
 from serving.contract.ids import contract_id, release_id
 from serving.contract.parity import (
@@ -24,11 +25,13 @@ from serving.contract.serving_manifest import (
     ServedModel,
     ServedRelease,
     ServingManifest,
+    SiteRule,
 )
 from serving.contract.tensors import DType, TensorSpec, TensorSpecs
 
 __all__ = [
     "PARITY_TOLERANCE",
+    "RANK",
     "BackboneCard",
     "BackboneParityReport",
     "Criticality",
@@ -41,14 +44,18 @@ __all__ = [
     "ParityCheck",
     "PlugParityReport",
     "ReleaseManifest",
+    "RequestClass",
     "ServedModel",
     "ServedRelease",
     "ServingManifest",
+    "SiteRule",
     "TailCard",
     "TensorSpec",
     "TensorSpecs",
     "ValidationError",
     "contract_id",
+    "lowest",
+    "model_ceiling",
     "part_file_name",
     "release_id",
 ]

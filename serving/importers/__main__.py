@@ -21,6 +21,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
         command.add_argument("--checkpoint", type=Path, required=True)
         command.add_argument("--release", type=Path, required=True)
     backbone.add_argument("--model", required=True)
+    backbone.add_argument("--max-batch", type=int, default=1, help="most requests the Backbone file runs at once (ONNX only)")
     plugs.add_argument("--site", required=True)
     plugs.add_argument("--backbone-checkpoint", type=Path, required=True)
     plugs.add_argument("--data", type=Path, required=True)
@@ -33,7 +34,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     file_format = FileFormat(args.format)
     if args.command == "import-backbone":
         report = import_backbone(
-            adapter, file_format=file_format, model_name=args.model, checkpoint=args.checkpoint, release=args.release
+            adapter,
+            file_format=file_format,
+            model_name=args.model,
+            checkpoint=args.checkpoint,
+            release=args.release,
+            max_batch=args.max_batch,
         )
         print(f"Backbone {report.backbone_sha256[:12]} ({file_format}): {summary(report.check)}")
     else:

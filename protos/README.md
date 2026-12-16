@@ -3,7 +3,7 @@
 | Contract | Proto | Generated Python | Status |
 |---|---|---|---|
 | Split step, `medweave.splitstep.v1` | `coordinator/transport/split_step.proto` | `coordinator/transport/split_step_pb2{,_grpc}.py`, `.pyi` | proposed with SPEC phase 4 item 3 (T0.5); served by `coordinator/transport/server.py` (T3.2) over per-site mutual TLS (T3.4) |
-| Inference, `medweave.inference.v1` | `serving/wire/inference.proto` | `serving/wire/inference_pb2.py` (slice 03 adds `_grpc`) | inference slice 01 (`docs/inference/01-contracts-and-wire.md`); proposed with the inference track |
+| Inference, `medweave.inference.v1` | `serving/wire/inference.proto` | `serving/wire/inference_pb2.py`, `serving/wire/inference_pb2_grpc.py` | inference slice 01 (`docs/inference/01-contracts-and-wire.md`); proposed with the inference track |
 
 The proto path mirrors the Python package so the generated modules import each other as
 `coordinator.transport.split_step_pb2`.
@@ -16,7 +16,7 @@ protobuf 6, which flwr 1.43 requires. Runtime pins `grpcio==1.85.4` and `protobu
 
 ```
 python -m grpc_tools.protoc -Iprotos --python_out=. --pyi_out=. --grpc_python_out=. protos/coordinator/transport/split_step.proto
-python -m grpc_tools.protoc -Iprotos --python_out=. protos/serving/wire/inference.proto
+python -m grpc_tools.protoc -Iprotos --python_out=. --grpc_python_out=. protos/serving/wire/inference.proto
 ```
 
 Commit the proto and the three generated files together. `tests/unit/transport` and

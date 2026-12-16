@@ -2,7 +2,8 @@
 adapter, what is format-specific from the exporter and the runner.
 
 `import_backbone` (MedWeave, on the machine that will serve the Backbone) exports the Backbone, checks it
-against PyTorch on fixed random cut tensors, and writes `backbone<suffix>`, `backbone.json`,
+against PyTorch on fixed random cut tensors (and, when it is made to run several requests at once, checks
+a full batch row by row against one-at-a-time PyTorch answers), and writes `backbone<suffix>`, `backbone.json`,
 `contract.json` and `backbone-parity.json` into the release folder. `import_plugs` (each hospital, on its
 own files) refuses any Backbone checkpoint other than the one the Backbone card records, writes every Head
 and Tail of one site under `plugs/<site>/heads/` and `plugs/<site>/tails/` as `<name><suffix>` plus a
@@ -32,25 +33,38 @@ from serving.contract import (
 )
 from serving.importers.adapter import Adapter, ImporterError, TorchHead, TorchTail
 from serving.importers.exporters import export_part
-from serving.importers.parity import Stage, compare, cut_samples
+from serving.importers.parity import Stage, batch_differences, compare, cut_samples
 
 
 def import_backbone(
-    adapter: Adapter, *, file_format: FileFormat, model_name: str, checkpoint: Path, release: Path
+    adapter: Adapter,
+    *,
+    file_format: FileFormat,
+    model_name: str,
+    checkpoint: Path,
+    release: Path,
+    max_batch: int = 1,
 ) -> BackboneParityReport:
     contract = adapter.contract
     module = adapter.load_backbone(checkpoint)
-    data = export_part(file_format, module, contract.inputs, contract.outputs)
+    data = export_part(file_format, module, contract.inputs, contract.outputs, max_batch)
     card = BackboneCard(
         model_name=model_name,
         contract_id=contract_id(contract),
         file_format=file_format,
         file_sha256=bytes_sha256(data),
         checkpoint_sha256=file_sha256(checkpoint),
+        max_batch=max_batch,
     )
     reference = TorchRunner(module, contract.inputs, contract.outputs)
-    stage = Stage(role="backbone", reference=reference, served=load_backbone(card, contract, data))
-    report = BackboneParityReport(backbone_sha256=card.file_sha256, check=compare((stage,), (), cut_samples(contract.inputs)))
+    served = load_backbone(card, contract, data)
+    stage = Stage(role="backbone", reference=reference, served=served)
+    check = compare((stage,), (), cut_samples(contract.inputs))
+    if max_batch > 1:
+        check = check.model_copy(
+            update={"max_abs_diff": {**check.max_abs_diff, **batch_differences(reference, served, contract.inputs, max_batch)}}
+        )
+    report = BackboneParityReport(backbone_sha256=card.file_sha256, check=check)
     release.mkdir(parents=True, exist_ok=True)
     (release / part_file_name("backbone", file_format)).write_bytes(data)
     write_json(release / "backbone.json", card)
