@@ -5,18 +5,19 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
-**P1 for smoke-2r: waiting for a read-only sign-in on this machine** (aws-readiness.md §8: AWS CLI v2,
-`aws configure sso --profile medweave-readonly` with ReadOnlyAccess, `aws sso login`). Then, read-only:
-1. `aws_preflight --stage smoke-2r` → masked account, pinned zones and AMIs, vCPU and VPC headroom;
-2. `tofu plan` for smoke-2r only with the pins → a saved local plan identified by its SHA-256;
-3. one approval request: that exact plan, at most 180 min, the watchdog and on-host cutoff, and the
-   estimate from AWS's price list (expected $0.55; cutoff $1.36; delayed teardown $1.52–$1.92;
-   aws-readiness.md §7.3).
+**AWS follow-up (2026-12-16).** The [deployment handoff](../AWS_INFRASTRUCTURE_HANDOFF.md)
+reports that `aws-full-4r-20261212-01` ended `done` with four contributions and v1 published.
+This was one four-batch window. The source revision, actual cost, raw report, overlap and
+same-work comparison remain unverified. G1–G3 remain open.
 
-Offline P1 preparation is done (zones by id, verified AMI, quota and VPC headroom, paginated inventory,
-operational cutoff, official prices). No AWS call, no spend.
+Read-only inventory matched the five private addresses in the handoff. All five instances were
+stopped, each with one attached volume and an available NAT gateway in its VPC. Review recurring
+costs with the account owner and recover the run evidence before planning another deployment.
+Check whether the existing resources are managed by the deployment state before any new plan.
 
-After the smoke, **T5.5**: the four-region run (full-4r), a separate spend request.
+For a new smoke, follow [aws-readiness.md](aws-readiness.md) §8. Run the read-only P1 preflight,
+pin zones and images, then save and hash the smoke-2r plan. Obtain explicit approval for that plan,
+the cost and the 180-minute cutoff. A new full-4r run requires separate approval.
 
 T5.5 readiness is done locally:
 - **P1–P6 mapped:** what is verified, what was completed locally, what needs AWS.
@@ -60,7 +61,7 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 | G0 | Suite and short Flower smoke pass on this branch; baseline manifest and C1 reproduction recorded; regions, budget and witness-leadership choice confirmed | doing: suite and the one-round Flower smoke pass (T0.8, twice); regions, budget and witness leadership still to confirm (team + account) |
 | G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | doing: loopback parity (T3.5), duplicate / out-of-order / drop / delay evidence (T3.2, T3.3, T3.6) and the localhost transport baseline (T3.7) done; two-region smoke rehearsed locally across processes from isolated bundles, hash-identical to the reference (T5.5 readiness); the smoke itself and the regional measurements need AWS (first stage awaiting approval) |
 | G2 | Five-member local cluster runs a short session and survives leader death before and after commit; one model transition; no owner checkpoint ahead of the outcome; four sites + witness boot from repeatable deployment | doing: local session, coordinator death before and after commit (process kill), one transition and no owner checkpoint ahead evidenced (T4.2, C5); restore from a real snapshot into a fresh generation (C6); the four sites + witness ran locally as isolated hosts from the deployment code (TLS etcd, site agents; T5.5 readiness), and the OpenTofu deployment validates; the boot on AWS, the Compose harness and coordinator death with voter loss are open |
-| G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | doing: four owners overlapped in process with per-site capacity held and every attempt equal to its isolated reference (T5.1); their same-base updates merge into one traceable version per window, independent of delivery order (T5.2); four hospital processes overlapped locally for 1029.1 ms with the window and slot leases in etcd, matched the same-work reference, and recovered a frozen cohort after coordinator death (T5.3); two presets ran end to end as separate four-process jobs, each equal to its own same-work reference with its preset's conv layers in the published Backbone and private checkpoints, and a v2 window refused incompatible v1 work before admission (T5.4); the AWS run (T5.5) open |
+| G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | doing: four owners overlapped in process with per-site capacity held and every attempt equal to its isolated reference (T5.1); their same-base updates merge into one traceable version per window, independent of delivery order (T5.2); four hospital processes overlapped locally for 1029.1 ms with the window and slot leases in etcd, matched the same-work reference, and recovered a frozen cohort after coordinator death (T5.3); two presets ran end to end as separate four-process jobs, each equal to its own same-work reference with its preset's conv layers in the published Backbone and private checkpoints, and a v2 window refused incompatible v1 work before admission (T5.4); a bounded AWS validation reported, G3 evidence (T5.5) open |
 | G4 | Partition, region loss, retry, replacement, catch-up evidence; adaptive budgets and drift/normalization measured; winning config frozen | todo |
 | G5 | Release hand-off; final fault and scaling campaign; eight-dimension report with cost, limitations, runbook | todo |
 
@@ -113,12 +114,12 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
-| P1 | AWS preflight: regions, zones, images, quotas | doing | this commit | Offline part done: `aws_preflight.py` pins a zone **by id** offering c7i.xlarge and a **verified** Canonical Ubuntu 24.04 AMI per site, measures vCPU (L-1216C47A) and VPC/IGW headroom, reports what the profile cannot read as `unknown`, writes a local pins file that `tofu plan` now requires. Fake-client tests. **Not run:** no AWS profile on this machine (sign-in steps: aws-readiness.md §8) |
+| P1 | AWS preflight: regions, zones, images, quotas | doing | this commit | Offline part done: `aws_preflight.py` pins a zone **by id** offering c7i.xlarge and a **verified** Canonical Ubuntu 24.04 AMI per site, measures vCPU (L-1216C47A) and VPC/IGW headroom, reports what the profile cannot read as `unknown`, writes a local pins file that `tofu plan` now requires. Fake-client tests. P1 preflight still pending. The 16 Dec inventory only checked the handoff instances, volumes and NAT gateways. |
 | P2 | Budget alerts, expiry tags, teardown inventory, cutoff | doing | this commit | budget (USD 10, notifications only); `expires-at` tag (a label only); `aws_inventory.py` reads every page and is never clean with an unanswered call (mutation-checked); the 3 h cutoff is operational: `teardown_watchdog.py` (started before apply, destroys in the stage workspace at +180 min, checks with the inventory, retries) and an on-host deadline (power-off at boot + 180 min, shutdown = terminate). Needs AWS: create the budget and confirm the alert, run the inventory after destroy |
 | P3 | OpenTofu: five VPCs, peering, security groups, SSM, EC2, regional S3 + KMS | doing | this commit | `infra/tofu/{modules,deployment}`; `fmt -check`, `init -backend=false`, `validate` pass (OpenTofu 1.13.11, hashicorp/aws 6.74.0); `test_tofu_config.py` evaluates each stage with `tofu console` (found and fixed a string `<` in the peering pairs; smoke-2r = `a-b`, full-4r = 10 links); zones, AMIs and the runtime cap are required inputs. **`tofu plan` not run** (needs the account) |
 | P4 | Pinned images, per-site certificates, private names | doing | this commit | per-site bundles (`site_bundle.py`), a separate etcd PKI (`infra/pki/make_etcd_certs.sh`), identity by site id (private IPs as names). Open: container image by digest (Docker engine not running; the smoke pins a source archive and `requirements.txt`), AMI pinned by the P1 pins file |
 | P5 | WAN measurement matrix | doing | this commit | tools only: `remote_turn` (TCP RTT, channel setup, step latency, compute, bytes), ICMP open between peers, `overlap_bound.py`. Localhost baseline recorded. Needs AWS: the ten paths |
-| P6 | Two-region smoke, then four sites + witness | doing | this commit | local rehearsals: `remote_turn local` (owner and provider processes, isolated bundles, hash-identical to the reference) and `cross_host` (four sites and the witness, TLS etcd, agents; published v1 equal to the reference). Evidence E1–E9 defined in aws-readiness.md §4. Needs AWS: everything; first stage awaits approval |
+| P6 | Two-region smoke, then four sites + witness | doing | this commit | local rehearsals: `remote_turn local` (owner and provider processes, isolated bundles, hash-identical to the reference) and `cross_host` (four sites and the witness, TLS etcd, agents; published v1 equal to the reference). Evidence E1–E9 defined in aws-readiness.md §4. The 12 Dec handoff reports a five-site validation. Reproducible boot and E1–E9 still need evidence. |
 
 ## G3 — Four-way training
 
@@ -128,7 +129,7 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 | T5.2 | Per-run policy interface and synchronous Backbone FedAvg | done | this commit | per-run policy key pinned in the manifest (`sync-backbone-fedavg:weights=samples,floor,deadline`; batch-v2 required); one window per parent pins parent, eligible attempts, budget, floor and deadline, freezes accepted ids before reducing and publishes at most once; T2.1 float64 delta merge in sorted owner order, schema-checked, non-floating tensors kept only if every update agrees. Hand-calculated unequal samples (10/30/20/40): weights 0.1/0.3/0.2/0.4, merge [1.4, 1.1] (equal-owner would give [2.0, 0.5]). T5.1 ring, four concurrent owners: 24 delivery orders give one identical publication, one v0→v1 transition, bit-equal to T2.1's averaging; one cursor advance per owner; each owner promoted its own Head/Tail. Deadline (fake clock) with 3 of 4: v2 from three, excluded owner's cursor and committed checkpoint unchanged, its late reply `LATE`; below the floor nothing published, all attempts aborted. Identical redelivery `ALREADY` (recorded outcome), conflict / second attempt never counted, stale-parent publish `PARENT_MOVED` with the head unchanged. Weights written by the project owner. The full suite also exposed a test-fixture lease leak (a closed etcd store's leader lease expiring inside a later test); the fixture now revokes it at teardown, regression-tested. Full suite with live etcd: 840 passed, 0 skipped, exit 0 (log in WORKLOG). |
 | T5.3 | Localhost four-process concurrent run | done | this commit | four hospital processes plus a coordinator process and five etcd voters (11 distinct pids); aggregation window durable in the control store (pinned terms, store-clock deadline as an etcd lease, frozen cohort the publication must consume) and the slot ledger on etcd (one lease per pair, T5.1 rules); clocks calibrated before and after (QueryPerformanceCounter, offsets within ±69 µs); real PathMNIST, 32 batches per owner: all four owners in batch work together for 1029.1 ms, each site serving 64 provider steps, merged Backbone, every private checkpoint and cursor equal to the same-work reference. Coordinator killed after freezing a deadline cohort and before publication: successor (fresh fence, epoch 2) read the exact frozen ids and parent from etcd and published v1 once; late contribution `LATE`, replay `ALREADY`, store unchanged, versions [0, 1], one cursor advance each, excluded owner untouched. Command and traces in WORKLOG. Full suite with live etcd: 877 passed, 0 skipped, exit 0; focused live 255 passed (logs in WORKLOG). |
 | T5.4 | Second model adapter and incompatible-contribution rejection | done | this commit | presets `path_cnn_v1-group` v1 (default, = Flower `MODEL_CONFIG`; v1 manifest id unchanged) and `path_cnn_v2-group` v1 (Backbone 4 convs / 277,632 params vs 2 / 92,736; same cut shapes); manifest pins id, version, schema, boundaries; coordinator and hospitals resolve the preset with `adapter_of(manifest)` (genesis, private layers, checkpoint loading, provider Backbone, both split-step boundaries). Real PathMNIST, 16 batches, batch-v2, sample-weighted, one four-process job per preset: v1 overlap 402.2 ms, v2 497.5 ms; published Backbone, all private checkpoints and cursors equal to that preset's same-work reference; v2 published 4 Backbone convs and every site's Head 2 convs (v1: 2 and 1). Rejection: a valid v1 contribution offered to a v2 window refused by manifest; a valid v2 assignment with a correctly hashed v1-Backbone artifact refused by shared-tensor schema; after each, control snapshot and artifact regions unchanged, nothing admitted, no version, no cursor advance, nothing promoted; the same window then published the valid v2 cohort equal to the v2 reference. Each guard shown decisive by mutation. Flower tests 97 passed. Full suite with live etcd: 890 passed, 0 skipped, exit 0; focused live 352 passed (logs in WORKLOG). Details in WORKLOG. |
-| T5.5 | Four-region AWS run | doing (readiness) | this commit | readiness done locally (see Next up and aws-readiness.md); full suite with live etcd 911 passed, 0 skipped, exit 0; focused live 558 passed (logs in WORKLOG). The AWS runs need explicit approval, smoke-2r first |
+| T5.5 | Four-region AWS run | doing (bounded run reported) | `0a1eae5` (handoff) | readiness done locally (see Next up and aws-readiness.md); full suite with live etcd 911 passed, 0 skipped, exit 0; focused live 558 passed (logs in WORKLOG). The handoff reports one window, four accepted contributions and v1. Recover the report and verify the G3 criteria before closing. |
 
 ## G4 / G5 — Recovery, policy, evidence
 
@@ -139,6 +140,7 @@ final report. Broken into items when G3 is in progress.
 | ID | Item | Status | Commits | Evidence |
 |---|---|---|---|---|
 | D1 | Observatory: evaluator walkthrough on the live pipeline | done | this commit | 8 screens on real code (`observatory/README.md`); browser run on real PathMNIST 2026-12-11: publish round equal to the same-work reference, recover 7/7 checks (lease lapse 3.16 s, A epoch 2), all five faults one training step, serve urgent p95 30.6 ms; see WORKLOG 2026-12-11 |
+| D2 | Recover adaptive placement after `0a1eae5` | done | this commit | Both new tests failed before the fix. Afterward 20 targeted tests passed, then 938 passed with etcd and OpenTofu, no skips. See WORKLOG 2026-12-16. |
 
 ## Blockers and open questions
 
@@ -180,7 +182,7 @@ final report. Broken into items when G3 is in progress.
   join the T0.5 review with the other phase 4 contracts.
 - T0.8 passed in WSL Ubuntu on Python 3.12.3 (two runs). Not yet run on the image's Python 3.14 or in
   hosted CI.
-- AWS access: this machine has no AWS profile. `medweave-readonly` (ReadOnlyAccess, through IAM Identity
+- AWS access: the 16 Dec inventory used read-only API calls. `medweave-readonly` (ReadOnlyAccess, through IAM Identity
   Center) is needed for the P1 preflight and `tofu plan`; `medweave-deploy` only after approval. Its
   sign-in session must outlast the watchdog's deadline. The budget alert e-mail is passed at apply time and
   never committed.

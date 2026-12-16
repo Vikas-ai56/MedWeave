@@ -1870,3 +1870,16 @@ recorded.
 - **The live overlap number depends on the laptop.** Screen 3 defaults to the recorded T5.3 run and labels
   the live one as this machine's.
 
+## [2026-12-16] Keep every candidate edge in adaptive placement
+
+**Decision:** Index each edge by the owner and provider from the current cost entry.
+
+**Why:** The flow solver can select several pairs. Reading its result requires the forward edge
+for each candidate. Reusing the last pair from the cost loop discarded the other edges.
+
+**Rejected alternatives:** Falling back to a fixed ring would ignore timing and wait age when
+providers are scarce.
+
+**Risks / edge cases found:** An empty placement can incorrectly halt a healthy round. Tests cover
+both a four-site tie and the waiting owner's next turn with one provider.
+

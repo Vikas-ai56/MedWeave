@@ -9,8 +9,8 @@ original deterministic provider is the tie-break preference.
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Iterable
 
 
 @dataclass(frozen=True)
@@ -119,7 +119,7 @@ class AdaptiveScheduler:
             add_edge(provider_node[provider], sink, 1, 0.0)
 
         pair_edges = {
-            pair: add_edge(owner_node[owner], provider_node[provider], 1, cost)
+            (owner, provider): add_edge(owner_node[owner], provider_node[provider], 1, cost)
             for (owner, provider), cost in pair_costs.items()
         }
 

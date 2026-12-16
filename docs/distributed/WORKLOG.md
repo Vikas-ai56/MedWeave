@@ -2615,3 +2615,23 @@ tests. Full suite with `MEDWEAVE_ETCD_BIN`: **932 passed, 0 failed, 4 skipped** 
 that built the bundled replay).
 
 **Next:** unchanged: P1 for smoke-2r, waiting for the read-only sign-in.
+
+## 2026-12-16 — Adaptive placement recovery (D2)
+
+At `0a1eae5` both new tests returned an empty matching. The graph had all the edges but the
+lookup retained only the last candidate. Each forward edge now has its own owner/provider key.
+The four-site preferred ring and the rotation of a single provider both pass.
+
+Windows, project Python 3.13 environment, one OpenMP and MKL thread. Logs in `.medweave_local/logs/`.
+
+- Red test run, 2 failed (`adaptive-red16.log`).
+- Regression tests plus aggregation, concurrency, cross-host, four-process and incompatible-preset
+  suites, 20 passed (`adaptive-green16.log`).
+- `python -m pytest tests -q --tb=short` with etcd 3.6.17 and OpenTofu 1.13.11, 938 passed,
+  zero skipped in 663.45 s (`training16.log`). After the import cleanup both regression tests
+  passed again (`adaptive-final16.log`). Ruff passed on the changed Python files.
+
+The 12 Dec AWS handoff describes a bounded validation. On 16 Dec read-only EC2 queries matched
+one stopped instance at each handoff address, each with one attached volume and one available
+NAT gateway in its VPC. No resources were changed. The raw report, source revision and charges
+remain outstanding. Review recurring resources with the account owner before any new deployment.
