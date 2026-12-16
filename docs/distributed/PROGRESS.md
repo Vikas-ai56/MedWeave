@@ -5,6 +5,14 @@ Update the row (status, commit, evidence) in the same commit as the work.
 
 ## Next up
 
+**Integration (2026-12-16).** [PR #3](https://github.com/Vikas-ai56/MedWeave/pull/3) (reporting) and
+[PR #4](https://github.com/Vikas-ai56/MedWeave/pull/4) (training, corrected placement, Observatory)
+are merged into `main` with merge commits. [PR #5](https://github.com/Vikas-ai56/MedWeave/pull/5)
+(regional inference, head `71b5d05`) is open and its Linux job fails one burst-fairness test
+(WORKLOG D5). Merge #5 with a merge commit once that is explained, because the Observatory pins
+`6cf2b07`, which only that branch and `feature/inference-mvp` contain. Keep `feature/inference-mvp`
+(three commits outside these PRs).
+
 **AWS follow-up (2026-12-16).** The [deployment handoff](../AWS_INFRASTRUCTURE_HANDOFF.md)
 reports that `aws-full-4r-20261212-01` ended `done` with four contributions and v1 published.
 This was one four-batch window. The source revision, actual cost, raw report, overlap and
