@@ -33,8 +33,9 @@ in the import rules. The pipeline, workers, gateway, wire and client stay unchan
 - Everything in between (preprocessing, softmax, normalising) is part of the plug. Nothing else on the
   PC knows about it.
 - **PathCNN v1:** the Head takes uint8 `image [1, 28, 28, 3]`, casts it to float, puts channels first,
-  ÷255 (the same values as training's `to_model_inputs`, `institution_data/batches.py:32-33`), then runs
-  the Head. The cast comes first because TensorRT takes a uint8 input only straight into a cast. The Tail runs the Tail,
+  scales it the way the training pipeline that made the checkpoint did, then runs the Head: ÷255 for
+  distributed training (`institution_data/batches.py:32-33`), ÷127.5 − 1 for the experiment runner
+  (`experiments/pathmnist/data.py:83-84`). The cast comes first because TensorRT takes a uint8 input only straight into a cast. The Tail runs the Tail,
   then softmax, and returns `probabilities [1, 9]` labelled with the 9 PathMNIST classes. One Head
   (`tile`) and one Tail (`tissue-class`) per site.
 
@@ -114,6 +115,7 @@ class Adapter(Protocol):
     def load_heads(self, checkpoint: Path) -> list[TorchHead]: ...
     def load_tails(self, checkpoint: Path) -> list[TorchTail]: ...
     def samples(self, head_name: str, data: Path) -> Iterator[dict[str, np.ndarray]]: ...
+    def sample_labels(self, head_name: str, data: Path) -> np.ndarray: ...
 ```
 
 - `TorchHead(name, module, inputs)` and `TorchTail(name, module, outputs, labels)` are complete plugs
@@ -123,10 +125,21 @@ class Adapter(Protocol):
 - `name` is the adapter name training records for a run (`RunManifest.adapter`;
   `coordinator/session/driver.py:127` uses `path_cnn_v1-group`). This ties a release back to the run
   that trained it.
+- `sample_labels` gives the true label of every sample, in the order `samples` yields them, so
+  `import-plugs` can hold the served chain to training's recorded test accuracy.
+- An adapter prepares inputs exactly as the training pipeline that made the checkpoint did. Two pipelines
+  that prepare inputs differently need two adapters, even for the same network.
 - Modules come back in evaluation mode with their weights loaded. Checkpoints are read with
   `weights_only=True`. Loading a checkpoint only reads it; nothing is trained.
 
-**The PathCNN adapter** calls training's own functions, so it cannot drift from what was trained:
+**The PathCNN adapters** call training's own functions, so they cannot drift from what was trained.
+There are two, because the two pipelines that train PathCNN scale images differently:
+
+| Adapter | Training pipeline | Image scaling |
+|---|---|---|
+| `path_cnn_v1-group` | distributed training (the name `coordinator/session/driver.py:127` records) | ÷255 into [0, 1], the values of `institution_data.batches.to_model_inputs` |
+| `path_cnn_v1-group-experiment` | the experiment runner, `experiments/pathmnist/run.py` | ÷127.5 − 1 into [−1, 1], through the runner's own `experiments.pathmnist.data.to_model_input` |
+
 
 - **Structure:** `path_cnn_v1_config(norm="group")` (`split_learning/path_cnn.py:34`), the same value
   as training's `MODEL_CONFIG` (`coordinator/engine/turn.py:19`). It builds the parts with `build_head`,
@@ -134,12 +147,16 @@ class Adapter(Protocol):
 - **Weights:** loaded with `read_backbone_checkpoint` (`split_learning/checkpoint.py:82`), and with
   `read_checkpoint` (`:53`) for the `head` and `tail` entries, then `load_module_state` (`:32`).
 - **Labels:** `CLASS_NAMES` (`institution_data/pathmnist.py:30`).
-- **Samples:** the test split of a PathMNIST `.npz` file (`load_split`).
+- **Samples and true labels:** the test split of a PathMNIST `.npz` file (`load_split`), the split both
+  pipelines report their test accuracy on.
 
 If training ever changes the split point under the same adapter name, loading the weights fails with a
 shape error. It never fails silently (tested). Parity cannot catch a preprocessing mistake, because both
-chains use the same wrapped Head. A test therefore compares the served Head with training's
-`to_model_inputs` path directly.
+chains use the same wrapped Head. Two things catch it instead: tests that compare the tensor each Head
+gives the network with its pipeline's own function, exactly; and the accuracy check below, which holds
+the served chain to the test accuracy training recorded. Found on 2026-12-10: the test checkpoint came
+from the experiment runner but was imported with the ÷255 adapter, so every part matched PyTorch while
+the release scored 13–25% instead of 82–84%.
 
 ## Parity (split by who can run what)
 
@@ -168,6 +185,13 @@ The gate is the same for every model and format (`ParityCheck.passed`):
 | Every labelled output | Same top label as PyTorch on 100% of samples |
 | Unlabelled outputs (scores, embeddings) | Values only |
 
+A Head–Tail pair also has to be as accurate as training measured (`PairCheck.passed`): `import-plugs`
+takes `--training-accuracy`, the site's test accuracy from the training run's report, and the served chain's
+share of correct top labels on the adapter's samples must be at most 0.01 below it (`ACCURACY_TOLERANCE`).
+On the same test split the served chain should reproduce training's number to float noise; the tolerance
+only absorbs that. An untrained model has no recorded accuracy and is held to 0 (the harness's sample
+release).
+
 ## `serving/release/assemble.py`
 
 `python -m serving.release assemble <release> --criticality <class>` builds `release.json` from the cards
@@ -190,7 +214,7 @@ Plug files never leave their hospital. `--format` defaults to `onnx`.
 | Command | Run by | Writes |
 |---|---|---|
 | `python -m serving.importers import-backbone --adapter <name> --format <format> --model <name> --checkpoint <file> --release <folder>` | MedWeave, on the machine that will serve the Backbone | `backbone.<suffix>`, `backbone.json`, `contract.json`, `backbone-parity.json`. Exits 1 if parity fails |
-| `python -m serving.importers import-plugs --adapter <name> --format <format> --site <id> --checkpoint <file> --backbone-checkpoint <file> --data <held-out> --release <folder>` | Each hospital, on its own files | Under `plugs/<site>/`: each Head and Tail as `<name>.<suffix>` plus a `<name>.json` card, and `parity.json`. Exits 1 if parity fails |
+| `python -m serving.importers import-plugs --adapter <name> --format <format> --site <id> --checkpoint <file> --backbone-checkpoint <file> --data <held-out> --release <folder> --training-accuracy <share>` | Each hospital, on its own files | Under `plugs/<site>/`: each Head and Tail as `<name>.<suffix>` plus a `<name>.json` card, and `parity.json`. Exits 1 if parity or the accuracy check fails |
 | `python -m serving.release assemble <folder> --criticality <class>` | MedWeave, with the cards and reports the hospitals sent | `release.json` |
 
 Each hospital needs `contract.json`, `backbone.json` and the Backbone checkpoint; not the Backbone file.
@@ -235,6 +259,16 @@ formats. torch 2.15.0, onnxruntime 1.32.0, macOS CPU.
 |---|---|---|---|---|
 | `onnx` | `74b86bcac8d2` | 3.3e-6 | largest Head / Backbone / Tail difference: inst-1 5.1e-5 / 5.2e-5 / 1.1e-5; inst-2 4.8e-5 / 5.8e-5 / 1.6e-5; inst-3 3.6e-5 / 6.4e-5 / 1.7e-5; inst-4 3.8e-5 / 5.9e-5 / 1.2e-5 | 100% at every site |
 | `torch-export` | `857253d61564` | 0 | 0 at every site and every tensor (the same kernels as PyTorch) | 100% at every site |
+
+Both releases above were imported with the ÷255 adapter, but the test checkpoint came from the experiment
+runner (÷127.5 − 1): they match PyTorch and are wrong, 13–25% accurate. They are superseded.
+
+**Accuracy check, 2026-12-16:** the test checkpoint imported with `path_cnn_v1-group-experiment`, ONNX,
+release `b6d5790d7a44`. Backbone check 3.3e-6. Every site's served accuracy on all 7,180 test images equals
+the accuracy training recorded: inst-1 0.8171, inst-2 0.8444, inst-3 0.8350, inst-4 0.8291; largest plug
+difference 9.7e-5, 100% same top label. With the ÷255 adapter the same site passes parity and fails the
+accuracy check (tested where the checkpoint is present); with the experiment adapter switched back to ÷255,
+three tests fail.
 
 Sizes: ONNX Backbone 376 KB, Head 16 KB, Tail 12 KB; `torch.export` Backbone 412 KB, Head 28 KB, Tail
 44 KB. No `.data` files were written. Import times are not reported: the machine was under heavy load

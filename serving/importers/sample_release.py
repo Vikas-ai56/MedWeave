@@ -1,7 +1,8 @@
 """A small real release for experiments (used by the harness, `serving/harness`): PathCNN, ONNX, one Head and Tail per site, seeded and untrained.
 
 Untrained weights are fine here: the harness measures how the serving system behaves, not how good the
-model is, and the import still runs the full parity check against PyTorch.
+model is, and the import still runs the full parity check against PyTorch. An untrained model has no
+recorded test accuracy, so its accuracy is held to 0.
 """
 
 from collections.abc import Sequence
@@ -47,6 +48,7 @@ def build_release(folder: Path, sites: Sequence[str], max_batch: int = 1, images
             backbone_checkpoint=backbone,
             data=data,
             release=release,
+            training_accuracy=0.0,
         )
         if not report.passed:
             raise RuntimeError(f"the release for {site} failed its parity check")

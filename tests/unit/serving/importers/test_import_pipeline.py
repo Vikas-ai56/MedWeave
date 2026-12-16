@@ -10,6 +10,7 @@ import torch
 
 from serving.artifacts import load_backbone, load_head, load_tail
 from serving.contract import (
+    ACCURACY_TOLERANCE,
     PARITY_TOLERANCE,
     Criticality,
     DType,
@@ -40,6 +41,7 @@ def import_release(tmp_path, adapter, checkpoints, file_format):
         backbone_checkpoint=backbone_checkpoint,
         data=tmp_path,
         release=release,
+        training_accuracy=0.0,
     )
     return release, backbone_report, plug_report
 
@@ -94,6 +96,7 @@ def test_hospitals_may_mix_formats_with_the_backbone(tmp_path, toy_adapter, toy_
         backbone_checkpoint=backbone_checkpoint,
         data=tmp_path,
         release=release,
+        training_accuracy=0.0,
     )
     manifest = assemble(release, Criticality.ROUTINE, datetime(2026, 12, 5, tzinfo=UTC))
     assert report.passed
@@ -118,6 +121,7 @@ def test_a_backbone_checkpoint_other_than_the_releases_is_refused(tmp_path, toy_
             backbone_checkpoint=retrained,
             data=tmp_path,
             release=release,
+            training_accuracy=0.0,
         )
     assert not (release / "plugs").exists()
 
@@ -152,5 +156,31 @@ def test_a_file_that_computes_something_else_fails_its_own_check(
     assert {key.split("/")[0] for key in over_tolerance} >= {drifting_part}
     assert backbone_report.passed == (drifting_part != "backbone")
     assert plug_report.passed == (drifting_part == "backbone")
+    with pytest.raises(ReleaseError):
+        assemble(release, Criticality.ROUTINE, datetime(2026, 12, 5, tzinfo=UTC))
+
+
+def test_a_pair_less_accurate_than_training_recorded_is_refused(tmp_path, toy_adapter, toy_checkpoints):
+    backbone_checkpoint, site_checkpoint = toy_checkpoints
+    release, _, measured = import_release(tmp_path, toy_adapter, toy_checkpoints, FileFormat.ONNX)
+    [accuracy] = measured.pairs[0].check.accuracy.values()
+    assert accuracy < 1.0 - 2 * ACCURACY_TOLERANCE
+
+    def imported_with(training_accuracy: float):
+        return import_plugs(
+            toy_adapter,
+            file_format=FileFormat.ONNX,
+            site_id="site-a",
+            checkpoint=site_checkpoint,
+            backbone_checkpoint=backbone_checkpoint,
+            data=tmp_path,
+            release=release,
+            training_accuracy=training_accuracy,
+        )
+
+    assert imported_with(min(1.0, accuracy + ACCURACY_TOLERANCE / 2)).passed
+    falls_short = imported_with(min(1.0, accuracy + 2 * ACCURACY_TOLERANCE))
+    assert falls_short.pairs[0].check.passed
+    assert not falls_short.passed
     with pytest.raises(ReleaseError):
         assemble(release, Criticality.ROUTINE, datetime(2026, 12, 5, tzinfo=UTC))

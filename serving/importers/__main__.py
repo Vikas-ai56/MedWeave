@@ -1,5 +1,6 @@
 """`python -m serving.importers import-backbone …` and `import-plugs …`; `--format` picks the file format
-(default onnx). Exits 1 when parity fails."""
+(default onnx). `import-plugs` needs `--training-accuracy`, the test accuracy the training run recorded for the
+site. Exits 1 when parity or the accuracy check fails."""
 
 import argparse
 from collections.abc import Sequence
@@ -25,6 +26,7 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     plugs.add_argument("--site", required=True)
     plugs.add_argument("--backbone-checkpoint", type=Path, required=True)
     plugs.add_argument("--data", type=Path, required=True)
+    plugs.add_argument("--training-accuracy", type=float, required=True, help="the site's test accuracy as training recorded it")
     return parser.parse_args(argv)
 
 
@@ -51,10 +53,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             backbone_checkpoint=args.backbone_checkpoint,
             data=args.data,
             release=args.release,
+            training_accuracy=args.training_accuracy,
         )
         for pair in report.pairs:
             print(f"{args.site} {pair.head_name} → {pair.tail_name} ({file_format}): {summary(pair.check)}")
-    print("parity passed" if report.passed else "parity FAILED")
+            print(f"  served accuracy {pair.check.accuracy}, training recorded {pair.training_accuracy:.4f}")
+    print("checks passed" if report.passed else "checks FAILED")
     return 0 if report.passed else 1
 
 

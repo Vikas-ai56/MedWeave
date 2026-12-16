@@ -2236,3 +2236,23 @@ PathCNN matched PyTorch within 6e-6 in every format, 100% same top label. Findin
 - The local Modal client on the development Mac was disconnected mid-run three times, which cancels an
   attached run; detached runs that print their report to Modal's logs completed.
 
+## [2026-12-16] One importer adapter per training pipeline, and an accuracy check at import
+**Status:** Accepted (inference lead, 2026-12-16).
+**Decision:** An importer adapter prepares inputs exactly as the training pipeline that made the checkpoint
+did, so PathCNN has two adapters: `path_cnn_v1-group` (distributed training, ÷255) and
+`path_cnn_v1-group-experiment` (the experiment runner, `experiments.pathmnist.data.to_model_input`,
+÷127.5 − 1). `import-plugs` takes `--training-accuracy`, the site's test accuracy from the training run's
+report, and a Head–Tail pair passes only when the served chain's accuracy on the adapter's labelled samples
+is at most 0.01 below it. `assemble` refuses a release that fails it.
+**Why:** the test checkpoint came from the experiment runner and was imported with the ÷255 adapter. Every
+part matched PyTorch, because both chains shared the wrong scaling, yet the release scored 13–25% against
+training's 82–84%. Parity checks that a file computes what its module computes; only true labels show that
+the module computes what training measured.
+**Rejected alternatives:** switching the one adapter to [−1, 1] (distributed-training checkpoints would
+then be wrong the other way); inferring the scaling from the weights (a guess where a record exists); a
+fixed accuracy floor such as "better than chance" (passes a badly degraded model).
+**Risks / edge cases found:** the experiment runner records no adapter name with its checkpoints, so the
+operator chooses the adapter; a wrong choice now fails the accuracy check instead of shipping. The two
+training pipelines scaling PathCNN's input differently is a training-side inconsistency, reported to the
+training owners, not changed here. Releases `74b86bcac8d2` and `857253d61564` are superseded by
+`b6d5790d7a44`.

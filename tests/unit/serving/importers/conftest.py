@@ -2,7 +2,7 @@
 the `file_format` fixture, which runs a test once per file format.
 
 The adapter's Head takes two inputs (float32 measurements and int64 codes). Its Tail returns labelled class
-probabilities and an unlabelled score. Weights are seeded; checkpoints are plain state dictionaries. The
+probabilities and an unlabelled score; the samples' true classes are fixed (0, 1, 2, 0, 1, 2). Weights are seeded; checkpoints are plain state dictionaries. The
 TensorRT formats are skipped on machines without an NVIDIA GPU and their libraries.
 """
 
@@ -81,6 +81,9 @@ class ToyAdapter:
                 labels={"classes": ("low", "medium", "high")},
             )
         ]
+
+    def sample_labels(self, head_name: str, data: Path) -> np.ndarray:
+        return np.arange(SAMPLES) % 3
 
     def samples(self, head_name: str, data: Path) -> Iterator[dict[str, np.ndarray]]:
         generator = np.random.default_rng(0)

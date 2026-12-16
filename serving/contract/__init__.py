@@ -15,6 +15,7 @@ from serving.contract.classes import RANK, RequestClass, lowest, model_ceiling
 from serving.contract.formats import FileFormat, part_file_name
 from serving.contract.ids import contract_id, release_id
 from serving.contract.parity import (
+    ACCURACY_TOLERANCE,
     PARITY_TOLERANCE,
     BackboneParityReport,
     PairCheck,
@@ -30,6 +31,7 @@ from serving.contract.serving_manifest import (
 from serving.contract.tensors import DType, TensorSpec, TensorSpecs
 
 __all__ = [
+    "ACCURACY_TOLERANCE",
     "PARITY_TOLERANCE",
     "RANK",
     "BackboneCard",

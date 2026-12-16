@@ -12,7 +12,7 @@ from torch import nn
 
 from serving.contract import Criticality, FileFormat, ReleaseManifest
 from serving.importers import find_adapter, import_backbone, import_plugs
-from serving.importers.adapters.path_cnn import CONFIG, PathCnnAdapter
+from serving.importers.adapters.path_cnn import CONFIG, DISTRIBUTED
 from serving.release import assemble
 from split_learning.backbone import build_backbone
 from split_learning.checkpoint import save_backbone_checkpoint
@@ -57,7 +57,7 @@ def live_release(tmp_path_factory) -> LiveRelease:
         release=release,
         max_batch=MAX_BATCH,
     )
-    direct: dict[str, nn.Module] = {"backbone": PathCnnAdapter().load_backbone(backbone_checkpoint)}
+    direct: dict[str, nn.Module] = {"backbone": DISTRIBUTED.load_backbone(backbone_checkpoint)}
     for seed, site in enumerate(SITES, start=1):
         torch.manual_seed(seed)
         checkpoint = root / f"{site}.pt"
@@ -70,10 +70,11 @@ def live_release(tmp_path_factory) -> LiveRelease:
             backbone_checkpoint=backbone_checkpoint,
             data=data,
             release=release,
+            training_accuracy=0.0,
         )
         assert report.passed
-        direct[f"{site}/head"] = PathCnnAdapter().load_heads(checkpoint)[0].module
-        direct[f"{site}/tail"] = PathCnnAdapter().load_tails(checkpoint)[0].module
+        direct[f"{site}/head"] = DISTRIBUTED.load_heads(checkpoint)[0].module
+        direct[f"{site}/tail"] = DISTRIBUTED.load_tails(checkpoint)[0].module
     manifest = assemble(release, Criticality.ROUTINE, datetime(2026, 12, 7, tzinfo=UTC))
     (release / "release.json").write_text(manifest.model_dump_json(indent=2) + "\n")
     return LiveRelease(release, manifest, images, direct)

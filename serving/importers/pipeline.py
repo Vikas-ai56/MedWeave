@@ -7,8 +7,10 @@ a full batch row by row against one-at-a-time PyTorch answers), and writes `back
 `contract.json` and `backbone-parity.json` into the release folder. `import_plugs` (each hospital, on its
 own files) refuses any Backbone checkpoint other than the one the Backbone card records, writes every Head
 and Tail of one site under `plugs/<site>/heads/` and `plugs/<site>/tails/` as `<name><suffix>` plus a
-`<name>.json` card, checks every Head–Tail pair with the PyTorch Backbone in both chains, and writes
-`plugs/<site>/parity.json`. Files are written even when parity fails; `assemble` refuses them. Design:
+`<name>.json` card, checks every Head–Tail pair with the PyTorch Backbone in both chains and against the
+true labels of the adapter's samples, and writes `plugs/<site>/parity.json`; a pair whose served accuracy is
+more than `ACCURACY_TOLERANCE` below `training_accuracy` (the test accuracy the training run recorded for the
+site) fails. Files are written even when parity fails; `assemble` refuses them. Design:
 docs/inference/02-artifacts-and-importer.md.
 """
 
@@ -82,6 +84,7 @@ def import_plugs(
     backbone_checkpoint: Path,
     data: Path,
     release: Path,
+    training_accuracy: float,
 ) -> PlugParityReport:
     contract = CutContract.model_validate_json((release / "contract.json").read_text())
     backbone_card = BackboneCard.model_validate_json((release / "backbone.json").read_text())
@@ -103,8 +106,12 @@ def import_plugs(
             head_name=head_card.name,
             tail_name=tail_card.name,
             check=compare(
-                (head_stage, backbone_stage, tail_stage), tail_card.labels, adapter.samples(head_card.name, data)
+                (head_stage, backbone_stage, tail_stage),
+                tail_card.labels,
+                adapter.samples(head_card.name, data),
+                adapter.sample_labels(head_card.name, data),
             ),
+            training_accuracy=training_accuracy,
         )
         for head_card, head_stage in heads
         for tail_card, tail_stage in tails

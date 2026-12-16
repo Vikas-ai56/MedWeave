@@ -67,3 +67,18 @@ def test_cut_samples_are_fixed_float32_tensors_of_the_contract_shape():
     assert first[0]["x"].dtype == np.float32
     assert first[0]["x"].shape == (1, 3)
     assert not np.array_equal(first[0]["x"], first[1]["x"])
+
+
+def test_accuracy_counts_samples_whose_served_top_label_is_the_true_one():
+    stage = Stage(role="tail", reference=identity((X,), (Y,)), served=identity((X,), (Y,)))
+    check = compare((stage,), ("y",), samples([0.0, 0.0, 1.0], [0.0, 5.0, 0.0], [3.0, 0.0, 0.0]), truths=[2, 0, 0])
+    assert check.accuracy == {"y": pytest.approx(2 / 3)}
+    assert check.label_agreement == {"y": 1.0}
+
+
+def test_true_labels_must_match_the_samples_one_for_one():
+    stage = Stage(role="tail", reference=identity((X,), (Y,)), served=identity((X,), (Y,)))
+    with pytest.raises(ImporterError, match="true labels"):
+        compare((stage,), ("y",), samples([0.0, 0.0, 1.0], [0.0, 5.0, 0.0]), truths=[2])
+    with pytest.raises(ImporterError, match="true labels"):
+        compare((stage,), ("y",), samples([0.0, 0.0, 1.0]), truths=[2, 0])

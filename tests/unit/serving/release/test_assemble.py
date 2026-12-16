@@ -26,7 +26,13 @@ def write(path: Path, value: BaseModel) -> None:
     path.write_text(value.model_dump_json())
 
 
-PASSING_CHECK = ParityCheck(samples=8, max_abs_diff={"tail/probabilities": 1e-5}, label_agreement={"probabilities": 1.0})
+PASSING_CHECK = ParityCheck(
+    samples=8,
+    max_abs_diff={"tail/probabilities": 1e-5},
+    label_agreement={"probabilities": 1.0},
+    accuracy={"probabilities": 0.875},
+)
+TRAINING_ACCURACY = 0.88
 
 
 def passing_report(site_id: str, heads: list[HeadCard], tails: list[TailCard], backbone_sha256: str) -> PlugParityReport:
@@ -36,7 +42,9 @@ def passing_report(site_id: str, heads: list[HeadCard], tails: list[TailCard], b
         head_sha256s={head.name: head.file_sha256 for head in heads},
         tail_sha256s={tail.name: tail.file_sha256 for tail in tails},
         pairs=tuple(
-            PairCheck(head_name=head.name, tail_name=tail.name, check=PASSING_CHECK) for head in heads for tail in tails
+            PairCheck(head_name=head.name, tail_name=tail.name, check=PASSING_CHECK, training_accuracy=TRAINING_ACCURACY)
+            for head in heads
+            for tail in tails
         ),
     )
 

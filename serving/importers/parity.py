@@ -3,7 +3,9 @@
 A `Stage` holds one role's reference runner (the PyTorch module) and served runner (the part file). Each
 sample goes through the stages twice, once through the references and once through the served runners,
 each chain feeding its own outputs forward. The largest absolute difference is kept per `<role>/<tensor>`,
-and for each labelled output the share of samples whose top label is the same. A stage whose reference and
+and for each labelled output the share of samples whose top label is the same. When the true label of
+each sample is given (`truths`, in sample order), `accuracy` is the share whose served top label is the
+true one; that is what catches a part prepared differently from training in both chains. A stage whose reference and
 served runner are one object (the PyTorch Backbone in `import-plugs`) carries earlier differences forward.
 `cut_samples` gives the fixed random cut tensors the Backbone is checked on, because MedWeave holds no
 hospital Head. `batch_differences` checks a Backbone made to run several requests at once: one full batch
@@ -32,10 +34,14 @@ class Stage(FrozenModel):
 
 
 def compare(
-    stages: Sequence[Stage], labelled_outputs: Collection[str], samples: Iterable[dict[str, np.ndarray]]
+    stages: Sequence[Stage],
+    labelled_outputs: Collection[str],
+    samples: Iterable[dict[str, np.ndarray]],
+    truths: Sequence[int] = (),
 ) -> ParityCheck:
     differences: dict[str, float] = {}
     matches = dict.fromkeys(labelled_outputs, 0)
+    correct = dict.fromkeys(labelled_outputs if len(truths) else (), 0)
     count = 0
     for sample in samples:
         reference_arrays = served_arrays = sample
@@ -47,13 +53,20 @@ def compare(
                 differences[key] = max(differences.get(key, 0.0), difference)
         for name in matches:
             matches[name] += int(np.argmax(reference_arrays[name]) == np.argmax(served_arrays[name]))
+        for name in correct:
+            if count >= len(truths):
+                raise ImporterError(f"more samples than true labels ({len(truths)})")
+            correct[name] += int(np.argmax(served_arrays[name]) == truths[count])
         count += 1
     if count == 0:
         raise ImporterError(f"no samples to compare for {[stage.role for stage in stages]}")
+    if correct and count != len(truths):
+        raise ImporterError(f"{count} samples but {len(truths)} true labels")
     return ParityCheck(
         samples=count,
         max_abs_diff=differences,
         label_agreement={name: matched / count for name, matched in matches.items()},
+        accuracy={name: right / count for name, right in correct.items()},
     )
 
 
