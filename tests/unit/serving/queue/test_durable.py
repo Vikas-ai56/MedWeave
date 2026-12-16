@@ -1,5 +1,6 @@
 """The durable client's delivery rules, with a stand-in for the inference client and a clock the test moves."""
 
+import json
 import types
 from pathlib import Path
 
@@ -239,9 +240,12 @@ def test_the_input_file_is_read_again_for_every_attempt_and_never_copied_into_th
     durable.step()
 
     assert [float(call["image"][0, 0]) for call in stand_in.calls] == [1.0, 9.0]
-    queue_bytes = b"".join(path.read_bytes() for path in tmp_path.glob("queue.sqlite*"))
+    # SQLite locks the shared-memory index on Windows. Rows live in the database and WAL.
+    queue_bytes = b"".join(
+        path.read_bytes() for path in tmp_path.glob("queue.sqlite*") if path.name != "queue.sqlite-shm"
+    )
     assert np.full((1, 2), 1.0, np.float32).tobytes() not in queue_bytes
-    assert str(refs["image"].resolve()).encode() in queue_bytes
+    assert json.dumps(str(refs["image"].resolve())).encode() in queue_bytes
     assert durable.result(ticket) is not None
 
 

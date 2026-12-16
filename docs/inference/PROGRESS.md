@@ -9,6 +9,18 @@ commit as the work.
 2. **Proposal** — all four members review [proposal.md](proposal.md).
 3. **01, 02** — built and committed on `feature/inference`; CI not yet run. Next: **03**, the deployed path (needs the AWS and Modal go-ahead).
 
+## Integration on Windows (2026-12-16)
+
+The node work through `66532ec` includes the harness and neighbouring regions. The duplicate database
+and queue test module names prevented full collection. The database suite now uses a distinct name.
+[Harness notes](09-harness.md) describe process termination, local connection timing and thread use.
+The queue tests check JSON-encoded file references in the database and WAL while avoiding SQLite's
+locked shared-memory index. The two mode-bit tests run on POSIX.
+
+The Windows serving run passed 288 tests, with six GPU and two POSIX skips
+(`.medweave_local/logs/node-serving16.log`). The full default run passed 1,057 tests with 116 skips
+(`node-default16.log`, no live etcd). The Linux workflow covers POSIX modes.
+
 ## Direction change (2026-12-07)
 
 The inference track must demonstrate the distributed-systems properties (fault tolerance, availability,
@@ -25,7 +37,7 @@ over real sockets and certificates, 19 scheduler rules), stable over five runs; 
 test fail; ruff clean. Separate processes on loopback:
 worker, two nodes and the client CLI answer; killing a node moves the client to the other (2 attempts); killing
 the worker too gives "not answered". Release used: untrained PathCNN, parity passed; the trained test
-checkpoint is not on this machine. 
+checkpoint is not on this machine.
 ### Measurement and fault-injection harness (2026-12-14, `feature/inference-node`, not committed)
 
 Spec and results: `09-harness.md`. `python -m serving.harness <scenario>` runs real processes (worker + node per

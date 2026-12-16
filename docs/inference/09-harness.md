@@ -1,11 +1,18 @@
 # 09 — Measurement and fault-injection harness
 
-**Status:** BUILT (not committed) · Code: `serving/harness/` · Run: `python -m serving.harness <scenario>`
+**Status:** Built at `66532ec` · Code: `serving/harness/` · Run: `python -m serving.harness <scenario>`
 
 Runs a cluster of real processes on one machine (a Backbone worker and a regional node per region, mutual TLS,
 neighbours configured) and applies a load while faults happen on a timeline. Every link goes through a TCP
 proxy, so distance, a slow worker, a hung link and a cut link are injected with no change to the code under test.
-Process faults are real signals: SIGKILL (dead), SIGSTOP (alive, answering nothing).
+The harness kills workers and nodes with `Popen.kill()`. The separate `worker-hang` scenario
+requires POSIX stop and continue signals. Run that scenario on Linux or macOS.
+
+Loopback connections to the proxy target have a 200 ms connect timeout. Windows can take about
+two seconds to refuse a connection after a worker dies. The proxy disables Nagle buffering in both
+directions so that small writes follow the configured link delay. Remote connections retain the
+five-second connect timeout. The CPU runner uses one thread per ONNX operation and allows concurrent
+requests. Record the revision and settings when comparing timings with older runs.
 
 - **Load:** open loop. Arrivals are drawn up front (Poisson), latency is counted from when a request was due, so
   queueing is not hidden. The report carries `gen lag`, how late the generator started requests; above 100 ms it

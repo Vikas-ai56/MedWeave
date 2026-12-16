@@ -41,6 +41,8 @@ class OnnxRunner:
         if external:
             raise ModelFileError(f"weights must be inside the file, found separate data for {external}")
         options = ort.SessionOptions()
+        # Requests already run concurrently. Avoid a pool per model part competing for every core.
+        options.intra_op_num_threads = 1
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
         session = ort.InferenceSession(data, sess_options=options, providers=["CPUExecutionProvider"])
         open_batch = max_batch > 1

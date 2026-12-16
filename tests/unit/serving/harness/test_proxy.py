@@ -25,6 +25,7 @@ def echo():
 
     def bounce(connection):
         with connection:
+            connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
             while data := connection.recv(4096):
                 connection.sendall(data)
 
@@ -73,6 +74,7 @@ def test_chunks_sent_together_are_delayed_together_not_one_after_another(echo):
     proxy = TcpProxy(echo, delay=0.1)
     host, _, port = proxy.address.rpartition(":")
     with socket.create_connection((host, int(port)), timeout=2) as connection:
+        connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         started = time.monotonic()
         for _ in range(5):
             connection.sendall(b"x" * 1000)

@@ -216,13 +216,17 @@ def test_the_queue_file_holds_references_and_nothing_of_the_input_or_the_cut(sta
         queue.submit(ref)
     wait_until(lambda: queue.waiting() == 2)
 
-    contents = b"".join(path.read_bytes() for path in tmp_path.glob("queue.sqlite*"))
-    modes = [stat.S_IMODE(path.stat().st_mode) for path in tmp_path.glob("queue.sqlite*")]
+    # SQLite locks the shared-memory index on Windows. Rows live in the database and WAL.
+    contents = b"".join(
+        path.read_bytes() for path in tmp_path.glob("queue.sqlite*") if path.name != "queue.sqlite-shm"
+    )
 
     assert live_release.images[0].tobytes() not in contents
     assert live_release.images[1].tobytes() not in contents
-    assert str(refs[0]["image"].resolve()).encode() in contents
-    assert all(mode & 0o077 == 0 for mode in modes)
+    assert json.dumps(str(refs[0]["image"].resolve())).encode() in contents
+    if os.name == "posix":
+        modes = [stat.S_IMODE(path.stat().st_mode) for path in tmp_path.glob("queue.sqlite*")]
+        assert all(mode & 0o077 == 0 for mode in modes)
 
 
 def free_port() -> int:

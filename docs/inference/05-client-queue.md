@@ -1,6 +1,6 @@
 # 05 — Client queue
 
-**Status:** BUILT 2026-12-13 on `feature/inference-node` for the regional-node design, not committed ·
+**Status:** BUILT 2026-12-13 on `feature/inference-node` for the regional-node design ·
 Security-sensitive: yes (stores references and predictions on the PC) · Depends on: 03.
 
 > **As built** (`serving/client/store.py`, `durable.py`; evidence in [PROGRESS.md](PROGRESS.md)). The design
@@ -12,9 +12,11 @@ Security-sensitive: yes (stores references and predictions on the PC) · Depends
 > every request that ends without an answer is reported to an alert callback. Backoff doubles from a
 > per-class start to a per-class cap, with jitter, and never waits less than a node's retry-after. A row
 > held by a sender that died is claimed again when its lease ends. The "release not served, refresh
-> `Status`" row is not built (it belongs with the release lifecycle, 06). The queue file is owner-only,
+> `Status`" row is not built (it belongs with the release lifecycle, 06). The queue file is created with owner-only permissions on POSIX,
 > written with `synchronous=FULL` and `secure_delete`; it holds input file paths and, until taken, the
-> prediction, never an input or a tensor. Disk encryption of the PC is the hospital's to provide.
+> prediction, never an input or a tensor. The hospital supplies disk encryption. On Windows, use directories
+> with access control restricted to the intended account for both queues and private keys. The POSIX
+> permission tests cannot establish Windows access control.
 
 ## Goal
 
