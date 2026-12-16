@@ -1,7 +1,7 @@
 """A small cluster of real processes on this machine, with the faults a deployment would suffer.
 
-Each region runs a Backbone worker and a regional node as separate OS processes, so a failure is a real
-SIGKILL, not a flag. Every link goes through a `TcpProxy`: client to node, node to neighbour, node to its
+Each region runs a Backbone worker and a regional node as separate OS processes. A kill terminates the
+process. Every link goes through a `TcpProxy`: client to node, node to neighbour, node to its
 worker. That is where distance (WAN latency), a hung link, a cut link and a slow worker are injected, with no
 change to the code under test. `service_ms` is added on the node-to-worker link to stand in for a heavier model
 than the 0.1 ms PathCNN, so that a node can actually be saturated on one laptop.
@@ -131,7 +131,8 @@ class Cluster:
         for member in self.members.values():
             for process in (member.node, member.worker):
                 if process is not None and process.poll() is None:
-                    process.send_signal(signal.SIGCONT)
+                    if hasattr(signal, "SIGCONT"):
+                        process.send_signal(signal.SIGCONT)
                     process.terminate()
         for member in self.members.values():
             for process in (member.node, member.worker):
@@ -215,10 +216,10 @@ class Cluster:
     # ----- faults
 
     def kill_worker(self, name: str) -> None:
-        self.stop_process(self.members[name].worker, signal.SIGKILL)
+        self.stop_process(self.members[name].worker)
 
     def kill_node(self, name: str) -> None:
-        self.stop_process(self.members[name].node, signal.SIGKILL)
+        self.stop_process(self.members[name].node)
 
     def freeze_worker(self, name: str) -> None:
         self.signal(self.members[name].worker, signal.SIGSTOP)
@@ -246,10 +247,9 @@ class Cluster:
                 proxy.set(mode=Mode.DOWN if cut else Mode.PASS)
 
     @staticmethod
-    def stop_process(process: subprocess.Popen | None, sig: int) -> None:
+    def stop_process(process: subprocess.Popen | None) -> None:
         if process is not None and process.poll() is None:
-            process.send_signal(signal.SIGCONT)
-            process.send_signal(sig)
+            process.kill()
             process.wait(timeout=10)
 
     @staticmethod

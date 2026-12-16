@@ -2220,3 +2220,502 @@ G2 and G3 stay open.
 
 **Next:** T5.4, the second model adapter and incompatible-contribution rejection. T5.5, the AWS overlap
 run, stays open.
+
+## 2026-12-01 — Two model presets end to end; incompatible contributions refused before admission (T5.4)
+
+**Done**
+- `coordinator/engine/adapters.py`:
+  - `ModelAdapter` (id, version, config);
+  - presets `PATH_CNN_V1` = `path_cnn_v1-group` v1 (the default, equal to `MODEL_CONFIG`) and
+    `PATH_CNN_V2` = `path_cnn_v2-group` v1;
+  - `resolve`, and `adapter_of(manifest)`, which checks the manifest's shared tensors and boundaries
+    against the preset (`AdapterError`).
+- `session_manifest(..., adapter=)` pins the preset's id, version, schema and boundaries. Genesis uses
+  `adapter_of`.
+- `load_institution(..., model)`.
+- `Hospital(manifests=)` with `run_model`: the preset and split-step schema come from the run's
+  manifest for provide, own and checkpoint loading. An assignment naming another manifest is refused.
+- `SyncBackboneFedAvg.offer` now refuses, before anything is replicated or admitted:
+  - an assignment of another manifest;
+  - an assignment the store did not record for that attempt.
+  The schema check from T5.2 remains.
+- **Four-process harness:**
+  - `--adapter v1` or `v2`; only the coordinator is configured with the preset;
+  - hospitals read the manifest from etcd (`manifests=store.run`);
+  - the coordinator reports the manifest it pinned;
+  - the bridge has a `layout` call (conv layers of the committed private checkpoint);
+  - the reference trains with the launcher's preset;
+  - the evidence compares the conv layers of the published Backbone and of every private checkpoint
+    with the preset's.
+- **Tests:**
+  - `tests/unit/engine/test_adapters.py` (9);
+  - `tests/unit/session/test_incompatible.py` (3);
+  - `test_four_process.py` overlap parametrized over v1 and v2 (2 jobs) plus the kill run;
+  - `session_world`: `build_world(adapter=)`, hospitals with `manifests=`, `train_alone`.
+
+**Adapter identities**
+
+| Preset | Adapter id, version | Manifest id (four-process run) | Backbone convs / params | Head convs / params | Tail params | Cut shapes |
+|---|---|---|---|---|---|---|
+| v1 | `path_cnn_v1-group`, `1` | `79340f2c9c88…` | 2 / 92,736 | 1 / 960 | 1,161 | 32×14×14, 128×7×7 |
+| v2 | `path_cnn_v2-group`, `1` | `f8da37411c33…` | 4 / 277,632 | 2 / 10,272 | 1,161 | 32×14×14, 128×7×7 |
+
+The v1 manifest built by `session_manifest` has the same id as before T5.4 (test). The two presets
+have equal `StepSchema`s and different shared-tensor schemas.
+
+**Commands**
+- **Real-data jobs, one per preset** (PathMNIST partitions, seed 0, 16 batches per owner, batch 4,
+  batch-v2, sample-weighted sync policy, floor 3, one torch thread per hospital, the T5.1 ring):
+
+      MEDWEAVE_ETCD_BIN=<etcd.exe> venv/Scripts/python.exe -m experiments.distributed.four_process \
+        --data-dir .medweave_local/t21-data --certs .medweave_local/t53/certs \
+        --out .medweave_local/t54/<preset>-run-<timestamp> --budget 16 --adapter <v1 or v2> --scenario overlap
+
+  The runs: `.medweave_local/t54/v1-run-20261201T111020/` and `.medweave_local/t54/v2-run-20261201T111035/`
+  (`evidence.json`, traces, coordinator report). Console output and exit status (0 each) are in
+  `.medweave_local/logs/t54-cli-v1-20261201T111020.log` and `t54-cli-v2-20261201T111035.log`.
+- **Live tests:** `MEDWEAVE_ETCD_BIN=... venv/Scripts/python.exe -m pytest tests/unit/session/test_four_process.py -s`
+  (synthetic data, 4 batches; 3 passed, exit status 0, `.medweave_local/logs/t54-four-process-*.log`).
+
+**Evidence: each preset end to end** (separate jobs: own five-voter cluster, own processes, own namespace)
+
+| | v1 job | v2 job |
+|---|---|---|
+| Coordinator's pinned manifest | `path_cnn_v1-group` v1 | `path_cnn_v2-group` v1 |
+| Distinct pids (launcher, coordinator, 4 hospitals) | 231236, 124500, 227580 / 206288 / 232832 / 224904 | 237652, 229204, 218832 / 200652 / 219128 / 221864 |
+| Clock offsets (max, all within bound) | 1.9 µs | 1.1 µs |
+| All-four owner overlap | 402.2 ms | 497.5 ms |
+| Window | complete, published v1, none excluded | complete, published v1, none excluded |
+| Published Backbone = same-work reference | `7e53e1f91b54…` = reference | `1143bc04ea33…` = reference |
+| Private checkpoints = reference | all 4 | all 4 |
+| Cursors | 16 each | 16 each |
+| Published Backbone conv layers | `layers.0` 64×32×3×3, `layers.4` 128×64×3×3 | `layers.0` 64×32, `layers.3` 64×64, `layers.7` 128×64, `layers.10` 128×128 (3×3) |
+| Committed Head conv layers (every site) | `layers.0` 32×3×3×3 | `layers.0` 32×3×3×3, `layers.3` 32×32×3×3 |
+
+- Each reference was trained alone in the launcher from that job's v0, at one thread, with the
+  launcher's preset, not the one the processes resolved. Each was merged with T2.1's sample-weighted
+  delta average (64 samples each).
+- The v2 job's layers come from the published artifact and from each hospital's committed checkpoint,
+  so a v1 run under a v2 label would fail the `layers` match. The test asserts 4 Backbone and 2 Head
+  convs for v2, against 2 and 1 for v1, from literals rather than from the preset.
+- **A hospital that ignores the manifest.** Forcing `Hospital.run_model` to v1 made the v2 job fail:
+  the provider cannot load the v2 parent, and nothing is published. The test failed (restored after).
+
+**Evidence: incompatible contributions** (`test_incompatible.py`; memory store; four v2 owners trained
+concurrently; window open on v0; reasons printed in `.medweave_local/logs/t54-incompatible-20261201T111205.log`)
+- **A valid v1 contribution offered to the v2 window.** The v1 run's own assignment, result and
+  update have the same run, task and attempt ids as the v2 contributions. All four were refused
+  `REJECTED`, with "assignment is for manifest 989f22c34ae5, the run's is 2de0e5b9754f".
+- **A valid v2 assignment with a correctly hashed artifact holding a v1 Backbone.** The base version is
+  right, and the cut shapes and boundaries are equal. All four were refused `REJECTED`, with
+  "tensors do not match the schema: missing ['layers.10.bias', … ], unknown ['layers.5.bias', …]".
+- **After each refusal:**
+  - the control-store snapshot is identical to before (no attempt admitted, no window change);
+  - the artifact regions hold the same files (nothing replicated);
+  - `admitted(...)` is None for every contribution id;
+  - head is v0 and version 1 does not exist;
+  - every cursor is 0;
+  - reconcile promoted nothing, and no hospital has a committed checkpoint.
+- **Then the same window took the four valid v2 contributions** and published v1:
+  - cursors are 4 each;
+  - every committed private checkpoint equals its attempt's digest;
+  - the published Backbone equals the sample-weighted merge of the four attempts trained alone with
+    the v2 preset (`train_alone`), whose private and update fingerprints also match;
+  - parent and published Backbone have 4 convs.
+- **A v2 hospital asked to provide or own a v1 assignment** raised "names manifest" before building
+  any model, and has no committed checkpoint.
+- **Each guard is decisive** (mutation checks, code restored afterwards):
+  - with the manifest check off, test 1 fails: the v1 contribution is still refused, but by schema;
+  - with the schema check off, test 2 fails: the v1 Backbone was `ACCEPTED` into the v2 window.
+
+**Flower baseline:** `coordinator/flower_app/` and `split_learning/` are unchanged, and the v1 manifest
+id is unchanged. `tests/unit/coordinator` (Flower session, roles, handlers): 97 passed, exit status 0
+(`.medweave_local/logs/t54-flower-20261201T110918.log`). The multi-process Flower smoke is still T0.8.
+
+**Not shown:** a second preset on AWS (T5.5); presets other than these two; a preset change inside a
+run (refused by construction: the manifest is fixed); mixed-preset evaluation.
+
+**Tests**
+- Focused live (engine, control, policy, session) with `MEDWEAVE_ETCD_BIN` set: **352 passed, exit
+  status 0** (`.medweave_local/logs/t54-focused-20261201T110438.log`).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: **890 passed, 0 failed, 0 skipped, exit status 0** in 6 min 56 s
+  (`.medweave_local/logs/full-suite-t5.4-20261201T111313.log`, complete output and exit status). The 5
+  warnings are third-party deprecations.
+- Ruff is clean on all 15 changed Python files (`.medweave_local/logs/t54-ruff.log`, exit status 0).
+
+**Still pending:**
+- AWS runs: G1 two-region smoke, ten regional paths, P1–P6, live artifact durability, the four-hospital
+  + witness boot, T5.5 (explicit yes before any spend).
+- T0.8 multi-process Flower smoke.
+- First hosted CI run (needs an authorized push).
+- T0.5 approval, now also covering the adapter ids and `path_cnn_v2_config` in the manifest contract.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+- C6's intermittent failures: consistent with the lease leak, not confirmed.
+
+G2 and G3 stay open.
+
+**Next:** T5.5, the four-region AWS overlap run. It needs explicit spend authorization before any
+`tofu apply` or resource creation.
+
+## 2026-12-01 — T5.5 readiness: the cross-host path, the deployment, the regional evidence, T0.8 closed
+
+Scope: local preparation and non-billable, read-only preflight only. **Nothing was provisioned, nothing
+was spent, nothing was pushed.** This machine has no AWS profile or credentials (`~/.aws` holds only an
+empty SSO cache) and boto3 is not installed, so no account-specific call ran. The full record, including
+the first billable request, is in `docs/distributed/aws-readiness.md`.
+
+**Done**
+- **Cross-host path** (`coordinator/agent/`):
+  - `SiteAgent` / `serve_agent`: mutual-TLS gRPC with JSON-header frames and no pickle. `Provide`/`Own` are
+    taken only from the live leader, for the recorded `open` assignment of its epoch; updates and region
+    writes come from the leader only; reads come from any hospital.
+  - `RemoteSite` and `RemoteRegionStore`.
+  - `Deployment` / `Host` records.
+  - `site_main` (one hospital host, its region as a directory or its S3 bucket).
+  - `coordinator_main` (on the leader's host).
+  - `FileAudit`.
+- **etcd over mutual TLS:** `EtcdTLS` / `etcd_channel` for `EtcdControlStore` and `EtcdSlotLedger`
+  (plaintext stays the default for the local harnesses), and `infra/pki/make_etcd_certs.sh`, a separate CA.
+- **Smaller changes:**
+  - `Hospital(listen=, advertise=)`;
+  - `coordinator/session/round.py`, one round shared by the T5.3 harness (refactored onto it) and the
+    cross-host coordinator;
+  - `four_process.harness.reference(settings=)`;
+  - `transport_bench.OwnerClock` works without a local peer.
+- **Two-region smoke:** `experiments/distributed/remote_turn.py` (provide / own / compare / local) and
+  `site_bundle.py`.
+- **Cross-host rehearsal:** `experiments/distributed/cross_host/` (`etcd_tls.py`, `launcher.py`,
+  `__main__.py`).
+- **Overlap bound and AWS checks:** `overlap_bound.py` (with `check_slew`); `aws_preflight.py` (P1) and
+  `aws_inventory.py` (P2), both read-only with injected clients.
+- **OpenTofu:** `infra/tofu/modules/{region,node,peering,budget}`, `infra/tofu/deployment` (`smoke-2r`,
+  `full-4r`), `.gitignore`, and a provider lock.
+- **Tests:**
+  - `tests/unit/agent/test_site_agent.py` (6);
+  - `tests/unit/session/test_cross_host.py` (1, live);
+  - `tests/unit/transport/test_remote_turn.py` (3);
+  - `tests/unit/session/test_overlap_bound.py` (6);
+  - `tests/unit/experiments/test_aws_scripts.py` (5).
+
+**One assignment, traced.** See aws-readiness.md §2: twelve hops from leadership to private settlement.
+Each dependency was named and replaced:
+- the plaintext loopback etcd;
+- the shared `regions/` directory;
+- the pickled loopback bridge and its authkey in a shared `ready/` directory;
+- the `127.0.0.1` split-step address;
+- same-host process start, kill and calibration.
+
+What remains same-host, by design of the rehearsal: one CPU and one clock; the operator reads region
+directories and computes the reference; local member certificates also name 127.0.0.1.
+
+**Evidence: cross-host rehearsal** (`.medweave_local/t55/cross-host-20261201T120335/evidence.json`; log
+`.medweave_local/logs/t55-cross-host-20261201T120335.log`, exit 0; real PathMNIST, 4 batches, v1)
+- **Hosts:** inst-1..4 on 127.0.0.11–14 and the witness on 127.0.0.15. There are five TLS etcd voters,
+  four `site_main` processes (pids 380292, 380356, 380336, 380372) and `coordinator_main` on inst-3's host
+  (pid 381056).
+- **Outcome:** published v1, `complete`, all four included. Object `71d47a8cf6ea…`, SHA-256 verified, is
+  in all four regions. The published Backbone, the four private checkpoints, the cursors (4 each) and the
+  Head layer layout equal the same-work reference. All four settled `promoted`.
+- **Isolation (from each process's `open` audit):**
+  - every site opened only files in its own host directory: its own pair and CA, its own shard and the
+    manifest, its own etcd client pair, its own region, and its own committed and pending checkpoints;
+  - the coordinator opened only inst-3's certificates, etcd pair and its report;
+  - no region holds a file outside `runs/cross-host-1/`.
+- **Witness:** its directory holds `etcd/ca.crt`, `etcd/members/witness-w.*`, `etcd-data/` and `etcd.log`.
+  The keyspace held 25 records, all JSON, the largest 1,401 bytes.
+- **Refusals:**
+  - etcd without TLS: `UNAVAILABLE`;
+  - etcd with a split-step certificate: `UNAVAILABLE`;
+  - an agent with the witness's certificate: handshake refused;
+  - `Provide` from a non-leader hospital: `PERMISSION_DENIED`.
+- **First attempt:** the voters never became healthy (`.medweave_local/t55/cross-host-20261201T120040`,
+  exit 1). etcd's peer client-cert check compares the dialling member's source address (127.0.0.1 on one
+  machine) with its certificate. Local member certificates now also name 127.0.0.1; on AWS a member dials
+  from its own private address.
+
+**Evidence: two-region smoke rehearsal** (`.medweave_local/t55/smoke-local-20261201T114251/smoke.json`,
+log `.medweave_local/logs/t55-smoke-local-smoke-local-20261201T114251.log`, exit 0)
+- **Setup:** owner inst-1 and provider inst-2 as separate processes, each from its own bundle; the
+  provider bound to 127.0.0.3. Real shards, v1, 12 batches of 64, 2 threads.
+- **State:** the update (`9e620a898217…`) and the private state (`54af199a5c6a…`) are hash-identical to
+  the in-process reference (max |Δ| 0).
+- **Measurements:**
+  - TCP RTT p50 0.30 ms, p95 14.7 ms (20 samples);
+  - channel setup 55.0 ms;
+  - Forward p50 63.4 ms, p95 94.7 ms; Backward p50 71.0 ms, p95 82.8 ms;
+  - provider compute: Forward p50 11.1 ms, Backward p50 16.6 ms;
+  - 3,211,443 bytes owner→provider and 3,211,439 bytes back per batch (3,211,264 of them tensor bytes).
+- **Isolation:** the owner opened its own pair, shard and manifest only. The provider opened its own pair
+  only, and no data.
+- **First attempt:** the owner failed writing its output, because the output directory did not exist
+  (`smoke-local-20261201T114213`); the turn itself had completed. Fixed by creating it.
+
+**T0.8 closed** (`.medweave_local/t55/t08/run_t08.sh`; logs
+`.medweave_local/logs/t08-flower-smoke-20261201T113901.log` and
+`t08-flower-smoke-20261201T114515-repeat.log`)
+- **Setup:** WSL Ubuntu (Linux 6.18, 24 CPUs), a clean clone of `7a3696b`, a Linux venv (Python 3.12.3;
+  torch 2.15.0+cpu, flwr 1.43.0, numpy 2.5.4, grpcio 1.85.4, protobuf 6.33.6, mlflow 3.18.0). zsh 5.9 was
+  unpacked without root: sudo needs a password here.
+- **Command:** `zsh coordinator/flower_app/run_local.sh --run-config "num-rounds=1"`, unchanged.
+- **Results:**
+  - run 13544875724040082492: `finished:completed`, exit 0, 5 min 06 s;
+  - repeat run 3842264038304450498: `finished:completed`, exit 0, 3 min 32 s.
+- **Earlier failed attempts (no run started):**
+  - WSL re-joined the command line, so the outer shell expanded `$PATH` (which contains `(x86)`);
+  - Git Bash rewrote the `/mnt/c` path;
+  - zsh unpacks to `bin/`, not `usr/bin/`.
+  Each fix was made in the script.
+
+**OpenTofu** (`.medweave_local/logs/t55-tofu-validate-20261201T121848.log`): OpenTofu 1.13.11 for Windows,
+downloaded and checked against the release's SHA256SUMS (signature not verified). `tofu fmt -check
+-recursive infra/tofu` passes, and `init -backend=false` and `validate` pass for `smoke-2r` and `full-4r`.
+The provider is hashicorp/aws 6.74.0, signed; the lock holds linux_amd64, windows_amd64 and darwin_arm64.
+The first validation warned that providers and modules shared one `for_each`, which could strand
+resources on teardown; providers now iterate over the whole catalog. **`tofu plan` was not run (needs the
+account).**
+
+**Not run (account-specific):**
+- the P1 preflight;
+- `tofu plan`;
+- quotas, AMI and prices in the account;
+- the budget and its alert;
+- the inventory against AWS.
+Prices in the request come from third-party aggregators (cited in aws-readiness.md) and must be confirmed.
+
+**Tests**
+- Focused live (agent, control, engine, policy, session, transport, artifacts, AWS scripts) with `MEDWEAVE_ETCD_BIN`
+  set: **558 passed, exit status 0** (`.medweave_local/logs/t55-focused-20261201T123224.log`).
+- Full suite with `MEDWEAVE_ETCD_BIN` set: **911 passed, 0 failed, 0 skipped, exit status 0** in 8 min 05 s
+  (`.medweave_local/logs/full-suite-t5.5-readiness-20261201T123900.log`, complete output and exit status). The
+  5 warnings are third-party deprecations.
+- Ruff is clean on every changed Python file (`.medweave_local/logs/t55-ruff.log`).
+
+**Still pending:**
+- AWS:
+  - approval of the first billable stage (smoke-2r);
+  - then the ten regional paths, live artifact durability, the four-hospital + witness boot, and T5.5
+    (full-4r), each with its own explicit yes;
+  - a read-only AWS profile on this machine for P1 and `tofu plan`.
+- The container image by digest (Docker engine).
+- The first hosted CI run (needs an authorized push).
+- T0.5 approval.
+- Member 1 and Member 3 reviews.
+- Docker Compose validation of the C2 harness.
+- Coordinator death combined with etcd voter loss.
+- C6's intermittent failures: consistent with the lease leak, not confirmed.
+
+G1, G2 and G3 stay open.
+
+**Next:** with approval, the smoke-2r stage (aws-readiness.md §7). Without it, the remaining local items
+(the Compose validation of C2, coordinator death with voter loss).
+
+## 2026-12-02 — P1 offline preparation for smoke-2r: pins, paginated inventory, an operational cutoff, official prices
+
+**Scope (user's request):** P1 read-only preflight for smoke-2r only, from `14f3514`. Local preparation and
+non-billable account reads were authorized. Not authorized: `tofu apply`, region enablement, resource
+creation, push, spend.
+
+**Account access:** no read-only profile exists on this machine. There is no `~/.aws/config`, no AWS CLI and no
+`AWS_*` variable, and boto3 lists no profiles. So no account call ran, and the offline fixes were finished
+instead. The sign-in steps are in aws-readiness.md §8.
+
+**Done**
+- **Preflight aligned with the deployment.**
+  - Each site's zone is pinned **by zone id** from the zones offering c7i.xlarge.
+  - The Ubuntu 24.04 AMI from Canonical's public SSM parameter is verified with `DescribeImages` (owner,
+    architecture, state, root device) and pinned.
+  - vCPU headroom: the L-1216C47A quota minus the running and pending standard-family On-Demand vCPUs; it
+    needs 4.
+  - VPC and internet gateway headroom: needs at least 1.
+  - A check the profile cannot read is `unknown`, with the reason, never a pass.
+  - It writes a pins file (`*.pins.tfvars.json`, now ignored). The deployment requires `ami_ids` and
+    `availability_zone_ids` and no longer looks either up.
+- **Inventory pagination.** Every list is read to its last page. A failed call goes under `errors`, and the
+  result is then not clean. Mutation check: dropping the next-page token makes
+  `test_a_leftover_on_a_later_page_is_still_found` fail.
+- **The cutoff is operational** (aws-readiness.md §7.1).
+  - The watchdog is started before `apply`. At +180 min it runs `tofu destroy` in `TF_WORKSPACE=<stage>`,
+    then the inventory, up to 3 times, 2 and 4 min apart.
+  - It refuses to arm without tofu, the var files and `TF_VAR_alert_email`, or with a deadline beyond 6 h.
+  - The on-host deadline is set as the first lines of the first-boot script: poweroff at boot + 180 min,
+    and shutdown terminates the instance.
+  - The expiry tag is a label only, and the budget is an alert only.
+  - Found while writing the runbook: without the workspace, destroy would run in the default workspace and
+    remove nothing. A test now covers it.
+- **A peering bug fixed.** `tofu validate` passed a string `<` comparison in the peering pairs, but
+  `tofu console` showed it fails. Pairs now use sorted-key indices: smoke-2r = `a-b`; full-4r = 10 links.
+  `test_tofu_config.py` evaluates both stages, checks the refusal without pins, and parses the rendered
+  first-boot script (deadline before `apt-get`): 4 passed in 144 s.
+- **Official prices.** `aws_pricing.py` streams AWS's public price-list files (no account) and takes
+  exactly one row per rate. The record keeps the SKU, rate code, offer version, publication date and the
+  file's SHA-256 (`.medweave_local/pricing/smoke-2r-20261202.json`; log
+  `.medweave_local/logs/t55-p1-pricing-20261202.log`).
+  - Mumbai: c7i.xlarge $0.1785/h; gp3 $0.0912/GB-mo; transfer to Singapore $0.086/GB.
+  - Singapore: c7i.xlarge $0.2058/h; gp3 $0.096/GB-mo; transfer to Mumbai $0.09/GB.
+  - Both regions: public IPv4 $0.005/h; KMS $1/key-month.
+  - Estimate (both sites, free tiers ignored):
+
+    | Scenario | Total |
+    |---|---|
+    | Expected run | $0.55 |
+    | Cutoff at 3 h | $1.36 |
+    | Watchdog failed, destroyed a day later | $1.52 |
+    | Watchdog failed, destroyed a week later | $1.92 |
+    | Each further compute hour, if every cutoff failed | $0.40 |
+
+  - KMS keys pending deletion are not billed (AWS KMS pricing page), and budgets without actions are free.
+- `infra/requirements-operator.txt` pins boto3 1.44.17, which is installed in the venv.
+
+**Tests**
+- Targeted: `test_aws_scripts.py` 8, `test_teardown_watchdog.py` 7, `test_aws_pricing.py` 6:
+  21 passed.
+- `test_tofu_config.py` with `MEDWEAVE_TOFU_BIN`: 4 passed.
+- `tofu fmt -check` and `validate` after the fix: clean (`.medweave_local/logs/t55-p1-tofu-validate-20261202T2.log`).
+- Full suite with `MEDWEAVE_ETCD_BIN` and `MEDWEAVE_TOFU_BIN` set: **931 passed, 0 failed, 0 skipped, exit status 0** in 10 min 33 s (`.medweave_local/logs/full-suite-t55-p1-20261202.log`); the 5 warnings are third-party deprecations.
+- Ruff on the changed Python files: clean (`.medweave_local/logs/t55-p1-ruff-20261202.log`).
+
+**Not run (needs the sign-in):** the preflight, the pins file, `tofu plan`, the account's quotas and AMIs.
+
+**Next:** the user signs in (`medweave-readonly`, ReadOnlyAccess). Then run P1, then `tofu plan` for smoke-2r
+only, saved locally and identified by its SHA-256. Then one approval request covering that plan, 180 min at
+most, and the teardown. full-4r and G1–G3 stay open.
+
+## 2026-12-11 — The Observatory: an evaluator walkthrough on the live pipeline (D1)
+
+**What:** a new top-level `observatory/` package and page (branch `training-demo`). Eight screens, each
+on the real components: etcd voters, the four-process harness, the split-step transport and fault
+injector, and the inference node's scheduler pinned at `6cf2b07`. Recorded numbers carry their commit and
+date. Decision in DECISIONS 2026-12-11; layout in `observatory/README.md`.
+
+**Run on this machine (real PathMNIST, 32 batches per hospital, etcd 3.6.17, browser-driven):**
+- Cluster: stopping a voter moved the etcd leader from A to W (term 2 → 3); the page followed it.
+- Faults: drop-reply, duplicate, delay and reorder each gave 1 training step, with fingerprints equal to
+  the no-fault turn. Exhaust gave UNAVAILABLE after 3 sends.
+- Publish: v0 → v1 from A, B, C, D, with 4 copies verified (3 needed). Backbone and all four private parts
+  were equal to the same-work reference. All four trained at once for 3,829.4 ms.
+- Recover: C killed at the lock point; its lease lapsed in 3.16 s; A took over at epoch 2 and published the
+  locked list A, B, C as v1. Versions [0, 1]; repeat publish ALREADY; D LATE; C's epoch-1 write superseded;
+  final Backbone equal to the reference. 7/7 checks.
+- Serve: 16 urgent, 42 routine and 90 batch requests. Urgent p95 30.6 ms, batch p95 554.8 ms, peak batch
+  queue 14. D's 2 urgent asks were served as routine.
+
+**Fixed along the way:**
+- The recover window's 8 s deadline closed below the floor on real data; it is now 20 s, and closures
+  other than `deadline` are refused.
+- The "trained" line no longer claims the hospitals finished at the same time.
+- The Recover button and hint after a finished run now match.
+- Fault-step wording for the reorder case is now driven by reply history.
+
+**Tests:** `tests/unit/observatory/test_narration.py`, 5 passed; ruff clean on `observatory/` and the
+tests. Full suite with `MEDWEAVE_ETCD_BIN`: **932 passed, 0 failed, 4 skipped** (the 4 are `test_tofu_config.py`, which needs `MEDWEAVE_TOFU_BIN`), exit 0, 8 min 51 s (`.medweave_local/logs/full-suite-observatory-20261211.log`).
+
+**Not checked in the browser:** the Train screen's live toggle (it reuses `recorded.replay`, the function
+that built the bundled replay).
+
+**Next:** unchanged: P1 for smoke-2r, waiting for the read-only sign-in.
+
+## 2026-12-16 — Adaptive placement recovery (D2)
+
+At `0a1eae5` both new tests returned an empty matching. The graph had all the edges but the
+lookup retained only the last candidate. Each forward edge now has its own owner/provider key.
+The four-site preferred ring and the rotation of a single provider both pass.
+
+Windows, project Python 3.13 environment, one OpenMP and MKL thread. Logs in `.medweave_local/logs/`.
+
+- Red test run, 2 failed (`adaptive-red16.log`).
+- Regression tests plus aggregation, concurrency, cross-host, four-process and incompatible-preset
+  suites, 20 passed (`adaptive-green16.log`).
+- `python -m pytest tests -q --tb=short` with etcd 3.6.17 and OpenTofu 1.13.11, 938 passed,
+  zero skipped in 663.45 s (`training16.log`). After the import cleanup both regression tests
+  passed again (`adaptive-final16.log`). Ruff passed on the changed Python files.
+
+The 12 Dec AWS handoff describes a bounded validation. On 16 Dec read-only EC2 queries matched
+one stopped instance at each handoff address, each with one attached volume and one available
+NAT gateway in its VPC. No resources were changed. The raw report, source revision and charges
+remain outstanding. Review recurring resources with the account owner before any new deployment.
+
+## 2026-12-16 — Report evidence and integration context
+
+[Project context](../PROJECT_CONTEXT.md) links the placement fix `e75953f`, historic measurements,
+limitations and reproduction steps. The reporting checkout at `d7f285c` passed 161 tests
+(`report16-run.log`). PR #3 merged as `60cb7cf` after both hosted suites passed. No accuracy rerun.
+
+The local archive `.medweave_local/archives/evidence-20261216.zip` passed a CRC test and a
+SHA-256 read-back of all 57 entries listed in its manifest. Archive SHA-256
+`9e10ccc7be63d71ba2cd9244f41274a5d2ba8f01e8267b0a66b0b82eaed405f0`.
+It contains historic logs and evidence, no training shards or checkpoints. Keep it private.
+Next, verify the combined tree and keep the Observatory scheduler revision reachable.
+
+## 2026-12-16 — Integration checks and Observatory pin (D3)
+
+The reporting merge `60cb7cf` joined training in `803d28b`. The only conflict was DECISIONS.
+Both versions' nonblank lines were verified in order. The inference candidate `71b5d05` preserves
+`66532ec` and scheduler `6cf2b07`. Three additional commits at `7f43244` remain a separate track.
+
+Windows results under `.medweave_local/logs/` from the project environment:
+
+- Inference initially failed collection with two test modules called `test_store.py`. After the
+  rename the first live run had 13 failures and a teardown error (`node16-run.log`).
+  With the portability fixes, serving passed 288 with 8 skips (`node-serving16.log`).
+  The default inference suite passed 1,057 with 116 skips (`node-default16.log`).
+- Combined checkout of reporting, training and inference before D3, verified against the proposed
+  merge outside docs, with live etcd. 1,225 passed, 12 skipped in 539.23 s (`integrated16.log`).
+  Skips were four OpenTofu tests (passed in the D2 run), six GPU tests and two POSIX mode checks.
+- D3 reproduced the missing-commit hint pointing to a branch slated for removal. The new test
+  failed before the fix, then all six Observatory tests and Ruff passed. Default suite on the
+  training and reporting merge after D3 passed 922 with 120 skips (`training-merged16.log`,
+  without etcd, OpenTofu or GPU runtimes).
+- Production web build passed. The initial restricted browser run could not launch Git Bash for
+  certificate setup. With normal local access, the state endpoint returned 200. The Serve screen
+  identified `6cf2b07`, processed 16 urgent, 42 routine and 90 batch requests, and capped both
+  urgent requests from D at routine. The workload simulates model service time.
+
+Next, confirm both integration tips are reachable from main before retiring their refs.
+For the AWS evidence follow-up see PROGRESS.
+
+## 2026-12-16 — Hosted integration checks (D4)
+
+[Training PR #4](https://github.com/Vikas-ai56/MedWeave/pull/4) failed one Linux test at
+`38100fd`. The watchdog checks executable availability with `shutil.which`. The fixture created
+an empty file without execute permission. A WSL check reproduced the lookup failure, then found
+the file when created with mode 0700. The test now gives its placeholder that mode. It still
+checks the missing-binary case and never invokes a cloud operation. All seven watchdog tests
+and Ruff passed locally. The full default suite passed 922 with 120 skips in 219.56 seconds
+(`.medweave_local/logs/pr4-watchdog16.log`, without etcd, OpenTofu or GPU runtimes).
+
+[Inference PR #5](https://github.com/Vikas-ai56/MedWeave/pull/5) at `71b5d05` initially had a
+single Linux failure. One of six requests from a second site was refused during a 300-request
+burst. The test recorded only the refusal count. Eight Windows trials with fresh fixtures passed
+(`.medweave_local/logs/pr5-fresh16.log`). This observation remains relevant to the load campaign.
+
+## 2026-12-16 — PR #4 merged; PR #5 burst refusal not reproduced (D5)
+
+[PR #4](https://github.com/Vikas-ai56/MedWeave/pull/4) passed Linux, Windows and the secret scan
+at `cb901e0` and was merged with a merge commit as `c542ecc` (parents `60cb7cf` and `cb901e0`).
+The matcher fix `e75953f` and the pin commit `38100fd` are on `main`. The `training-demo` branch
+and the local `feature/distributed-training` (`ef37389`, contained in `main`) were then deleted.
+
+[PR #5](https://github.com/Vikas-ai56/MedWeave/pull/5) at `71b5d05` still fails one Linux test twice:
+`test_a_hospital_flooding_the_node_does_not_keep_another_hospital_out` refuses `inst-1` once in six
+while `inst-2` sends 300 requests. The test records only the count, so the refusal code is unknown.
+I could not reproduce it:
+
+- Windows, 24 threads: 12 isolated runs, 6 runs with 1,500 flood requests and 12 runs with the process
+  pinned by affinity mask (whether the mask took effect is unverified). All passed, with refusal
+  logging added in a scratch copy.
+- Linux (WSL Ubuntu, Python 3.12, torch 2.15 CPU, CI's requirements): 10 isolated runs passed. The
+  serving suite on two cores passed 4 of 4 (288 passed, 6 skipped). The full `tests` tree on four
+  cores passed the flood test; four unrelated failures there come from my setup: a WSL clock 53 s
+  behind the host (two `certificate is not yet valid`), a copy without `.git`, and no pinned stub
+  generator. Log: `.medweave_local/logs/pr5-linux-full-suite-20261216.log`.
+
+Untested hypothesis from reading the code: `serving/node/server.py` sets
+`maximum_concurrent_rpcs` to capacity + queue + 4 (14 here). gRPC applies that cap before the handler
+knows the hospital, so a flood that keeps all 14 slots busy would refuse `inst-1` with
+`RESOURCE_EXHAUSTED` however fairly the scheduler orders work. I could not make that happen.
+
+Next: apply `.medweave_local/patches/pr5-refusal-diagnostics.patch` to the PR #5 branch (it puts each
+refusal's code and details in the assertion message, and leaves the requirement that all six requests
+succeed), and read the next CI failure. Do not merge #5 or loosen the test before the cause is known.

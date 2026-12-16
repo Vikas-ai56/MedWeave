@@ -5,7 +5,7 @@ listener that serves pickled calls on its `Hospital`, one thread per connection.
 opens one connection per calling thread, so a hospital can serve another owner's provider calls while
 its own owner call is still running (T5.1's two roles per site). `clock` answers with the hospital
 process's `time.monotonic()`, its process id and the clock's implementation, for the launcher's
-calibration.
+calibration. `layout` lists the convolution layers of the committed private checkpoint (T5.4).
 """
 
 import os
@@ -14,11 +14,13 @@ import threading
 import time
 from multiprocessing.connection import Client, Connection, Listener
 
+from coordinator.engine.fingerprint import institution_checkpoint_state
 from coordinator.engine.staging import OutcomeSource
 from coordinator.session.hospital import Hospital, SiteLost
 from coordinator.transport.client import StepFailed
+from experiments.distributed.four_process.common import conv_layout
 
-CALLS = frozenset({"up", "address", "provide", "own", "deliver_update", "reconcile", "staged_digest", "committed_fingerprint", "clock"})
+CALLS = frozenset({"up", "address", "provide", "own", "deliver_update", "reconcile", "staged_digest", "committed_fingerprint", "clock", "layout"})
 
 
 class HospitalHost:
@@ -62,6 +64,8 @@ class HospitalHost:
                 return ("ok", (time.monotonic(), os.getpid(), time.get_clock_info("monotonic").implementation))
             if method in ("up", "address"):
                 return ("ok", getattr(hospital, method))
+            if method == "layout":
+                return ("ok", committed_layout(hospital))
             if method == "reconcile":
                 return ("ok", hospital.reconcile(self.outcomes))
             return ("ok", getattr(hospital, method)(*args))
@@ -71,6 +75,14 @@ class HospitalHost:
             return ("step-failed", str(failure))
         except Exception as error:  # noqa: BLE001 - returned to the caller, which raises it
             return ("error", f"{type(error).__name__}: {error}")
+
+
+def committed_layout(hospital: Hospital) -> dict[str, list] | None:
+    """The Head and Tail convolutions of the committed private checkpoint, or None before one exists."""
+    if not hospital.site.checkpoint.exists():
+        return None
+    state = institution_checkpoint_state(hospital.site.checkpoint)
+    return {part: conv_layout(state[part]) for part in ("head", "tail")}
 
 
 class RemoteHospital:
@@ -108,6 +120,9 @@ class RemoteHospital:
 
     def clock(self) -> tuple[float, int, str]:
         return self._call("clock")
+
+    def layout(self) -> dict[str, list] | None:
+        return self._call("layout")
 
     def close(self) -> None:
         connection = getattr(self._local, "connection", None)

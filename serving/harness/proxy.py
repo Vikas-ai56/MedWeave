@@ -113,11 +113,16 @@ class TcpProxy:
 
     def serve(self, client: socket.socket) -> None:
         try:
-            upstream = socket.create_connection(self.target, timeout=5)
+            # Windows retries refused loopback connections for about two seconds.
+            # A dead local worker must fail fast enough for the neighbour to answer.
+            timeout = 0.2 if self.target[0] == "127.0.0.1" else 5
+            upstream = socket.create_connection(self.target, timeout=timeout)
         except OSError:
             client.close()
             return
         upstream.settimeout(None)
+        for connection in (client, upstream):
+            connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
         with self.lock:
             self.open += [client, upstream]
         Pipe(client, upstream, self).start()

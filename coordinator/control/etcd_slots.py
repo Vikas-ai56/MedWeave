@@ -26,6 +26,7 @@ import math
 
 import grpc
 
+from coordinator.control.etcd_tls import EtcdTLS, etcd_channel
 from coordinator.control.etcdpb import rpc_pb2 as rpc
 from coordinator.control.etcdpb import rpc_pb2_grpc
 from coordinator.control.slots import (
@@ -53,10 +54,10 @@ def _decode(raw: bytes) -> Lease:
 
 
 class EtcdSlotLedger:
-    def __init__(self, endpoint: str, namespace: str, timeout: float = 5.0) -> None:
+    def __init__(self, endpoint: str, namespace: str, timeout: float = 5.0, tls: EtcdTLS | None = None) -> None:
         self.prefix = f"/medweave/{namespace}/slots/".encode()
         self.timeout = timeout
-        self._channel = grpc.insecure_channel(endpoint)
+        self._channel = etcd_channel(endpoint, tls)
         self._kv = rpc_pb2_grpc.KVStub(self._channel)
         self._lease = rpc_pb2_grpc.LeaseStub(self._channel)
 

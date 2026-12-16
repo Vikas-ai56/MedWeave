@@ -42,6 +42,8 @@ class OnnxRunner:
         if external:
             raise ModelFileError(f"weights must be inside the file, found separate data for {external}")
         options = ort.SessionOptions()
+        # Requests already run concurrently. Avoid a pool per model part competing for every core.
+        options.intra_op_num_threads = 1
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
         provider = os.environ.get("MEDWEAVE_ONNX_PROVIDER", "CPUExecutionProvider")
         available = ort.get_available_providers()

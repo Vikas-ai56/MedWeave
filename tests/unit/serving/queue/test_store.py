@@ -1,6 +1,7 @@
 """The queue file: what is written is on disk before the call returns, claiming is atomic, order is by class
 then age, a sender that dies loses nothing, and finished rows are handed over once."""
 
+import os
 import stat
 import threading
 
@@ -47,6 +48,7 @@ def test_a_request_is_on_disk_the_moment_add_returns(tmp_path, clock):
     assert row.valid_until == 1000.0 + 3600.0
 
 
+@pytest.mark.skipif(os.name != "posix", reason="Unix mode bits do not describe Windows ACLs")
 def test_the_queue_files_can_be_read_by_their_owner_only(tmp_path, clock):
     store = Store(tmp_path / "q.sqlite", clock)
     add(store, "t1")

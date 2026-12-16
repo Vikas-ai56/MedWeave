@@ -1,5 +1,6 @@
 """The inference authority issues certificates a hospital device and a node cannot swap, and keeps keys private."""
 
+import os
 import stat
 
 import pytest
@@ -46,6 +47,7 @@ def test_a_node_certificate_may_only_authenticate_a_server_and_lists_its_hosts(a
     assert [str(address) for address in names.get_values_for_type(x509.IPAddress)] == ["127.0.0.1"]
 
 
+@pytest.mark.skipif(os.name != "posix", reason="Unix mode bits do not describe Windows ACLs")
 def test_private_keys_are_readable_by_their_owner_only(authority):
     _, key_path = issue_device(authority, "inst-1")
     for path in (authority / "ca.key", key_path):

@@ -44,8 +44,15 @@ Per-site certificates (`make_certs.sh --site`, T3.4) are generated the same way 
 `run_local.sh` is a zsh script (`${0:A:h}`, `venv/bin/`) and does not run on Windows. Docker is
 installed but the engine was not running. The in-process session tests
 (`test_full_session_with_four_institutions_and_two_rounds`) drive a full four-institution session
-through the real handlers and a real HTTP relay and pass. A real multi-process Flower smoke run is
-still owed: on a macOS/Linux machine, or via `docker compose run --rm session` once Docker is up.
+through the real handlers and a real HTTP relay and pass.
+
+**T0.8, 2026-12-01:** the one-round smoke ran unchanged in WSL Ubuntu from a clean clone of `7a3696b`.
+- Setup: Linux venv, Python 3.12.3, `requirements.txt` with CPU torch 2.15.0; zsh 5.9 unpacked without
+  root.
+- `zsh coordinator/flower_app/run_local.sh --run-config "num-rounds=1"` ended
+  `run 13544875724040082492: finished:completed`, exit 0, in 5 min 06 s.
+- A repeat run ended `run 3842264038304450498: finished:completed`, exit 0, in 3 min 32 s.
+- Still not run: Python 3.14 (the image) and hosted CI.
 
 ## Known behaviour of the baseline (what phase 4 changes)
 

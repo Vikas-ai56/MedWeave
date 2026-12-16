@@ -1,5 +1,16 @@
 # Decisions
 
+## [2026-12-16] Make local inference faults reproducible on Windows
+
+**Decision:** Terminate workers with the subprocess API. Bound local proxy connection setup to
+200 ms, disable buffering of small TCP writes and use one intra-op thread per CPU ONNX session.
+**Why:** A refused loopback connection took 2.04 s on Windows. A thread pool per model part
+also competed with concurrent requests. Both interfered with the failover timing tests.
+**Rejected alternatives:** Increasing the request deadlines or relaxing the forwarding checks
+would change what those tests demonstrate.
+**Risks / edge cases found:** Remeasure throughput when comparing against older builds.
+Process suspension still needs POSIX signals. Windows permissions need separate ACL verification.
+
 ## [2026-11-12] PathMNIST from the pinned Zenodo file, not the `medmnist` package
 **Decision:** Download `pathmnist.npz` from Zenodo record 10519652 and verify MD5
 `a8b06965200029087d5bd730944a56c1` (both from medmnist 3.0.2 metadata); read it with NumPy.
@@ -1636,6 +1647,253 @@ behaviour against etcd by passing the same 40 contract tests unchanged.
 - **Etcd load.** The coordinator asks etcd for the deadline before every offer and every 0.2 s while
   waiting; fine for four owners, to be measured on WAN links (P5).
 
+## [2026-12-01] Two model presets selected by the manifest; incompatible contributions refused before admission (T5.4)
+
+**Decision:**
+- **Presets are named adapters** (`coordinator/engine/adapters.py`), each an id, a version and a
+  `SplitModelConfig`:
+  - `path_cnn_v1-group` v1 is `path_cnn_v1_config(norm="group")`. It is the default and equals
+    `MODEL_CONFIG`, the Flower baseline's model.
+  - `path_cnn_v2-group` v1 is `path_cnn_v2_config(norm="group")`, with two conv units per stage.
+    Its Backbone has 4 convs (277,632 parameters) against v1's 2 (92,736), and its Head has 2 against 1.
+    The cut shapes are the same: Head output 32×14×14, Backbone output 128×7×7.
+- **The manifest pins the preset.** `session_manifest(..., adapter=)` writes the preset's id and
+  version, its shared-tensor schema and both boundaries into the run manifest. A v1 manifest built
+  this way has the same manifest id as before T5.4.
+- **One resolver for every party.** `adapter_of(manifest)` gives the preset seeded with the manifest's
+  model seed. It first checks that the manifest's shared tensors and boundaries are exactly the
+  preset's, and raises `AdapterError` otherwise. Its callers:
+  - the coordinator, for genesis (`SessionDriver.open`);
+  - each hospital, for its private Head and Tail, checkpoint loading (`load_institution(..., model)`),
+    the provider's Backbone and the split-step schema of both transport boundaries
+    (`Hospital.run_model`, which reads the run's manifest from the control store, `manifests=`).
+  Hospitals are never told the preset. In the four-process run only the coordinator is configured with
+  it.
+- **The window refuses an incompatible contribution before anything is replicated or admitted**
+  (`SyncBackboneFedAvg.offer`), checking in this order:
+  1. the assignment's manifest id must be the run's;
+  2. the update must have exactly the manifest's shared-tensor schema (names, shapes, dtypes; already
+     present since T5.2);
+  3. the base must be the window's parent, and the contribution must pass the window's own screen;
+  4. the assignment must be the one the store recorded for that attempt.
+- **A hospital refuses** to provide or own an assignment that names another manifest than its run's,
+  before any model is built.
+
+**Why:**
+- **"A different manifest ID alone would allow a mislabeled v1 run to pass."** So identity is checked
+  against content in three places:
+  - `adapter_of` refuses a manifest whose schema is not its preset's;
+  - the four-process evidence compares the conv layers of the published Backbone and of every committed
+    private checkpoint with the layers the selected preset builds;
+  - the window checks every update's tensors against the manifest.
+- **The transport cannot tell the presets apart.** v1 and v2 have equal `StepSchema`s because they cut
+  at the same shapes. A v1 Backbone sent under a valid v2 assignment would pass every boundary check.
+  Only the shared-tensor schema separates the presets, so that check stands on its own and does not
+  rely on the manifest check before it.
+- **Resolving from the manifest, not from configuration,** means a hospital cannot train a different
+  model than the run it joined. Checkpoints enforce the same rule independently: a v1 private
+  checkpoint does not load into v2 (`CheckpointError`, "does not match the configured architecture").
+
+**Rejected alternatives:**
+- **Selecting the preset by a process flag or environment variable.** Each process could disagree with
+  the run, and nothing recorded would show it.
+- **Trusting the manifest id alone,** or the adapter label alone. See Why.
+- **Detecting the preset from tensor shapes at the boundary.** The cut shapes are equal.
+- **Checking compatibility only at merge time.** A refused contribution would already be replicated and
+  admitted, and might be frozen into a cohort.
+
+**Risks / edge cases found:**
+- **The guards overlap on purpose.** With the manifest check disabled, a v1 contribution is still
+  refused, by its schema. With the schema check disabled, a v1 Backbone under a valid v2 assignment was
+  *accepted* into the window. Each regression test fails on its own guard.
+- **A hospital that ignored the manifest** (shown by forcing `run_model` to v1) cannot take part in a v2
+  run. The provider cannot load the v2 parent, and nothing is published.
+- **Presets are frozen once used.** Changing a preset's layers needs a new adapter version, otherwise
+  old manifests would resolve to a different model. Unknown ids or versions are refused.
+- **`path_cnn_v2_config` and the adapter ids are part of the T1.3 manifest contract** under T0.5
+  review. They are not yet in `docs/shared_interfaces.md`.
+
+## [2026-12-01] Cross-host path through site agents; etcd on its own PKI; one OpenTofu root per stage (T5.5 readiness)
+
+**Decision:**
+- **Coordinator-to-hospital calls go through a site agent** (`coordinator/agent`). It is a unary gRPC
+  service over the site's mutual-TLS certificate, with a length-prefixed JSON header and raw bytes; nothing
+  is pickled. Callers:
+  - `Provide` and `Own`: the **live leader** only (`ControlStore.leader`), and only for the assignment the
+    store recorded for that attempt, still `open`, under the leader's current epoch;
+  - `DeliverUpdate`, `RegionPut` and `RegionDelete`: the live leader;
+  - reads (`RegionGet`, `RegionList`, `Clock`, `Describe`, `Reconcile`, digests, layer layout, audit): any
+    hospital.
+  Region keys must stay under `runs/`.
+- **Shared-artifact regions are reached through their hospital's agent** (`RemoteRegionStore`), backed by
+  the site's `region/` directory locally or its regional S3 bucket on AWS (C4 `S3RegionStore`). A remote
+  region's `location()` is `agent://<hospital>`: every call is verified against that hospital's
+  certificate, and the name needs no call while hospitals are still starting.
+- **etcd uses mutual TLS on client and peer URLs with its own CA** (`infra/pki/make_etcd_certs.sh`,
+  `coordinator/control/etcd_tls.py`). Hospitals hold a client pair; every voter, the witness included,
+  holds a member pair. A split-step certificate cannot open etcd, and the witness's certificate cannot
+  open an agent.
+- **`Hospital(listen=, advertise=)`**: the split-step port binds the given address and advertises the
+  host's private address. The default remains `127.0.0.1`.
+- **The two-region smoke is the data path only** (`experiments/distributed/remote_turn.py`): one owner
+  turn from a deterministic genesis, compared with the in-process reference. It has no publication,
+  because two regions cannot meet the three-region rule.
+- **The four-owner overlap across hosts is reported as a lower bound** (`overlap_bound.py`): each host's
+  offset range comes from round-trip calibrations every 10 s, widened by a stated slew (chrony
+  `maxslewrate 500`). Calibrations that contradict the slew void the bound.
+- **One OpenTofu root** (`infra/tofu/deployment`): a site catalog and `smoke-2r` / `full-4r` var files,
+  providers `for_each` over the whole catalog, every resource tagged with the run, stage, owner and expiry.
+  Egress goes through an internet gateway with a public IPv4 per instance and no inbound rule; access is
+  SSM only.
+
+**Why:**
+- **The T5.3 bridge cannot cross hosts safely.** It unpickles whatever arrives on a loopback socket, and
+  its authkey travels through a shared directory. mTLS with the deployment's certificates gives each
+  call a verified caller. Binding `Provide`/`Own` to the recorded assignment and the live epoch implements
+  "workers use the authoritative record before changing externally visible state": a stale leader, a
+  replayed message or a forged budget cannot start work.
+- **JSON frames instead of new protobuf messages:** no codegen step or new pinned stubs for a small
+  control surface. Tensors still travel in the typed split-step contract (T3.1).
+- **A separate etcd PKI** keeps the witness's credentials useless anywhere but etcd's peer and client
+  ports, and keeps hospital split-step keys out of the control plane.
+- **Data path first.** It isolates network, TLS and placement from durability, which needs three regions
+  by design.
+- **A lower bound** is the only overlap claim that survives clock uncertainty across regions; a point
+  estimate could report overlap that never happened.
+- **Egress through an IGW with public IPv4 and no inbound rule** costs about $0.005/h per address. The
+  alternatives are a NAT gateway (hourly per region plus per-GB) or three interface endpoints per region,
+  either of which would dominate a one-hour smoke.
+
+**Rejected alternatives:**
+- **Hospitals pulling assignments from etcd.** It would need a new dispatch protocol, and the driver's
+  semantics (reassignment, lost sites) are proven with push calls.
+- **Exposing the T5.3 bridge over TLS.** Pickle stays unsafe even behind TLS.
+- **One CA for split-step and etcd**, which would give every credential every door.
+- **Private DNS zones for names.** Peers verify the site id in the certificate, not the address.
+- **One root per stage.** Two copies of the topology would drift apart.
+- **A NAT gateway or interface endpoints for the smoke.** See Why.
+
+**Risks / edge cases found:**
+- **etcd peer client-cert auth checks the dialling member's source address.** On one machine every member
+  dials from `127.0.0.1`, so local member certificates also name it. On AWS a member dials from its own
+  private address.
+- **Provider `for_each` and module `for_each` over the same set** let shrinking `sites` remove a provider
+  with the resources it must destroy (OpenTofu warned). Providers now iterate over the whole catalog.
+- **`CLOCK_MONOTONIC` is slewed by NTP**, and chrony can adjust faster than 500 ppm unless configured. The
+  slew is a stated, configured assumption, checked against the calibrations.
+- **The S3-backed region on AWS has run only against the C4 offline double** (boto3 is not installed
+  here). It is untested live until the smoke or the four-region run.
+- **The account-wide budget counts all of the account's spend.** It is a lagging backstop; expiry and
+  teardown are the controls.
+
+## [2026-12-02] The three-hour cutoff enforced on the hosts and by a watchdog; pins from the preflight; official prices (P1 preparation)
+
+**Decision:**
+- **The time limit is enforced by two independent destroyers.**
+  - A teardown watchdog (`experiments/distributed/teardown_watchdog.py`) starts on the operator's
+    machine before `apply`. At start + 180 min it runs `tofu destroy` in the stage's workspace and then
+    `aws_inventory`, up to three times.
+  - Each host has its own deadline. Its first-boot script writes boot + `max_runtime_minutes`, and a
+    systemd timer powers it off then. `instance_initiated_shutdown_behavior = "terminate"` turns that
+    power-off into termination, which also deletes the disk and releases the public IPv4 address.
+- **The other two controls only report.** The `medweave:expires-at` tag is a label. The budget is an alert.
+- **The preflight pins the placement and the image.** Zones are pinned by zone id, and the deployment no
+  longer looks up zones or AMIs. `ami_ids` and `availability_zone_ids` are required variables, filled
+  from the preflight's local pins file.
+- **The AMI is verified, not only looked up.** It comes from Canonical's public SSM parameter and is
+  checked with `DescribeImages` for owner, architecture, state and root device.
+- **Unknown is not a pass.**
+  - A preflight check that the profile cannot answer is `unknown`, with the reason.
+  - An inventory call that fails goes under `errors`, and the run is then not clean.
+  - Every list is read to its last page.
+- **Prices come from AWS's public price list files**, read without an account. Each rate must match
+  exactly one row. The record keeps each file's version, publication date and SHA-256.
+- **`validate` is not enough.** `tofu console` evaluates each stage's locals in a test.
+
+**Why:**
+- The request asks for one mechanism that destroys at three hours whatever the run does. The watchdog
+  watches only the clock, so a hung training process or a failed launcher does not delay it. Destroy is
+  idempotent, so the watchdog can fire after a normal teardown without harm.
+- The watchdog still depends on the operator's machine and sign-in session. The host deadline depends on
+  neither, and it covers everything billed by the hour.
+- What the host deadline leaves (VPCs, peering, buckets, keys, IAM, budget) costs about $0.003/h until
+  someone destroys it.
+- Zone names map to different physical zones in each account; zone ids do not. A plan should not
+  change its image because Canonical published one between plan and apply.
+- An `AccessDenied` that reads as "nothing found" would report a dirty account as clean.
+- A first page that reads as "everything" would hide a leftover.
+- The earlier estimate used third-party aggregators.
+- `validate` accepted a string `<` comparison that fails as soon as the peering pairs are evaluated.
+
+**Rejected alternatives:**
+- **The expiry tag as the mechanism.** Nothing acts on a tag unless a scheduled job is deployed, and that
+  job would be one more resource, with its own permissions, to create and tear down.
+- **A budget action.** Budget data lags by hours, and an action can stop instances but cannot destroy the
+  stack.
+- **A scheduled Lambda or EventBridge rule in the account** that terminates by tag. It is credential-free,
+  but it is more infrastructure than a one-hour smoke needs. The host deadline gives the same guarantee
+  for compute.
+- **Relying on `tofu destroy`'s exit status.** The watchdog checks with the inventory.
+- **Pinning zone names.** See Why.
+- **Looking up the AMI at plan time.** See Why.
+
+**Risks / edge cases found:**
+- **The default workspace.** `tofu destroy` there finds no state and removes nothing, exit 0. The
+  watchdog sets `TF_WORKSPACE` to the stage; a test covers it.
+- **The tagging API lists resources for a while after they are deleted.** That is why the watchdog's
+  retries wait 2 and then 4 minutes.
+- **The IAM Identity Center session must outlast the deadline**, or the watchdog's destroy fails. The
+  host deadline still ends compute. The session length is to be confirmed at sign-in.
+- **A host that never runs its first-boot script has no deadline.** The watchdog covers it.
+- **Free tiers are ignored**, so the estimate is an upper bound.
+- **A KMS key pending deletion is not billed** (AWS KMS pricing page). Only a key whose deletion was
+  never scheduled keeps costing.
+
+## [2026-12-11] The evaluator demo drives the real pipeline, not a mock-up (D1)
+
+**Decision:** The Observatory starts the real components behind every live screen: five etcd voters,
+the four-process harness's hospital and coordinator processes, the split-step client and server with the
+production fault injector, and the inference node's scheduler. The page only renders what those
+processes report. Recorded numbers carry their commit and date, and the page labels each screen live or
+recorded.
+
+**Why:**
+- The point of the demo is explainability. A drawn animation explains a design; a live run shows that the
+  design holds, and the evaluator can ask for it to be broken (stop a voter, kill the coordinator).
+- The harness already had the scenarios (`overlap_run`, the `frozen` barrier, `withhold`). Reusing them
+  costs less than a separate simulation that could drift from the code.
+- The kill button unlocks only once the coordinator is paused at the lock point (`barrier="frozen"`), so
+  the outcome never depends on how fast someone clicks.
+- Each scenario gets a fresh etcd namespace and run directory, so runs never see each other's state.
+
+**Rejected alternatives:**
+- **Scripted timelines.** Faster to build and always smooth, but they would show nothing an evaluator
+  could not draw on a whiteboard, and they would quietly go stale.
+- **Merging `feature/inference-node` to get the scheduler.** It is a teammate's unmerged branch.
+  `serving.py` extracts the pinned files with `git show` and runs them unchanged, and screen 7 says so.
+- **A new frontend stack.** The page uses Vite + React like the existing dashboard.
+
+**Risks / edge cases found:**
+- **The recover deadline.** An 8 s window closed below the floor before training finished on real data.
+  It is now 20 s, and the arm step refuses any closure other than `deadline`.
+- **System Python has protobuf 5**, which cannot load the generated 6.33 stubs; the README says to use
+  the venv.
+- **The live overlap number depends on the laptop.** Screen 3 defaults to the recorded T5.3 run and labels
+  the live one as this machine's.
+
+## [2026-12-16] Keep every candidate edge in adaptive placement
+
+**Decision:** Index each edge by the owner and provider from the current cost entry.
+
+**Why:** The flow solver can select several pairs. Reading its result requires the forward edge
+for each candidate. Reusing the last pair from the cost loop discarded the other edges.
+
+**Rejected alternatives:** Falling back to a fixed ring would ignore timing and wait age when
+providers are scarce.
+
+**Risks / edge cases found:** An empty placement can incorrectly halt a healthy round. Tests cover
+both a four-site tie and the waiting owner's next turn with one provider.
+
 ## [2026-12-01] Proposed: MedWeave serves only models it trains
 **Status:** Proposed — needs approval from all four members (`docs/inference/spec-inference-proposal.md`,
 item 1). Not in effect.
@@ -2236,3 +2494,11 @@ PathCNN matched PyTorch within 6e-6 in every format, 100% same top label. Findin
 - The local Modal client on the development Mac was disconnected mid-run three times, which cancels an
   attached run; detached runs that print their report to Modal's logs completed.
 
+## [2026-12-16] Recover the Observatory scheduler by commit
+
+**Decision:** Fetch the exact scheduler revision when a checkout lacks it.
+**Why:** The source branch can disappear after integration. The demonstration measures one
+specific scheduler revision.
+**Rejected alternatives:** Reading the current scheduler would silently change the workload.
+**Risks / edge cases found:** A shallow checkout may lack the object even after a merge.
+The missing-object test checks the full commit ID in the recovery command.
