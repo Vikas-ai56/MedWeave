@@ -151,7 +151,10 @@ def summarize(values: list[float]) -> dict[str, float]:
 
 def environment() -> dict[str, Any]:
     def git(*args: str) -> str:
-        return subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout.strip()
+        try:
+            return subprocess.run(["git", *args], capture_output=True, text=True, check=False).stdout.strip()
+        except FileNotFoundError:  # a host without git (the AWS hosts run from a source archive)
+            return ""
 
     return {"revision": git("rev-parse", "HEAD"), "python": sys.version.split()[0], "torch": torch.__version__,
             "host": socket.gethostname(), "cpus": os.cpu_count(), "pid": os.getpid()}  # fmt: skip

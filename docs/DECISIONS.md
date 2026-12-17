@@ -2534,3 +2534,31 @@ SSH would require keys and open ports; SSM needs neither.
   rate. Whether a synchronous round should share one rate is a proposal for the team. It is not
   changed here.
 - PowerShell 5.1 splits `-var-file=path.json` at the dot. Run OpenTofu from bash.
+
+## [2026-12-17] G1 on every hospital link of a four-region stage
+
+**Decision:** G1's data-path smoke (aws-readiness §4, E1–E9) runs on all 12 ordered hospital pairs of a
+new `full-4r` stage (`g1-links`), not on the single Mumbai–Singapore pair of `smoke-2r`:
+- two disjoint pairs per slot, so no host is owner and provider at once;
+- a 60-batch `remote_turn` per pair;
+- TCP connects to the witness's etcd peer port;
+- the two-region publication refusal (E7) on each hospital.
+G0 is confirmed by the team. G2 is closed: its exit criteria are met (WORKLOG D6, C5, C6).
+**Why:** The gate asks for a passing two-region smoke and all ten regional paths measured. Only ICMP was
+measured on the ten paths. One pair would leave five hospital links without bytes, step latency or
+channel setup. The four-region stage, install and runbook are already proven (D6), and every extra pair
+costs seconds of compute.
+**Rejected alternatives:**
+- `smoke-2r`: one link only, and its runbook is not exercised.
+- Reusing the 12 Dec instances: they belong to the inference benchmarks.
+- Running pairs concurrently on shared hosts: owner and provider work would contend for four vCPUs and
+  distort the step latency.
+**Risks / edge cases found:**
+- The owner's own partition `manifest.json` lives under `data/`. Isolation flags only a shard (`.npz`)
+  named for another hospital, and any data file opened by the provider.
+- `remote_turn` recorded the revision with `git`, which the archive-based hosts may lack. It now
+  records an empty revision instead of failing; the run records its revision in `prepared.json`.
+- E7 reads both buckets' locations before the count check. A refusal therefore shows that two real
+  regions were reached and still could not publish.
+- The Compose harness and coordinator death with voter loss are outside G2's exit criteria. They stay
+  as later hardening.

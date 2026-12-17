@@ -2841,3 +2841,36 @@ Inter-region transfer was not metered by the run. The account's Cost Explorer fi
   no-publication refusal (E7);
 - a second adapter on AWS (T5.4 covered it locally);
 - coordinator death with voter loss.
+
+## 2026-12-17 — G0 confirmed, G2 closed, G1 link campaign prepared (D7)
+
+**Gate status:**
+- G0 is confirmed by the team.
+- G2 closes on its exit criteria in the plan. The five-member local cluster ran a short session and
+  survived leader death before and after commit, with one transition and no owner checkpoint ahead
+  (T4.2, C5, C6). Four sites and the witness booted on AWS from the OpenTofu stage (D6).
+- The Compose harness and coordinator death with voter loss were extra and stay for later.
+
+**G1 tooling.**
+- **Module:** `experiments/distributed/aws_run/links.py` covers the six-slot schedule (every ordered
+  hospital pair once, two disjoint pairs per slot), host scripts, witness TCP probes, the E7 check over
+  two real shared buckets, and the analysis. That analysis yields per link: parity, TCP RTT, channel
+  setup, Forward/Backward p50 and p95 against provider compute, bytes per batch, goodput, retries and
+  isolation.
+- **Tests:** `tests/unit/experiments/test_aws_links.py` has 7 tests. Together with `test_remote_turn.py`
+  and `test_aws_run.py`, 16 passed.
+- **Local check, one pair:** `remote_turn local` on the full seed-0 partition, inst-1 → inst-2, 8
+  batches, then `links.analyze` on its records.
+  - Update and private state identical to the reference.
+  - Owner and provider exit 0.
+  - Bytes per batch: 3,211,437 / 3,211,433, of which 3,211,264 are tensor bytes.
+  - Forward p50 48.4 ms against 7.7 ms compute.
+  - Isolated.
+  - That run caught a false isolation flag on the owner's own manifest, fixed before commit.
+
+**Stage.**
+- Read-only preflight for full-4r: ready, no problems, pins unchanged from D6.
+- Saved plan `g1-1217`: 128 to add, sha256 `ac7cdab1…4919`, no alert email in the plan text.
+- Not applied: awaiting approval.
+- Estimate: about 1 h, $1.5 (compute about $0.87/h for the five hosts, about 4.6 GB between regions).
+  At most $3 if the 3-hour watchdog has to destroy the stage.
