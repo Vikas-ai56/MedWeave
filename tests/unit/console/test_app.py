@@ -129,3 +129,14 @@ def test_config_needs_every_setting_and_a_long_secret(tmp_path):
         ConsoleConfig.from_env({k: v for k, v in env.items() if "PASSWORD" not in k})
     with pytest.raises(ConfigError, match="32 bytes"):
         ConsoleConfig.from_env(env | {"MEDWEAVE_CONSOLE_SESSION_SECRET": "ab" * 8})
+
+
+def test_gate_config_needs_secrets_and_defaults_to_the_dashboard_port():
+    from console.config import GateConfig
+
+    env = {"MEDWEAVE_CONSOLE_PASSWORD_HASH": "x", "MEDWEAVE_CONSOLE_SESSION_SECRET": "ab" * 32}
+    assert GateConfig.from_env(env).port == 8095
+    with pytest.raises(ConfigError, match="PASSWORD_HASH"):
+        GateConfig.from_env({k: v for k, v in env.items() if "PASSWORD" not in k})
+    with pytest.raises(ConfigError, match="32 bytes"):
+        GateConfig.from_env(env | {"MEDWEAVE_CONSOLE_SESSION_SECRET": "ab" * 8})

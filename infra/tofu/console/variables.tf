@@ -51,8 +51,15 @@ variable "certificate_arn" {
 }
 
 variable "console_port" {
-  type    = number
-  default = 8090
+  description = "8095 for the control plane dashboard behind the login gate (python -m console.dashboard)"
+  type        = number
+  default     = 8095
+}
+
+variable "health_check_path" {
+  description = "an open path the gate answers without a session"
+  type        = string
+  default     = "/api/healthz"
 }
 
 variable "run_id" {

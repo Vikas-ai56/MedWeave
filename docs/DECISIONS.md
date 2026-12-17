@@ -2636,3 +2636,28 @@ keeping the dark neon theme.
 ## [2026-12-17] The dashboard header uses the MedWeave logo
 
 The header pairs the MedWeave title with four woven jade loops around a medical cross. The loops represent the four hospitals collaborating while keeping patient data at each site. Vite bundles the transparent PNG with the dashboard so it can load from the local server. The adjacent title supplies the accessible name.
+
+## [2026-12-17] The control plane dashboard goes on the internet only behind a login gate
+
+**Decision:** The control plane dashboard (`control_plane.app`, inference team) is served through
+`console.gate.Gate`, an ASGI middleware that denies every HTTP route and the `/ws` stream without a signed
+session cookie. Open: `/api/healthz`, `/healthz`, `/gate/login|logout|session`. Entry point
+`python -m console.dashboard` on port 8095; the ALB module's default port and health path now match.
+The dashboard's files are not changed; integration is the merge `68a9ec7` from `demo/newui-batch-infer`.
+**Why:** The dashboard has no authentication and allows every CORS origin, while its routes power EC2
+hosts on or off (`/api/ec2/power`), run shell commands (SSM), issue client certificates
+(`/api/security/issue`), edit the deny-list and inject faults. On a public ALB that is control of the
+account's hosts and of inference-client identity for anyone who finds the address. Default deny at the
+edge fails closed for routes added later.
+**Rejected alternatives:**
+- Editing `control_plane/app.py` to add auth: it is the inference team's file and a second source of truth.
+- ALB OIDC (Cognito): needs an identity provider and a domain.
+- IP allow-list alone: one leaked or shared address would still expose every route.
+- Basic auth: browsers cache it and cannot log out.
+**Risks / edge cases found:**
+- One shared password: no per-person audit. A per-user login is a later step.
+- The dashboard's own risky routes have no confirmation step; the gate only decides who may call them.
+- It needs `control-plane-access.yaml` applied to the Mumbai instance role (existing IAM, not applied).
+- The page build (`control_plane/web/dist`) is outside the source archive and must be copied to the host.
+- The branch's code hard-codes instance ids, private IPs and bucket names in a public repository.
+- Not run live here: tests drive the real app with its AWS operations patched to raise.

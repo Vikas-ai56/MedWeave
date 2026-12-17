@@ -1,0 +1,19 @@
+[Unit]
+Description=MedWeave control plane dashboard behind the login gate
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Same layout as the other MedWeave services on the host: source under /opt/medweave/app, venv in /opt/medweave/venv.
+# The built page (control_plane/web/dist) is not in the source archive; copy it to the host first.
+WorkingDirectory=/opt/medweave/app
+Environment=PYTHONPATH=/opt/medweave/app
+EnvironmentFile=/etc/medweave-console.env
+ExecStart=/opt/medweave/venv/bin/python -m console.dashboard
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

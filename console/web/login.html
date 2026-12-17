@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedWeave sign in</title>
+<style>
+  body { margin:0; min-height:100vh; display:grid; place-items:center; font:15px/1.5 system-ui, sans-serif; color:#1b2430; background:#f6f8fa; }
+  form { width:min(340px, 90vw); padding:24px; background:#fff; border:1px solid #dfe4ea; border-radius:8px; }
+  h1 { font-size:17px; margin:0 0 16px; }
+  input { width:100%; box-sizing:border-box; font:inherit; padding:8px 10px; border:1px solid #dfe4ea; border-radius:6px; }
+  button { margin-top:12px; font:inherit; padding:8px 16px; border:0; border-radius:6px; background:#1f4f8f; color:#fff; cursor:pointer; }
+  p { min-height:1.4em; margin:8px 0 0; color:#b42318; }
+</style>
+</head>
+<body>
+<form id="form">
+  <h1>MedWeave control plane</h1>
+  <input id="password" type="password" placeholder="Password" autocomplete="current-password" required autofocus>
+  <p id="error" role="alert"></p>
+  <button type="submit">Sign in</button>
+</form>
+<script>
+document.getElementById('form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const error = document.getElementById('error');
+  error.textContent = '';
+  const response = await fetch('/gate/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ password: document.getElementById('password').value }) });
+  if (response.ok) { location.reload(); return; }
+  error.textContent = (await response.json().catch(() => ({}))).detail || 'sign in failed';
+});
+</script>
+</body>
+</html>

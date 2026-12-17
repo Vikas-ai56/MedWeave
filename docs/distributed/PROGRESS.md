@@ -155,6 +155,7 @@ final report. Broken into items when G3 is in progress.
 | D3 | Preserve the Observatory pin through branch cleanup | done | `38100fd` | Missing-object regression, 6 Observatory tests, production build and browser mixed load. Combined test results in WORKLOG. |
 | D4 | Portable watchdog preflight test | done | this commit | PR #4 Linux caught a missing execute bit on the dummy binary. The watchdog itself is unchanged. |
 | D10 | Console behind a Mumbai load balancer (phase 1) | done locally | this commit | `console/` and `infra/tofu/console/`. 35 tests; real-process smoke over HTTP; `tofu validate` passes and `tofu plan` against the live Mumbai VPC adds 16 resources, changes 0, destroys 0. **Nothing applied.** Training control from the page (SSM) and inference wait for approval; see WORKLOG D10 |
+| D11 | Control plane dashboard on the internet behind a login gate | done locally | this commit | Merged `demo/newui-batch-infer` (`68a9ec7`), added `console/gate.py` (default deny, HTTP and `/ws`). 57 tests incl. the real app with AWS calls patched to raise; page builds; plan 16/0/0. **Nothing applied.** Needs `allowed_cidrs`, apply, cert import, host install, IAM policy; see WORKLOG D11 |
 
 ## Blockers and open questions
 

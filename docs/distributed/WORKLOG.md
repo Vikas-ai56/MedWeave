@@ -2909,3 +2909,29 @@ on any host.
 
 **Waiting for approval.** `tofu apply` of the console stack; ACM certificate import; installing the
 service on the host (SSM); the SSM permission for training control on other hosts; the allowed networks.
+
+## 2026-12-17 — Control plane dashboard brought in and put behind a login gate (D11)
+
+Branch `feature/console-ui` (from `feature/console`), merge `68a9ec7` of `origin/demo/newui-batch-infer`
+(inference team: control plane backend, React dashboard, batch inference). Their branch is untouched.
+Nothing applied on AWS; nothing started or changed on any host.
+
+**Found.** The dashboard has no authentication and `allow_origins=["*"]`; it exposes EC2 power control,
+SSM commands, certificate issuing, deny-list edits and fault injection. Exposing it as is was refused.
+
+**Built.** `console/gate.py` (ASGI default-deny gate: HTTP and `/ws`), `console/web/login.html`, `console/dashboard.py`
+(`python -m console.dashboard`, port 8095), `GateConfig`, `console/deploy/medweave-dashboard.service`, and an
+installer taking `dashboard` or `console`. The ALB module now defaults to port 8095 and `/api/healthz`.
+
+**Checked.**
+- `tests/unit/console` and `tests/unit/control_plane`: 57 passed; ruff clean on `console` and its tests.
+- Gate tests include the real dashboard app with `set_ec2_power` and `inject_fault` patched to raise:
+  power, chaos, certificate issue and overview return 401 and the WebSocket is refused without a session.
+- `npm ci && npm run build` in `control_plane/web`: built.
+- `tofu validate` valid; `tofu plan` (read-only, placeholder inputs): 16 to add, 0 to change, 0 to destroy.
+- **Not run:** the real dashboard serving locally (the auto-mode classifier declined the live smoke because that app
+  can call AWS); the signed-in WebSocket over `wss://` was tested over `ws://` with the cookie sent by hand.
+
+**Waiting for approval.** Choosing `allowed_cidrs`; `tofu apply`; importing the ACM certificate; copying the
+page build and installing the service on the Mumbai host; applying `control-plane-access.yaml` to the
+Mumbai instance role.
