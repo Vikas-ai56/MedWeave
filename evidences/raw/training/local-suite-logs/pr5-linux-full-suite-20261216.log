@@ -1,0 +1,19 @@
+W1216 16:59:22.298000 61079 torch/export/__init__.py:403] RuntimeError: PytorchStreamReader failed reading zip archive: not a ZIP archive. This is an internal miniz error. If you are seeing this error, there is a high likelihood that your checkpoint file is corrupted. This can happen if the checkpoint was not saved properly, was transferred incorrectly, or the file was modified after saving.
+................................................I1216 17:00:29.596464   66357 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:1a000064:ECDSA routines:OPENSSL_internal:BAD_SIGNATURE: certificate signature failure
+.I1216 17:00:29.804761   66383 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:100000c0:SSL routines:OPENSSL_internal:PEER_DID_NOT_RETURN_A_CERTIFICATE: Invalid certificate verification context
+.I1216 17:00:30.017785   66408 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: unsupported certificate purpose
+...............................................................................................................................................................I1216 17:00:49.599634   67592 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: certificate is not yet valid
+I1216 17:00:49.602663   67588 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: certificate is not yet valid
+FI1216 17:00:49.708290   67620 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: certificate is not yet valid
+.............I1216 17:01:23.593761   67848 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:100000c0:SSL routines:OPENSSL_internal:PEER_DID_NOT_RETURN_A_CERTIFICATE: Invalid certificate verification context
+.I1216 17:01:23.600124   67855 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate
+.I1216 17:01:23.607280   67856 ssl_transport_security.cc:2563] Handshake failed with error SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: unable to get local issuer certificate
+                raise StepFailed(key, status, sends, may_have_run, "step deadline passed")
+E       	details = "failed to connect to all addresses; last error: UNKNOWN: ipv4:127.0.0.1:39723: Tls handshake failed (TSI_PROTOCOL_FAILURE): SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: certificate is not yet valid: OK"
+E       	debug_error_string = "UNAVAILABLE:failed to connect to all addresses; last error: UNKNOWN: ipv4:127.0.0.1:39723: Tls handshake failed (TSI_PROTOCOL_FAILURE): SSL_ERROR_SSL: error:1000007d:SSL routines:OPENSSL_internal:CERTIFICATE_VERIFY_FAILED: certificate is not yet valid: OK"
+                raise StepFailed(key, status, sends, may_have_run, "step deadline passed")
+FAILED tests/unit/session/test_concurrency.py::test_four_owners_overlap_in_the_ring_within_capacity
+FAILED tests/unit/session/test_concurrency.py::test_an_expired_attempt_cannot_touch_the_attempt_that_reclaimed_its_slots
+FAILED tests/unit/tracking/test_tracking.py::test_source_tags_record_the_git_commit
+FAILED tests/unit/transport/test_split_step_contract.py::test_regeneration_with_the_pinned_generator_gives_the_committed_stubs
+4 failed, 1052 passed, 115 skipped, 2 deselected, 7 warnings in 201.00s (0:03:20)

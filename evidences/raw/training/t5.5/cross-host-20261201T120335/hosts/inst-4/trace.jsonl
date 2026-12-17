@@ -1,0 +1,13 @@
+{"t": 8473.6195303, "pid": 380372, "site": "inst-4", "point": "provider-loaded", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": "3c254801b0039f592028f43e23bfd98c2bda05aba66d61d54d8b8d0a03e11f28"}
+{"t": 8473.6371678, "pid": 380372, "site": "inst-4", "point": "owner-loaded", "contribution": "cross-host-1/r1-inst-4/1", "owner": "inst-4", "provider": "inst-1", "value": "5b2471452a69635a8d9eee701cfbaa172be25e7588e181c0e7315870cbdc33b3"}
+{"t": 8473.7730547, "pid": 380372, "site": "inst-4", "point": "batches-started", "contribution": "cross-host-1/r1-inst-4/1", "owner": "inst-4", "provider": "inst-1", "value": 8473.7730537}
+{"t": 8473.8809519, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8473.8809495}
+{"t": 8473.9522318, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8473.9522297}
+{"t": 8473.9673364, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8473.9673346}
+{"t": 8473.9794105, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8473.9794086}
+{"t": 8473.9930707, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8473.9930689}
+{"t": 8474.003371, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8474.0033685}
+{"t": 8474.0163633, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8474.0163615}
+{"t": 8474.0273971, "pid": 380372, "site": "inst-4", "point": "provider-step", "contribution": "cross-host-1/r1-inst-3/1", "owner": "inst-3", "provider": "inst-4", "value": 8474.0273958}
+{"t": 8474.0382452, "pid": 380372, "site": "inst-4", "point": "batches-finished", "contribution": "cross-host-1/r1-inst-4/1", "owner": "inst-4", "provider": "inst-1", "value": 8474.0382428}
+{"t": 8474.0565836, "pid": 380372, "site": "inst-4", "point": "owner-staged", "contribution": "cross-host-1/r1-inst-4/1", "owner": "inst-4", "provider": "inst-1", "value": "Pending(contribution_id='cross-host-1/r1-inst-4/1', base_version='0', path=WindowsPath('C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/state/institutions/pending/inst-4/cross-host-1/r1-inst-4/1.pt'))"}

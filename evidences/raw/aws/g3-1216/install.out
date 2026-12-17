@@ -1,0 +1,5 @@
+inst-1 Success 0 67.3 | ['torch 2.15.0+cpu threads 2', 'installed inst-1'] | 
+inst-2 Success 0 70.8 | ['torch 2.15.0+cpu threads 2', 'installed inst-2'] | 
+inst-3 Success 0 69.8 | ['torch 2.15.0+cpu threads 2', 'installed inst-3'] | 
+inst-4 Success 0 78.8 | ['torch 2.15.0+cpu threads 2', 'installed inst-4'] | 
+witness-w Success 0 3.2 | ['etcd.tar.gz: OK', 'installed witness-w'] | 

@@ -1,0 +1,19 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "c:\Users\kartik\MedWeave\experiments\distributed\four_process\__main__.py", line 46, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "c:\Users\kartik\MedWeave\experiments\distributed\four_process\__main__.py", line 30, in main
+    with five_voter_cluster([args.etcd_bin], args.out / "etcd") as cluster:
+         ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:<appdata>", line 141, in __enter__
+    return next(self.gen)
+  File "c:\Users\kartik\MedWeave\experiments\distributed\etcd_cluster\cluster.py", line 212, in five_voter_cluster
+    root = Path(tempfile.mkdtemp(prefix="medweave-etcd5-", dir=parent))
+                ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:<appdata>", line 385, in mkdtemp
+    _os.mkdir(file, 0o700)
+    ~~~~~~~~~^^^^^^^^^^^^^
+FileNotFoundError: [WinError 3] The system cannot find the path specified: '.medweave_local\\t53\\run-20261201T102929\\etcd\\medweave-etcd5-8ee0td9e'
+EXIT STATUS: 1

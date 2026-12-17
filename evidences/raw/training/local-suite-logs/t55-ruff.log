@@ -1,0 +1,32 @@
+$ venv/Scripts/ruff.exe check <29 changed files>
+coordinator/control/etcd_slots.py
+coordinator/control/etcd_store.py
+coordinator/session/hospital.py
+experiments/distributed/four_process/coordinator_main.py
+experiments/distributed/four_process/harness.py
+experiments/distributed/transport_bench.py
+coordinator/agent/audit.py
+coordinator/agent/client.py
+coordinator/agent/coordinator_main.py
+coordinator/agent/deployment.py
+coordinator/agent/service.py
+coordinator/agent/site_main.py
+coordinator/agent/wire.py
+coordinator/control/etcd_tls.py
+coordinator/session/round.py
+experiments/distributed/aws_inventory.py
+experiments/distributed/aws_preflight.py
+experiments/distributed/cross_host/__init__.py
+experiments/distributed/cross_host/__main__.py
+experiments/distributed/cross_host/etcd_tls.py
+experiments/distributed/cross_host/launcher.py
+experiments/distributed/overlap_bound.py
+experiments/distributed/remote_turn.py
+experiments/distributed/site_bundle.py
+tests/unit/agent/test_site_agent.py
+tests/unit/experiments/test_aws_scripts.py
+tests/unit/session/test_cross_host.py
+tests/unit/session/test_overlap_bound.py
+tests/unit/transport/test_remote_turn.py
+All checks passed!
+exit=0

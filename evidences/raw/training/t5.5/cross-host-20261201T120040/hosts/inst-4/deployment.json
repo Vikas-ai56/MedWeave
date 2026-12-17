@@ -1,0 +1,23 @@
+{
+  "run_id": "cross-host-1",
+  "namespace": "t55-53c10942",
+  "agents": {
+    "inst-1": "127.0.0.11:54743",
+    "inst-2": "127.0.0.12:54745",
+    "inst-3": "127.0.0.13:54747",
+    "inst-4": "127.0.0.14:54749"
+  },
+  "leader": "inst-3",
+  "adapter": "v1",
+  "rounds": 1,
+  "budget": 4,
+  "floor": 3,
+  "deadline": 120.0,
+  "batch_size": 4,
+  "seed": 0,
+  "noise_std": 0.15,
+  "base_rate": 0.001,
+  "lease_ttl": 3,
+  "slot_ttl": 120.0,
+  "rpc_timeout": 30.0
+}

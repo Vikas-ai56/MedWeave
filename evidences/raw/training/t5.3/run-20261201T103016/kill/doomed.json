@@ -1,0 +1,58 @@
+{
+  "root": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t53\\run-20261201T103016\\kill",
+  "endpoint": "127.0.0.1:53471",
+  "namespace": "t53-kill-d260b498",
+  "leader": "inst-3",
+  "hospitals": {
+    "inst-1": {
+      "site": "inst-1",
+      "pid": 123452,
+      "bridge": [
+        "127.0.0.1",
+        65114
+      ],
+      "authkey": "94ca37eb4d011e712d3b711c30b3e6fa2dbcc3b7f1ef79d2817fa7ee4b2615ba",
+      "split_step": "127.0.0.1:65112"
+    },
+    "inst-2": {
+      "site": "inst-2",
+      "pid": 122152,
+      "bridge": [
+        "127.0.0.1",
+        65116
+      ],
+      "authkey": "ab9895bd3f3de698f00a119d65a8ffd252f619f280c599e48b36dbcda6d7f52e",
+      "split_step": "127.0.0.1:65113"
+    },
+    "inst-3": {
+      "site": "inst-3",
+      "pid": 121648,
+      "bridge": [
+        "127.0.0.1",
+        65118
+      ],
+      "authkey": "c85df6436f8e95f7f7d73ebbc219d7b12177c8a944695328dbd66c8cf0abeeed",
+      "split_step": "127.0.0.1:65117"
+    },
+    "inst-4": {
+      "site": "inst-4",
+      "pid": 121760,
+      "bridge": [
+        "127.0.0.1",
+        65115
+      ],
+      "authkey": "e3aa6340bae3db2d05fafb3aa7daafa52bf69a4170abe0a2cc40bbb02408f4cb",
+      "split_step": "127.0.0.1:65111"
+    }
+  },
+  "budget": 32,
+  "floor": 3,
+  "deadline": 15.0,
+  "lease_ttl": 3,
+  "slot_ttl": 120,
+  "report": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t53\\run-20261201T103016\\kill\\doomed.report.jsonl",
+  "withhold": [
+    "inst-4"
+  ],
+  "barrier": "frozen"
+}

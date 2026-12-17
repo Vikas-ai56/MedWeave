@@ -1,0 +1,26 @@
+{
+  "revision": "bf715de1df8ceaa88e5403f780a5cc5d6477bdc6",
+  "source_sha256": "3137567476b68c8ae0c34e13c3e3ce0f1c084c26dd0b4af3b552109c8dd41f34",
+  "bundles": {
+    "inst-1": {
+      "source.tar.gz": "3137567476b68c8ae0c34e13c3e3ce0f1c084c26dd0b4af3b552109c8dd41f34",
+      "site.tar.gz": "fe8e730a9fad0e4d97fab5ce594f96ff4e5ea43e23d8fd7cfa656ede2d30b20e"
+    },
+    "inst-2": {
+      "source.tar.gz": "3137567476b68c8ae0c34e13c3e3ce0f1c084c26dd0b4af3b552109c8dd41f34",
+      "site.tar.gz": "519da390ab9e0912d202d62f426a29fba693b93c65cb4bacca107c3722e6b3ff"
+    },
+    "inst-3": {
+      "source.tar.gz": "3137567476b68c8ae0c34e13c3e3ce0f1c084c26dd0b4af3b552109c8dd41f34",
+      "site.tar.gz": "34386c7e55363936179aeebf0cb0e699385339c3334864cb72fa42ae8175002e"
+    },
+    "inst-4": {
+      "source.tar.gz": "3137567476b68c8ae0c34e13c3e3ce0f1c084c26dd0b4af3b552109c8dd41f34",
+      "site.tar.gz": "0e922691749ef630b61c29c145bfddb33f266f0a97440de8de9804a2ac50bbf6"
+    }
+  },
+  "deployments": {
+    "g3-parity": "0294dba0e3a01541731b3fe4cdb2bfcfa2d12f99b48ad27b651e3974754cc471",
+    "g3-train": "f841232b62a423c3bb3176a78c14160928b46bca466741b247b118264477cc44"
+  }
+}

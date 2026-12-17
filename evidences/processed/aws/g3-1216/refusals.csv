@@ -1,0 +1,7 @@
+run,attempt,expected,observed,refused
+g3-parity,etcd_without_tls,refused,refused: UNAVAILABLE,True
+g3-parity,etcd_with_a_split_step_certificate,refused,refused: UNAVAILABLE,True
+g3-parity,provide_without_the_live_leadership,refused,refused: StatusCode.PERMISSION_DENIED,True
+g3-train,etcd_without_tls,refused,refused: UNAVAILABLE,True
+g3-train,etcd_with_a_split_step_certificate,refused,refused: UNAVAILABLE,True
+g3-train,provide_without_the_live_leadership,refused,refused: StatusCode.PERMISSION_DENIED,True

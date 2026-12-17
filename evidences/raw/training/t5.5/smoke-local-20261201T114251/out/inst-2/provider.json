@@ -1,0 +1,56 @@
+{
+  "role": "provider",
+  "site": "inst-2",
+  "config": {
+    "run_id": "smoke-local",
+    "owner": "inst-1",
+    "provider": "inst-2",
+    "adapter": "v1",
+    "batches": 12,
+    "batch_size": 64,
+    "seed": 0,
+    "cursor": 0,
+    "learning_rate": 0.001,
+    "noise_std": 0.15,
+    "threads": 2,
+    "warmup": 2,
+    "rtt_samples": 20,
+    "rpc_timeout": 30.0
+  },
+  "config_digest": "7a3df40bb20bc222c05151572045e4c6e05d8553e2390d2aae46a3456a61283e",
+  "listen": "127.0.0.3:0",
+  "port": 59100,
+  "environment": {
+    "revision": "7a3696b041d235814ed45a16772462a13f921db6",
+    "python": "3.13.7",
+    "torch": "2.15.0+cpu",
+    "host": "LAPTOP-E4M3T2SD",
+    "cpus": 24,
+    "pid": 320292
+  },
+  "failures": [],
+  "steps": 24,
+  "update_fingerprint": "9e620a898217753f232a9501fd28fed4b3cb41a2ef0bc36846c637dbb91e981f",
+  "compute_ms": {
+    "forward": {
+      "samples": 10,
+      "min": 10.0070999997115,
+      "p50": 11.066400000345311,
+      "p95": 13.70980000046984,
+      "max": 13.70980000046984
+    },
+    "backward": {
+      "samples": 10,
+      "min": 15.35539999986213,
+      "p50": 16.55029999983526,
+      "p95": 27.379000000109954,
+      "max": 27.379000000109954
+    }
+  },
+  "audit": [
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/out/inst-2/ready.partial",
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-2/certs/ca.crt",
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-2/certs/sites/inst-2.crt",
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-2/certs/sites/inst-2.key"
+  ]
+}

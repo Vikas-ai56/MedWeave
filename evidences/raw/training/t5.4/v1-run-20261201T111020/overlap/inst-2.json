@@ -1,0 +1,9 @@
+{
+  "site": "inst-2",
+  "root": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t54\\v1-run-20261201T111020\\overlap",
+  "data_dir": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t21-data",
+  "certs": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t53\\certs",
+  "endpoint": "127.0.0.1:63479",
+  "namespace": "t54-v1-overlap-0fedd16b",
+  "threads": 1
+}

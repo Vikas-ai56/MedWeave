@@ -2874,3 +2874,55 @@ Inter-region transfer was not metered by the run. The account's Cost Explorer fi
 - Not applied: awaiting approval.
 - Estimate: about 1 h, $1.5 (compute about $0.87/h for the five hosts, about 4.6 GB between regions).
   At most $3 if the 3-hour watchdog has to destroy the stage.
+
+## 2026-12-17 — Linux CI fixed on main, evidence collection, read-only AWS inventory (D8)
+
+**Main.** PR #9 (boto3 lazy import, G1 link tooling, G0/G2 docs) merged as `3406709`. The first Linux run
+failed on `tests/unit/serving/live/test_hostile_client.py::test_a_hospital_flooding_the_node_does_not_keep_another_hospital_out`:
+inst-1 was refused 2 of 6 times. The serving node's `maximum_concurrent_rpcs` (`serving/node/server.py`)
+is one limit for all hospitals, so a flood can take every slot. That code is the serving owner's and is
+unchanged here. The rerun passed: Linux 6m01s and Windows both green.
+
+**Evidence.** `evidences/` now follows the paper brief's layout:
+- **Collectors:** `scripts/collect/import_aws_run.py` and `import_local.py`.
+- **Scripts:** `scripts/analyze` and `scripts/plot` for `g3-1216` and T2.1.
+- **Index:** README, `manifest.csv` (12 claims), `metrics_registry.csv` (29 metrics), `experiments/registry.csv`
+  (9 done, 3 planned) and `collection_log.md`.
+- **Report:** `reports/g2_exit_criteria.md`.
+
+Imported:
+- `g3-1216` records and stage logs;
+- 86 local suite logs;
+- T5.3–T5.5, C1, C2 and the etcd probes;
+- the original T2.1 results.
+
+Never collected: certificates, keys, shards, tensors, etcd member data and SSM script bodies. Because the
+repository is public, the account id, the destroyed hosts' public addresses and local `AppData` paths are
+redacted. After every import, a scan for keys, the account id, public addresses and personal addresses
+found nothing. Re-deriving the `g3-1216` tables from the scrubbed copy gave the same values.
+
+**T2.1, original result re-read from its raw files (not rerun):**
+- macro difference −8.54, −12.37 and −8.89 points over the three seeds; mean −9.93.
+- In each round the four owners trained at different learning rates. In round 3 they ran from 2.0e-5 (inst-4) to
+  2.9e-4 (inst-1). The rates are the same in both arms. This is recorded as an observation; whether it
+  explains the gap is what the controlled rerun has to test.
+
+**AWS inventory of the 12 Dec deployment.** Read-only: `describe-*`, `get-*`, `list-*`; nothing started,
+changed or deleted.
+- **Hosts:** five, all stopped since 2026-12-16 19:35Z:
+  - four c7i.xlarge hospitals in Mumbai, Singapore, Tokyo and Sydney;
+  - a t3.small witness in Seoul.
+- **Network:** each host is in a private subnet of its own VPC. The VPCs use the same 10.10–10.50/16
+  ranges as our module, joined by a full mesh of 10 peering links. The security groups open the
+  split-step and etcd ports.
+- **No auto-restart:** no EventBridge rule or SSM association starts the hosts.
+- **Boot services:** the hosts enable the serving owner's etcd, site agent (binds 7400/7443) and inference
+  services at boot. Starting a host starts them. `remote_turn` uses 7443 too.
+- **Cost while stopped:**
+  - five NAT gateways at about $0.30/h in total (about $7/day), plus per-GB processing;
+  - one unassociated Elastic IP in Mumbai;
+  - one 32 GB gp3 volume per host.
+- **Comparison with `g1-1217`:** of its 128 planned resources, most duplicate what exists: VPCs, subnets,
+  peering and accepters (20), routes (25), security groups and IAM. Reusing the hosts adds no network or
+  IAM resources. Their cost is about $0.87/h of compute plus transfer; the NAT gateways bill whether or
+  not the hosts run.

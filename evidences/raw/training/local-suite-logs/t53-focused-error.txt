@@ -1,0 +1,100 @@
+_ ERROR at setup of test_a_successor_publishes_the_frozen_cohort_once_after_the_coordinator_dies_before_publication _
+
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+certs = WindowsPath('C:<appdata>')
+etcd_cluster = <experiments.distributed.etcd_cluster.cluster.Cluster object at 0x000002013DB7AFD0>
+etcd_namespace = <function etcd_namespace.<locals>.make at 0x000002013DC998A0>
+
+    @pytest.fixture
+    def launch(tmp_path, provisioned_data_dir, certs, etcd_cluster, etcd_namespace):
+        assert len(etcd_cluster.running()) == 5
+        endpoints = [voter.endpoint for voter in etcd_cluster.voters.values()]
+>       with Launch(tmp_path / "run", provisioned_data_dir, certs, endpoints, etcd_namespace(HOSPITALS).namespace) as running:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_four_process.py:32: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Launch(root=WindowsPath('C:<appdata> 'inst-4': <Popen: returncode: None args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\...>})
+
+    def __enter__(self) -> Self:
+        self.root.mkdir(parents=True, exist_ok=True)
+        for site in HOSPITALS:
+            self._spawn(site, "hospital_main", {
+                "site": site, "root": str(self.root), "data_dir": str(self.data_dir), "certs": str(self.certs),
+                "endpoint": self.endpoints[HOSPITALS.index(site) % len(self.endpoints)], "namespace": self.namespace,
+                "threads": self.threads,
+            })  # fmt: skip
+        for site in HOSPITALS:
+>           self.hospitals[site] = self._ready(site)
+                                   ^^^^^^^^^^^^^^^^^
+
+experiments\distributed\four_process\harness.py:78: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Launch(root=WindowsPath('C:<appdata> 'inst-4': <Popen: returncode: None args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\...>})
+site = 'inst-2', timeout = 180.0
+
+    def _ready(self, site: str, timeout: float = 180.0) -> dict:
+        path, started = self.root / "ready" / f"{site}.json", time.monotonic()
+        while not path.exists():
+            if self.processes[site].poll() is not None:
+                raise RuntimeError(f"hospital {site} exited before serving: see {self.root / (site + '.log')}")
+            if time.monotonic() - started > timeout:
+                raise TimeoutError(f"hospital {site} not ready in {timeout} s")
+            time.sleep(0.1)
+>       return json.loads(path.read_text())
+                          ^^^^^^^^^^^^^^^^
+
+experiments\distributed\four_process\harness.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:<appdata>')
+encoding = 'locale', errors = None, newline = None
+
+    def read_text(self, encoding=None, errors=None, newline=None):
+        """
+        Open the file in text mode, read it, and close the file.
+        """
+        # Call io.text_encoding() here to ensure any warning is raised at an
+        # appropriate stack level.
+        encoding = io.text_encoding(encoding)
+>       return PathBase.read_text(self, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+<appdata>:546: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:<appdata>')
+encoding = 'locale', errors = None, newline = None
+
+    def read_text(self, encoding=None, errors=None, newline=None):
+        """
+        Open the file in text mode, read it, and close the file.
+        """
+>       with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+<appdata>:632: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:<appdata>')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: 'C:<appdata>'
+
+<appdata>:537: PermissionError
+254 passed, 1 error in 205.17s (0:03:25)
+EXIT STATUS: 1
+# finished 2026-12-01T10:34:50+05:30

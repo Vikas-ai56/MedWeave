@@ -1,0 +1,30 @@
+trial 0: ok
+trial 1: ok
+trial 2: ok
+trial 3: ok
+trial 4: ok
+trial 5: ok
+trial 6: ok
+trial 7: ok
+trial 8: ok
+trial 9: ok
+trial 10: ok
+trial 11: ok
+trial 12: ok
+trial 13: ok
+trial 14: ok
+trial 15: ok
+trial 16: ok
+trial 17: ok
+trial 18: ok
+trial 19: ok
+trial 20: ok
+trial 21: ok
+trial 22: ok
+trial 23: ok
+trial 24: ok
+Traceback (most recent call last):
+  File "C:<appdata>", line 74, in <module>
+    got, ref = TRACE[('concurrent', site)], TRACE[('reference', site)]
+               ~~~~~^^^^^^^^^^^^^^^^^^^^^^
+KeyError: ('concurrent', 'inst-2')

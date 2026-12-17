@@ -1,0 +1,450 @@
+{
+  "scenario": {
+    "members": [
+      {
+        "name": "hospital-a",
+        "id": "e53aafdfb73a0235",
+        "is_learner": false
+      },
+      {
+        "name": "hospital-b",
+        "id": "8f4cfb9e689bbde8",
+        "is_learner": false
+      },
+      {
+        "name": "hospital-c",
+        "id": "9487a8a8ccb0651e",
+        "is_learner": false
+      },
+      {
+        "name": "hospital-d",
+        "id": "ac9e8207988c077f",
+        "is_learner": false
+      },
+      {
+        "name": "witness-w",
+        "id": "3dc9e6734b34f0aa",
+        "is_learner": false
+      }
+    ],
+    "cluster_id": "6b9d5e52da43a7d1",
+    "before": {
+      "leader": "hospital-a",
+      "leader_id": "e53aafdfb73a0235",
+      "term": 2,
+      "status": {
+        "hospital-a": {
+          "member_id": "e53aafdfb73a0235",
+          "leader": "e53aafdfb73a0235",
+          "term": 2,
+          "applied": 13,
+          "revision": 1
+        },
+        "hospital-b": {
+          "member_id": "8f4cfb9e689bbde8",
+          "leader": "e53aafdfb73a0235",
+          "term": 2,
+          "applied": 13,
+          "revision": 1
+        },
+        "hospital-c": {
+          "member_id": "9487a8a8ccb0651e",
+          "leader": "e53aafdfb73a0235",
+          "term": 2,
+          "applied": 13,
+          "revision": 1
+        },
+        "hospital-d": {
+          "member_id": "ac9e8207988c077f",
+          "leader": "e53aafdfb73a0235",
+          "term": 2,
+          "applied": 13,
+          "revision": 1
+        },
+        "witness-w": {
+          "member_id": "3dc9e6734b34f0aa",
+          "leader": "e53aafdfb73a0235",
+          "term": 2,
+          "applied": 13,
+          "revision": 1
+        }
+      }
+    },
+    "first_marker": {
+      "key": "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1",
+      "value": "first-e5efaa25b1414f8db275b1484194406e",
+      "revision": 2,
+      "created_by_this_attempt": true,
+      "via": "hospital-a",
+      "attempts": 1,
+      "errors": [],
+      "seconds": 0.002
+    },
+    "first_marker_reads": {
+      "hospital-a": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          2
+        ]
+      },
+      "hospital-b": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          2
+        ]
+      },
+      "hospital-c": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          2
+        ]
+      },
+      "hospital-d": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          2
+        ]
+      },
+      "witness-w": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          2
+        ]
+      }
+    },
+    "stopped": [
+      "hospital-a",
+      "hospital-b"
+    ],
+    "running_after_stop": [
+      "hospital-c",
+      "hospital-d",
+      "witness-w"
+    ],
+    "during": {
+      "leader": "hospital-c",
+      "leader_id": "9487a8a8ccb0651e",
+      "term": 3,
+      "status": {
+        "hospital-c": {
+          "member_id": "9487a8a8ccb0651e",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 16,
+          "revision": 2
+        },
+        "hospital-d": {
+          "member_id": "ac9e8207988c077f",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 16,
+          "revision": 2
+        },
+        "witness-w": {
+          "member_id": "3dc9e6734b34f0aa",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 16,
+          "revision": 2
+        }
+      },
+      "leader_observed_after_s": 1.14,
+      "second_marker_committed_after_s": 1.141,
+      "members": [
+        "e53aafdfb73a0235",
+        "8f4cfb9e689bbde8",
+        "9487a8a8ccb0651e",
+        "ac9e8207988c077f",
+        "3dc9e6734b34f0aa"
+      ],
+      "lease_ttl_after_leader_change": {
+        "remaining": 56,
+        "granted": 60
+      }
+    },
+    "second_marker": {
+      "key": "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2",
+      "value": "second-e5efaa25b1414f8db275b1484194406e",
+      "revision": 3,
+      "created_by_this_attempt": true,
+      "via": "hospital-c",
+      "attempts": 1,
+      "errors": [],
+      "seconds": 0.002
+    },
+    "survivor_reads": {
+      "hospital-c": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          3
+        ],
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+          "second-e5efaa25b1414f8db275b1484194406e",
+          3,
+          3
+        ]
+      },
+      "hospital-d": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          3
+        ],
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+          "second-e5efaa25b1414f8db275b1484194406e",
+          3,
+          3
+        ]
+      },
+      "witness-w": {
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+          "first-e5efaa25b1414f8db275b1484194406e",
+          2,
+          3
+        ],
+        "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+          "second-e5efaa25b1414f8db275b1484194406e",
+          3,
+          3
+        ]
+      }
+    },
+    "after_restart": {
+      "leader_id": "9487a8a8ccb0651e",
+      "status": {
+        "hospital-a": {
+          "member_id": "e53aafdfb73a0235",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 19,
+          "revision": 3
+        },
+        "hospital-b": {
+          "member_id": "8f4cfb9e689bbde8",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 19,
+          "revision": 3
+        },
+        "hospital-c": {
+          "member_id": "9487a8a8ccb0651e",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 19,
+          "revision": 3
+        },
+        "hospital-d": {
+          "member_id": "ac9e8207988c077f",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 19,
+          "revision": 3
+        },
+        "witness-w": {
+          "member_id": "3dc9e6734b34f0aa",
+          "leader": "9487a8a8ccb0651e",
+          "term": 3,
+          "applied": 19,
+          "revision": 3
+        }
+      },
+      "healthy_and_converged_after_s": 1.095,
+      "converged_after_healthy_s": 0.005,
+      "linearizable_reads": {
+        "hospital-a": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "hospital-b": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "hospital-c": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "hospital-d": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "witness-w": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        }
+      },
+      "local_reads": {
+        "hospital-a": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "hospital-b": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "hospital-c": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "hospital-d": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        },
+        "witness-w": {
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-1": [
+            "first-e5efaa25b1414f8db275b1484194406e",
+            2,
+            3
+          ],
+          "/medweave-c2/e5efaa25b1414f8db275b1484194406e/marker-2": [
+            "second-e5efaa25b1414f8db275b1484194406e",
+            3,
+            3
+          ]
+        }
+      }
+    },
+    "checks": {
+      "five_distinct_voting_members": true,
+      "one_cluster_id": true,
+      "all_agree_on_the_leader": true,
+      "first_marker_read_by_all_five": true,
+      "exactly_three_alive": true,
+      "new_leader_among_survivors": true,
+      "second_marker_committed_with_three": true,
+      "both_markers_linearizable_on_survivors": true,
+      "membership_unchanged_while_two_down": true,
+      "lease_survived_leader_change": true,
+      "restarted_on_original_identity": true,
+      "all_five_converged": true
+    }
+  },
+  "etcd": {
+    "etcdserver": "3.6.17",
+    "etcdcluster": "3.6.0",
+    "storage": "3.6.0"
+  },
+  "tuning": {
+    "heartbeat_ms": 100,
+    "election_ms": 1000,
+    "note": "local test values; WAN values come from P5"
+  },
+  "voters": {
+    "hospital-a": {
+      "client_port": 55262,
+      "peer_port": 55263,
+      "data_dir": "hospital-a/data"
+    },
+    "hospital-b": {
+      "client_port": 55264,
+      "peer_port": 55265,
+      "data_dir": "hospital-b/data"
+    },
+    "hospital-c": {
+      "client_port": 55266,
+      "peer_port": 55267,
+      "data_dir": "hospital-c/data"
+    },
+    "hospital-d": {
+      "client_port": 55268,
+      "peer_port": 55269,
+      "data_dir": "hospital-d/data"
+    },
+    "witness-w": {
+      "client_port": 55270,
+      "peer_port": 55271,
+      "data_dir": "witness-w/data"
+    }
+  },
+  "cluster_version_at_start": {
+    "version": "3.6.0",
+    "settled_after_healthy_s": 3.12
+  },
+  "cleanup": {
+    "processes": 7,
+    "still_running": [],
+    "root_removed": true
+  },
+  "environment": {
+    "python": "3.13.7",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "cleanup_complete": true
+}

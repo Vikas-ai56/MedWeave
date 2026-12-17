@@ -1,0 +1,98 @@
+# command: pytest tests -q -rf --tb=long (MEDWEAVE_ETCD_BIN set), HEAD dda0156 + T5.1 working tree, started 2026-11-30T18:33:14+05:30
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 27%]
+........................................................................ [ 36%]
+........................................................................ [ 46%]
+........................................................................ [ 55%]
+.................................................................F...... [ 64%]
+........................................................................ [ 73%]
+........................................................................ [ 82%]
+........................................................................ [ 92%]
+..............................................................           [100%]
+================================== FAILURES ===================================
+____________ test_four_owners_overlap_in_the_ring_within_capacity _____________
+
+world_of = <function world_of.<locals>.make at 0x000001E797D52700>
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+
+    def test_four_owners_overlap_in_the_ring_within_capacity(world_of, tmp_path, provisioned_data_dir):
+        world = world_of(rounds=1, budget=OVERLAP_BUDGET)
+        ledger, samples, fifth = MemorySlotLedger(), [], {}
+        assignments = round_assignments(world.driver, 1)
+        assert {a.owner_id: a.provider_id for a in assignments} == RING and {a.base_version for a in assignments} == {"0"}
+    
+        def sample(assignment, _):
+            samples.append(ledger.live())
+    
+        def try_a_fifth(assignment, _):  # while every slot is held: no extra owner or provider fits anywhere
+            if not fifth:
+                fifth["result"] = ledger.reserve(f"{RUN}/extra/1", "inst-1", "inst-3", ttl=60)
+    
+        for point in ("batches-started", "batches-finished", "provider-step"):
+            world.observer.on(point, sample)
+        world.observer.on("batches-started", try_a_fifth)
+        attempts = run_concurrently(world.driver, ledger, assignments, ttl=120)
+    
+        assert [a.error for a in attempts] == [""] * 4 and all(a.completed for a in attempts)  # every owner completed
+        log = world.observer.log
+        started = {a.task_id: t for p, a, t in log if p == "batches-started"}
+        finished = {a.task_id: t for p, a, t in log if p == "batches-finished"}
+        assert sorted(started) == sorted(finished) == sorted(a.task_id for a in assignments)
+        assert max(started.values()) < min(finished.values())  # all four owners were in batch work at the same time
+    
+        steps: dict[str, list[tuple[float, str]]] = {}
+        for p, a, t in log:
+            if p == "provider-step":
+                steps.setdefault(a.provider_id, []).append((t, a.contribution_id))
+        for site in HOSPITALS:
+            served = {cid for _, cid in steps[site]}
+            assert len(served) == 1 and len(steps[site]) == 2 * OVERLAP_BUDGET  # one provider attempt per site, every step
+            first_step, last_step = min(t for t, _ in steps[site]), max(t for t, _ in steps[site])
+            own = f"r1-{site}"
+            assert started[own] < last_step and first_step < finished[own]  # it trained its own layers while serving
+    
+        assert fifth["result"].verdict is SlotVerdict.BUSY
+        held = [s for s in samples if len(s) == 8]
+        assert held and all(len({lease.lease_id for lease in s.values()}) == 4 for s in held)
+        assert all(len(s) <= 8 and len({lease.lease_id for lease in s.values()}) * 2 == len(s) for s in samples)
+        assert ledger.live() == {} and sorted(ledger.completed.values()) == sorted(a.contribution_id for a in assignments)
+    
+        base, compared = genesis(world), {}
+        for attempt in attempts:
+            private, update = isolated_attempt(tmp_path / "isolated", provisioned_data_dir, attempt.assignment, base)
+            staged = world.hospitals[attempt.assignment.owner_id].staged_digest(attempt.assignment.contribution_id)
+>           assert (attempt.result.private_digest, staged) == (private, private)
+E           AssertionError: assert ('74d42da90ae...afd5353cea4e') == ('1ba2093ce6c...88122824efe3')
+E             
+E             At index 0 diff: '74d42da90ae25758e7f4e1e5b1107b4aa6c2dccf01a31a90ad77afd5353cea4e' != '1ba2093ce6cf6e311d131483d6e526f5151c2637efe0ee0d81f488122824efe3'
+E             Use -v to get more diff
+
+tests\unit\session\test_concurrency.py:99: AssertionError
+============================== warnings summary ===============================
+venv\Lib\site-packages\typer\__init__.py:24
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:24: DeprecationWarning: 'click.utils.get_binary_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_binary_stream as get_binary_stream
+
+venv\Lib\site-packages\typer\__init__.py:25
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:25: DeprecationWarning: 'click.utils.get_text_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_text_stream as get_text_stream
+
+venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+venv\Lib\site-packages\starlette\testclient.py:53
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\starlette\testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+tests/unit/experiments/test_pathmnist_run.py::test_runner_end_to_end_on_tiny_synthetic_data[split]
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\mlflow\store\tracking\sqlalchemy_store.py:356: SADeprecationWarning: The ``noload`` loader strategy is deprecated and will be removed in a future release.  This option produces incorrect results by returning ``None`` for related items. (deprecated since: 2.1)
+    sqlalchemy.orm.configure_mappers()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/unit/session/test_concurrency.py::test_four_owners_overlap_in_the_ring_within_capacity
+1 failed, 781 passed, 5 warnings in 386.37s (0:06:26)
+# exit status: 1  finished 2026-11-30T18:39:46+05:30

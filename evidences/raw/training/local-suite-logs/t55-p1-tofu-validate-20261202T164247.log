@@ -1,0 +1,10 @@
+tofu: OpenTofu v1.13.11
+fmt exit=0
+== smoke-2r
+init exit=0
+Success! The configuration is valid.
+validate exit=0
+== full-4r
+init exit=0
+Success! The configuration is valid.
+validate exit=0

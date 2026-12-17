@@ -1,0 +1,48 @@
+trial 0: ok
+trial 1: ok
+trial 2: ok
+trial 3: ok
+trial 4: ok
+trial 5: ok
+trial 6: ok
+trial 7: ok
+  KEYS [('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-2 len 0 25 first None None None
+  got []
+  ref [('init', 'f4204b18'), ('in', '26519513'), ('act', '09f520d8'), ('bb_out', '50a59d2a'), ('labels', '41fdc002'), ('tail_grad', '33e5f691'), ('bb_grad', '1cc093b6'), ('in', 'a1ec00ce'), ('act', '801a5b5b'), ('bb_out', '6b9e136c'), ('labels', 'c5d0e39f'), ('tail_grad', '6eb2ccf7'), ('bb_grad', 'd3984593'), ('in', '08d48daf'), ('act', '61a39222'), ('bb_out', '1ac6d7cd'), ('labels', '5efd02fe'), ('tail_grad', 'aa2dd805'), ('bb_grad', 'fa4d0476'), ('in', 'e283057f'), ('act', 'c872a101'), ('bb_out', '6710514b'), ('labels', 'f9b76234'), ('tail_grad', '67d6e6ce'), ('bb_grad', '22cc0414')]
+trial 8: [('r1-inst-2', False, False)]
+trial 9: ok
+trial 10: ok
+trial 11: ok
+trial 12: ok
+trial 13: ok
+trial 14: ok
+trial 15: ok
+trial 16: ok
+  KEYS [('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-2 len 0 25 first None None None
+  got []
+  ref [('init', 'f4204b18'), ('in', '26519513'), ('act', '09f520d8'), ('bb_out', '50a59d2a'), ('labels', '41fdc002'), ('tail_grad', '33e5f691'), ('bb_grad', '1cc093b6'), ('in', 'a1ec00ce'), ('act', '801a5b5b'), ('bb_out', '6b9e136c'), ('labels', 'c5d0e39f'), ('tail_grad', '6eb2ccf7'), ('bb_grad', 'd3984593'), ('in', '08d48daf'), ('act', '61a39222'), ('bb_out', '1ac6d7cd'), ('labels', '5efd02fe'), ('tail_grad', 'aa2dd805'), ('bb_grad', 'fa4d0476'), ('in', 'e283057f'), ('act', 'c872a101'), ('bb_out', '6710514b'), ('labels', 'f9b76234'), ('tail_grad', '67d6e6ce'), ('bb_grad', '22cc0414')]
+trial 17: [('r1-inst-2', False, False)]
+trial 18: ok
+trial 19: ok
+trial 20: ok
+trial 21: ok
+trial 22: ok
+trial 23: ok
+trial 24: ok
+trial 25: ok
+trial 26: ok
+trial 27: ok
+trial 28: ok
+trial 29: ok
+trial 30: ok
+trial 31: ok
+trial 32: ok
+trial 33: ok
+trial 34: ok
+trial 35: ok
+trial 36: ok
+trial 37: ok
+trial 38: ok
+trial 39: ok

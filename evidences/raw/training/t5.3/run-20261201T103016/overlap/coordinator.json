@@ -1,0 +1,54 @@
+{
+  "root": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t53\\run-20261201T103016\\overlap",
+  "endpoint": "127.0.0.1:53471",
+  "namespace": "t53-overlap-5305953f",
+  "leader": "inst-3",
+  "hospitals": {
+    "inst-1": {
+      "site": "inst-1",
+      "pid": 120644,
+      "bridge": [
+        "127.0.0.1",
+        59259
+      ],
+      "authkey": "7d1dd3e824bdce8c2789a2d5283e1cbae7f781c5e9c3fe404021045fcf12f2ca",
+      "split_step": "127.0.0.1:59258"
+    },
+    "inst-2": {
+      "site": "inst-2",
+      "pid": 119952,
+      "bridge": [
+        "127.0.0.1",
+        50293
+      ],
+      "authkey": "2f8d16c013dfb176ba689917635b1df8421544c9c24a62a04fd4f37c4616ee13",
+      "split_step": "127.0.0.1:50290"
+    },
+    "inst-3": {
+      "site": "inst-3",
+      "pid": 120340,
+      "bridge": [
+        "127.0.0.1",
+        50292
+      ],
+      "authkey": "8f52aa23a0a501ea6cce3219d2deb7b4cfe5384fda5253369f0ce489f6960dbb",
+      "split_step": "127.0.0.1:50288"
+    },
+    "inst-4": {
+      "site": "inst-4",
+      "pid": 120716,
+      "bridge": [
+        "127.0.0.1",
+        50291
+      ],
+      "authkey": "1ebb304306451f658a32dda1c2bf25dcdcce77f406ff6ee014b966aa6d519b5c",
+      "split_step": "127.0.0.1:50289"
+    }
+  },
+  "budget": 32,
+  "floor": 3,
+  "deadline": 120.0,
+  "lease_ttl": 3,
+  "slot_ttl": 120,
+  "report": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t53\\run-20261201T103016\\overlap\\coordinator.report.jsonl"
+}

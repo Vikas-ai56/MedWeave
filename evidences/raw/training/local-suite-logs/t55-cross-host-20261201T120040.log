@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "c:\Users\kartik\MedWeave\experiments\distributed\cross_host\__main__.py", line 33, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "c:\Users\kartik\MedWeave\experiments\distributed\cross_host\__main__.py", line 26, in main
+    evidence = run(args.out.resolve(), args.certs.resolve(), args.data_dir.resolve(), args.etcd_bin, deployment, args.threads)
+  File "c:\Users\kartik\MedWeave\experiments\distributed\cross_host\launcher.py", line 171, in run
+    with TLSCluster(etcd_bin, prepared["voters"]):
+         ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\Users\kartik\MedWeave\experiments\distributed\cross_host\etcd_tls.py", line 72, in __enter__
+    raise TimeoutError(f"not healthy: {[v.name for v in pending]}")
+TimeoutError: not healthy: ['hospital-a', 'hospital-b', 'hospital-c', 'hospital-d', 'witness-w']
+exit=1

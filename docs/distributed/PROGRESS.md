@@ -13,8 +13,14 @@ hospitals and the witness. It ran one parity round and five training rounds:
 
 The stage was destroyed and the inventory was clean.
 
-**G0 confirmed by the team (2026-12-17).** **G2 closed:** every exit criterion in the plan has evidence.
-The Compose harness and coordinator death with voter loss were extra hardening and stay for later.
+**G0 confirmed by the team (2026-12-17).** **G2 closed:** each exit criterion in the plan maps to a test
+or run in `evidences/reports/g2_exit_criteria.md`. The Compose harness and coordinator death with voter
+loss were extra hardening and stay for later.
+
+**Evidence (2026-12-17, WORKLOG D8).** `evidences/` holds the raw records, processed tables and figures
+for `g3-1216`, T2.1 (the original negative result, unchanged), T5.3–T5.5, C1/C2 and the local suite logs.
+`manifest.csv` maps each claim to its run, script and figure. `metrics_registry.csv` lists what is
+measured and what is not.
 
 Next:
 1. **G1: the link campaign `g1-links` (WORKLOG D7)**. It runs the two-region data-path smoke on every
@@ -24,7 +30,10 @@ Next:
    - the two-region publication refusal (E7) on each hospital;
    - teardown and inventory (E9).
 
-   Tooling is ready and checked locally. The AWS run awaits approval.
+   Tooling is ready and checked locally. The plan now is to run on the 12 Dec instances rather than a
+   new stage (read-only inventory in WORKLOG D8). The saved plan `g1-1217` is not applied. Either way,
+   the run waits for the project owner's approval of the final approach and for the serving owner,
+   whose services run on those hosts.
 2. Confirm the account's actual cost in Cost Explorer once it updates (about 24 h). Record it in D6.
 3. Learning rate: the team wants one rate per synchronous round. Today the schedule advances per
    task (DECISIONS 2026-12-16).
@@ -34,7 +43,7 @@ Next:
 [#5](https://github.com/Vikas-ai56/MedWeave/pull/5) are merged. The inference merge
 `9e9293b` preserves the Observatory's pinned scheduler `6cf2b07`.
 
-The 12 Dec deployment's instances belong to the inference benchmarks. Leave them to their owner.
+The 12 Dec deployment's instances run the inference benchmarks. Reusing them for G1 and scalability is proposed, not approved; nothing on them is started or changed without approval.
 
 T5.1–T5.4 are done. Four owners overlapped in process (T5.1), and their same-base updates merge into
 one version per window (T5.2). In four separate hospital processes plus a coordinator process, they
@@ -66,7 +75,7 @@ T2.1 result (averaging -9.93 points, see DECISIONS) goes to the team with T0.5 i
 |---|---|---|
 | G0 | Suite and short Flower smoke pass on this branch; baseline manifest and C1 reproduction recorded; regions, budget and witness-leadership choice confirmed | done: suite and the one-round Flower smoke pass (T0.8, twice); regions, budget and witness leadership confirmed by the team (2026-12-17) |
 | G1 | Same-step FP32 parity with the in-process reference; duplicate / out-of-order messages cause no extra step; two-region smoke; all ten regional paths measured | doing: loopback parity (T3.5), duplicate / out-of-order / drop / delay evidence (T3.2, T3.3, T3.6) and the localhost transport baseline (T3.7) done. On AWS (`g3-1216`, D6), cross-region turns trained the full epoch with the same-work state identical to the in-process reference, and ICMP RTT was measured on all ten paths. Open: per-link bytes, step latency and channel setup on the WAN (smoke E4–E6) and the two-region no-publication refusal (E7) |
-| G2 | Five-member local cluster runs a short session and survives leader death before and after commit; one model transition; no owner checkpoint ahead of the outcome; four sites + witness boot from repeatable deployment | done: local session, coordinator death before and after commit (process kill), one transition and no owner checkpoint ahead (T4.2, C5); restore into a fresh generation (C6); four sites + witness booted on AWS from the OpenTofu stage and the SSM runbook (`g3-1216`, D6). Later hardening, outside the gate: the Docker Compose harness and coordinator death combined with etcd voter loss |
+| G2 | Five-member local cluster runs a short session and survives leader death before and after commit; one model transition; no owner checkpoint ahead of the outcome; four sites + witness boot from repeatable deployment | done: local session, coordinator death before and after commit (process kill), one transition and no owner checkpoint ahead (T4.2, C5); restore into a fresh generation (C6); four sites + witness booted on AWS from the OpenTofu stage and the SSM runbook (`g3-1216`, D6). Later hardening, outside the gate: the Docker Compose harness and coordinator death combined with etcd voter loss. Criterion map: `evidences/reports/g2_exit_criteria.md` |
 | G3 | Four owners overlap on AWS; same-work CPU parity within tolerance; full four-region run gives a traceable versioned Backbone; two model adapters end to end | done: T5.1–T5.4 locally. Four-region AWS run `g3-1216` (T5.5, D6): proven overlap lower bound 66.75 s in the one-round run and 67.7–83.2 s in each of five rounds. Same-work parity was exact: Backbone max abs difference 0.0 and private state identical on every host. v0→v1 and v0→v5 were published with complete cohorts. The second adapter ran end to end locally (T5.4), not on AWS |
 | G4 | Partition, region loss, retry, replacement, catch-up evidence; adaptive budgets and drift/normalization measured; winning config frozen | todo |
 | G5 | Release hand-off; final fault and scaling campaign; eight-dimension report with cost, limitations, runbook | todo |

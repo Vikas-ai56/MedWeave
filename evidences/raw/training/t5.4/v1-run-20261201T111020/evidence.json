@@ -1,0 +1,385 @@
+{
+  "command": "'C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\python.exe' -m experiments.distributed.four_process --data-dir .medweave_local/t21-data --certs .medweave_local/t53/certs --out .medweave_local/t54/v1-run-20261201T111020 --budget 16 --adapter v1 --scenario overlap",
+  "overlap": {
+    "layout": {
+      "launcher_pid": 231236,
+      "coordinator_pid": 124500,
+      "hospitals": {
+        "inst-1": 227580,
+        "inst-2": 206288,
+        "inst-3": 232832,
+        "inst-4": 224904
+      },
+      "split_step": {
+        "inst-1": "127.0.0.1:53832",
+        "inst-2": "127.0.0.1:53831",
+        "inst-3": "127.0.0.1:53833",
+        "inst-4": "127.0.0.1:53830"
+      },
+      "etcd_voters": {
+        "hospital-a": 240508,
+        "hospital-b": 241196,
+        "hospital-c": 235220,
+        "hospital-d": 218704,
+        "witness-w": 221676
+      },
+      "threads_per_hospital": 1
+    },
+    "calibration": {
+      "before": {
+        "inst-1": {
+          "pid": 227580,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 0.5,
+          "bound_us": 25.4,
+          "within_bound": true
+        },
+        "inst-2": {
+          "pid": 206288,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 0.1,
+          "bound_us": 24.4,
+          "within_bound": true
+        },
+        "inst-3": {
+          "pid": 232832,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.6,
+          "bound_us": 24.6,
+          "within_bound": true
+        },
+        "inst-4": {
+          "pid": 224904,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -1.9,
+          "bound_us": 25.8,
+          "within_bound": true
+        }
+      },
+      "after": {
+        "inst-1": {
+          "pid": 227580,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.1,
+          "bound_us": 24.0,
+          "within_bound": true
+        },
+        "inst-2": {
+          "pid": 206288,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.6,
+          "bound_us": 24.3,
+          "within_bound": true
+        },
+        "inst-3": {
+          "pid": 232832,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.2,
+          "bound_us": 23.3,
+          "within_bound": true
+        },
+        "inst-4": {
+          "pid": 224904,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.3,
+          "bound_us": 23.2,
+          "within_bound": true
+        }
+      }
+    },
+    "timeline": {
+      "hospitals": {
+        "inst-1": {
+          "pids": [
+            227580
+          ],
+          "owner_contribution": "four-process-1/r1-inst-1/1",
+          "owner_lease": 7474464859126020638,
+          "provider_contribution": [
+            "four-process-1/r1-inst-4/1"
+          ],
+          "provider_lease": [
+            7474464859126020647
+          ],
+          "owner_batch_work_ms": [
+            0.0,
+            427.6
+          ],
+          "provider_steps_ms": [
+            36.7,
+            418.3,
+            32
+          ]
+        },
+        "inst-2": {
+          "pids": [
+            206288
+          ],
+          "owner_contribution": "four-process-1/r1-inst-2/1",
+          "owner_lease": 7474464859126020641,
+          "provider_contribution": [
+            "four-process-1/r1-inst-1/1"
+          ],
+          "provider_lease": [
+            7474464859126020638
+          ],
+          "owner_batch_work_ms": [
+            1.1,
+            404.8
+          ],
+          "provider_steps_ms": [
+            29.5,
+            416.4,
+            32
+          ]
+        },
+        "inst-3": {
+          "pids": [
+            232832
+          ],
+          "owner_contribution": "four-process-1/r1-inst-3/1",
+          "owner_lease": 7474464859126020644,
+          "provider_contribution": [
+            "four-process-1/r1-inst-2/1"
+          ],
+          "provider_lease": [
+            7474464859126020641
+          ],
+          "owner_batch_work_ms": [
+            1.0,
+            453.6
+          ],
+          "provider_steps_ms": [
+            29.4,
+            393.7,
+            32
+          ]
+        },
+        "inst-4": {
+          "pids": [
+            224904
+          ],
+          "owner_contribution": "four-process-1/r1-inst-4/1",
+          "owner_lease": 7474464859126020647,
+          "provider_contribution": [
+            "four-process-1/r1-inst-3/1"
+          ],
+          "provider_lease": [
+            7474464859126020644
+          ],
+          "owner_batch_work_ms": [
+            2.6,
+            428.8
+          ],
+          "provider_steps_ms": [
+            30.9,
+            443.8,
+            32
+          ]
+        }
+      },
+      "latest_start_ms": 2.6,
+      "earliest_finish_ms": 404.8,
+      "all_four_overlap_ms": 402.2
+    },
+    "outcome": {
+      "kind": "outcome",
+      "pid": 124500,
+      "t": 5257.4828157,
+      "state": "published",
+      "closure": "complete",
+      "included": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1",
+        "four-process-1/r1-inst-4/1"
+      ],
+      "excluded": [],
+      "version": 1,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "detail": ""
+    },
+    "committed": {
+      "head": 1,
+      "backbone": "7e53e1f91b54e00a68abcf5d92fa48c6e3390f25d8a402dc3d051a48e55e18d1",
+      "consumed": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1",
+        "four-process-1/r1-inst-4/1"
+      ],
+      "adapter": {
+        "id": "path_cnn_v1-group",
+        "version": "1",
+        "manifest_id": "79340f2c9c88bc89d3575e9be5a272de6d44fc6a93257cd730d1632576ddf08f"
+      },
+      "layers": {
+        "backbone": [
+          [
+            "layers.0.weight",
+            [
+              64,
+              32,
+              3,
+              3
+            ]
+          ],
+          [
+            "layers.4.weight",
+            [
+              128,
+              64,
+              3,
+              3
+            ]
+          ]
+        ],
+        "private": {
+          "inst-1": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          },
+          "inst-2": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          },
+          "inst-3": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          },
+          "inst-4": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          }
+        }
+      },
+      "private": {
+        "inst-1": "01533a96558df4e8d010019d4bbe6678c3fa3f67a66dd691c88abd842cec9b24",
+        "inst-2": "7c1ad0b63bebe5ad1fc7163229dad00f272d363e1b0270f8cf295e51641313a4",
+        "inst-3": "0df92a934ea47e569edda5aa980e7a8c15f2b33fb29251995043fe57276c62f3",
+        "inst-4": "3fd51cb2032834d83cbf9aa03a8673bcb8f0ac651aee12c007e60fc773775de0"
+      },
+      "cursors": {
+        "inst-1": 16,
+        "inst-2": 16,
+        "inst-3": 16,
+        "inst-4": 16
+      }
+    },
+    "reference": {
+      "private": {
+        "inst-1": "01533a96558df4e8d010019d4bbe6678c3fa3f67a66dd691c88abd842cec9b24",
+        "inst-2": "7c1ad0b63bebe5ad1fc7163229dad00f272d363e1b0270f8cf295e51641313a4",
+        "inst-3": "0df92a934ea47e569edda5aa980e7a8c15f2b33fb29251995043fe57276c62f3",
+        "inst-4": "3fd51cb2032834d83cbf9aa03a8673bcb8f0ac651aee12c007e60fc773775de0"
+      },
+      "backbone": "7e53e1f91b54e00a68abcf5d92fa48c6e3390f25d8a402dc3d051a48e55e18d1",
+      "samples": {
+        "inst-1": 64,
+        "inst-2": 64,
+        "inst-3": 64,
+        "inst-4": 64
+      }
+    },
+    "preset_layers": {
+      "backbone": [
+        [
+          "layers.0.weight",
+          [
+            64,
+            32,
+            3,
+            3
+          ]
+        ],
+        [
+          "layers.4.weight",
+          [
+            128,
+            64,
+            3,
+            3
+          ]
+        ]
+      ],
+      "private": {
+        "head": [
+          [
+            "layers.0.weight",
+            [
+              32,
+              3,
+              3,
+              3
+            ]
+          ]
+        ],
+        "tail": []
+      }
+    },
+    "matches": {
+      "backbone": true,
+      "private": true,
+      "cursors": true,
+      "adapter": true,
+      "layers": true
+    }
+  }
+}

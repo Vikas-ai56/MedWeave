@@ -1,0 +1,9 @@
+{
+  "site": "inst-2",
+  "root": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t53\\run-20261201T103016\\kill",
+  "data_dir": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t21-data",
+  "certs": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t53\\certs",
+  "endpoint": "127.0.0.1:53465",
+  "namespace": "t53-kill-d260b498",
+  "threads": 1
+}

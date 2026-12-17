@@ -1,0 +1,88 @@
+tofu: OpenTofu v1.13.11
+$ tofu fmt -check -recursive infra/tofu
+fmt exit=0
+$ tofu -chdir=infra/tofu/deployment init -backend=false -input=false
+
+OpenTofu encountered problems during initialization, including problems
+with the configuration, described below.
+
+The OpenTofu configuration must be valid before initialization so that
+OpenTofu can determine which modules and providers need to be installed.
+
+Error: Unable to compute static value
+
+  on main.tf line 28, in locals:
+  28:   sites     = { for key in var.sites : key => local.catalog[key] }
+
+local.sites depends on var.sites which is not available
+
+
+Error: Unable to compute static value
+
+  on main.tf line 48, in provider "aws":
+  48:   for_each = local.sites
+
+provider.aws.by_site.for_each depends on local.sites which is not available
+
+
+Error: Failed to request input from user for variable var.sites
+
+  on variables.tf line 1:
+   1: variable "sites" {
+
+
+init exit=1
+$ tofu -chdir=infra/tofu/deployment validate
+
+Error: Unable to compute static value
+
+  on main.tf line 28, in locals:
+  28:   sites     = { for key in var.sites : key => local.catalog[key] }
+
+local.sites depends on var.sites which is not available
+
+Error: Unable to compute static value
+
+  on main.tf line 48, in provider "aws":
+  48:   for_each = local.sites
+
+provider.aws.by_site.for_each depends on local.sites which is not available
+
+Error: Module not installed
+
+  on main.tf line 63:
+  63: module "region" {
+
+This module is not yet installed. Run "tofu init" to install all modules
+required by this configuration.
+
+Error: Module not installed
+
+  on main.tf line 76:
+  76: module "node" {
+
+This module is not yet installed. Run "tofu init" to install all modules
+required by this configuration.
+
+Error: Module not installed
+
+  on main.tf line 91:
+  91: module "peering" {
+
+This module is not yet installed. Run "tofu init" to install all modules
+required by this configuration.
+
+Error: Module not installed
+
+  on main.tf line 113:
+ 113: module "budget" {
+
+This module is not yet installed. Run "tofu init" to install all modules
+required by this configuration.
+
+Error: Failed to request input from user for variable var.sites
+
+  on variables.tf line 1:
+   1: variable "sites" {
+
+validate exit=1

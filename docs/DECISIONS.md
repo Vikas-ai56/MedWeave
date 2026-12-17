@@ -2562,3 +2562,28 @@ costs seconds of compute.
   regions were reached and still could not publish.
 - The Compose harness and coordinator death with voter loss are outside G2's exit criteria. They stay
   as later hardening.
+
+## [2026-12-17] Evidence folder in the repository, redacted for a public repo
+**Decision:** Measurements behind the report and paper live in `evidences/`:
+- raw records with `SHA256SUMS`;
+- `scripts/{collect,analyze,plot}`;
+- processed CSVs;
+- PDF + PNG figures;
+- a claim manifest, a metrics registry and an experiment registry.
+
+Collectors never overwrite an existing destination. They drop certificates, keys, shards, tensors, etcd
+member data and SSM script bodies. They also redact the AWS account id, host public addresses and local
+`AppData` paths. Negative results stay; reruns get new folders.
+**Why:** Every claim in the paper needs a path back to the run that produced it and the code revision.
+The repository is public, so identifiers that are not secrets but are not ours to publish (account id,
+addresses) are removed at import rather than by hand.
+**Rejected alternatives:**
+- Keeping evidence only under `.medweave_local`: untracked, not reproducible by the team.
+- A banned-word filter for local paths: it would put those words into a tracked file. Redacting
+  everything under `AppData` catches the same paths.
+- Redacting every public-looking IPv4: version strings such as a JDK build number match.
+**Risks / edge cases found:**
+- `c1/` held a Python and an etcd toolchain. A first import picked up `site-packages` metadata; `Lib`,
+  `site-packages` and `etcd-v*` are now skipped.
+- Windows text writes turn `\n` into `\r\n`. Scrubbed files are written as bytes, so unscrubbed files
+  stay byte-identical to their sources.

@@ -1,0 +1,64 @@
+  KEYS [('concurrent', 'inst-1'), ('concurrent', 'inst-2'), ('concurrent', 'inst-3'), ('concurrent', 'inst-4'), ('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-2 len 25 25 first 0 ('init', 'a122a0bc') ('init', 'f4204b18')
+  got [('init', 'a122a0bc'), ('in', '26519513'), ('act', '09f520d8'), ('bb_out', '50a59d2a'), ('labels', '41fdc002'), ('tail_grad', '87980072'), ('bb_grad', '0157023c'), ('in', 'a1ec00ce'), ('act', 'cdb27d08'), ('bb_out', 'edd366a0'), ('labels', 'c5d0e39f'), ('tail_grad', 'ade9846d'), ('bb_grad', '94fd1be3'), ('in', '08d48daf'), ('act', 'db8e7408'), ('bb_out', '598810a2'), ('labels', '5efd02fe'), ('tail_grad', '8b0974e3'), ('bb_grad', 'f7f79464'), ('in', 'e283057f'), ('act', 'e7367937'), ('bb_out', '49184d56'), ('labels', 'f9b76234'), ('tail_grad', 'd44f89f1'), ('bb_grad', 'eadaf176')]
+  ref [('init', 'f4204b18'), ('in', '26519513'), ('act', '09f520d8'), ('bb_out', '50a59d2a'), ('labels', '41fdc002'), ('tail_grad', '33e5f691'), ('bb_grad', '1cc093b6'), ('in', 'a1ec00ce'), ('act', '801a5b5b'), ('bb_out', '6b9e136c'), ('labels', 'c5d0e39f'), ('tail_grad', '6eb2ccf7'), ('bb_grad', 'd3984593'), ('in', '08d48daf'), ('act', '61a39222'), ('bb_out', '1ac6d7cd'), ('labels', '5efd02fe'), ('tail_grad', 'aa2dd805'), ('bb_grad', 'fa4d0476'), ('in', 'e283057f'), ('act', 'c872a101'), ('bb_out', '6710514b'), ('labels', 'f9b76234'), ('tail_grad', '67d6e6ce'), ('bb_grad', '22cc0414')]
+trial 0: [('r1-inst-2', False, False)]
+trial 1: ok
+trial 2: ok
+trial 3: ok
+trial 4: ok
+trial 5: ok
+trial 6: ok
+  KEYS [('concurrent', 'inst-1'), ('concurrent', 'inst-2'), ('concurrent', 'inst-3'), ('concurrent', 'inst-4'), ('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-4 len 25 25 first 0 ('init', '067a1292') ('init', '5b247145')
+  got [('init', '067a1292'), ('in', 'edf950c5'), ('act', '791e5612'), ('bb_out', 'c70ce3c0'), ('labels', 'a78a2a1d'), ('tail_grad', '68e9033d'), ('bb_grad', 'f7d0daa9'), ('in', 'e03e730f'), ('act', 'a709f76f'), ('bb_out', 'dfb8e3e5'), ('labels', '03356154'), ('tail_grad', '2db11578'), ('bb_grad', 'ed0f8f80'), ('in', 'b213a0e2'), ('act', '8f463adf'), ('bb_out', '43835aab'), ('labels', '20754d95'), ('tail_grad', '5372d92c'), ('bb_grad', '1da1fb8d'), ('in', '7d129a99'), ('act', 'f53765b3'), ('bb_out', 'c0d33f43'), ('labels', '539a1412'), ('tail_grad', '4af593e0'), ('bb_grad', '23a26c04')]
+  ref [('init', '5b247145'), ('in', 'edf950c5'), ('act', '652f5fd7'), ('bb_out', 'bf2d78e6'), ('labels', 'a78a2a1d'), ('tail_grad', 'b6164ed1'), ('bb_grad', '8be7b2c7'), ('in', 'e03e730f'), ('act', 'e6fc7c75'), ('bb_out', 'c0d7716c'), ('labels', '03356154'), ('tail_grad', 'c3451677'), ('bb_grad', '026df503'), ('in', 'b213a0e2'), ('act', 'b3a9faea'), ('bb_out', '8a052281'), ('labels', '20754d95'), ('tail_grad', '91ed6797'), ('bb_grad', 'e4ae70a7'), ('in', '7d129a99'), ('act', 'a9dd2a9a'), ('bb_out', '3a77a8d8'), ('labels', '539a1412'), ('tail_grad', 'ec9bb798'), ('bb_grad', '45cd42f0')]
+trial 7: [('r1-inst-4', False, False)]
+trial 8: ok
+trial 9: ok
+trial 10: ok
+trial 11: ok
+  KEYS [('concurrent', 'inst-1'), ('concurrent', 'inst-2'), ('concurrent', 'inst-3'), ('concurrent', 'inst-4'), ('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-1 len 25 25 first 0 ('init', '858ad2f1') ('init', '91ee49fd')
+  got [('init', '858ad2f1'), ('in', 'df88ba50'), ('act', '211e98fa'), ('bb_out', 'f1b19821'), ('labels', 'a5c949d0'), ('tail_grad', '13feb6b0'), ('bb_grad', '160f3ef4'), ('in', 'b710c0f1'), ('act', '15a027f3'), ('bb_out', '1f3e3bf2'), ('labels', '0fee49aa'), ('tail_grad', 'd7ba147b'), ('bb_grad', 'f44b0b3d'), ('in', 'fc6f0170'), ('act', 'c4d69be4'), ('bb_out', '150fd0a5'), ('labels', '2ae080c8'), ('tail_grad', '66392ec3'), ('bb_grad', 'e134bcc0'), ('in', '60255dab'), ('act', '90109dd6'), ('bb_out', 'c99a45a8'), ('labels', '06fba959'), ('tail_grad', '208b2b80'), ('bb_grad', '7d301072')]
+  ref [('init', '91ee49fd'), ('in', 'df88ba50'), ('act', '211e98fa'), ('bb_out', 'f1b19821'), ('labels', 'a5c949d0'), ('tail_grad', '95cacfc8'), ('bb_grad', 'b62267a7'), ('in', 'b710c0f1'), ('act', '4879e4e0'), ('bb_out', 'd6910585'), ('labels', '0fee49aa'), ('tail_grad', '2cdcb476'), ('bb_grad', '26d9acc0'), ('in', 'fc6f0170'), ('act', 'e9eba51e'), ('bb_out', 'a02d773b'), ('labels', '2ae080c8'), ('tail_grad', '46645ccb'), ('bb_grad', '36bb7f27'), ('in', '60255dab'), ('act', '584a6f0b'), ('bb_out', 'be1ee67c'), ('labels', '06fba959'), ('tail_grad', 'd2cf6896'), ('bb_grad', 'c37818d8')]
+trial 12: [('r1-inst-1', False, False)]
+trial 13: ok
+  KEYS [('concurrent', 'inst-1'), ('concurrent', 'inst-2'), ('concurrent', 'inst-3'), ('concurrent', 'inst-4'), ('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-1 len 25 25 first 0 ('init', '858ad2f1') ('init', '91ee49fd')
+  got [('init', '858ad2f1'), ('in', 'df88ba50'), ('act', '211e98fa'), ('bb_out', 'f1b19821'), ('labels', 'a5c949d0'), ('tail_grad', '13feb6b0'), ('bb_grad', '160f3ef4'), ('in', 'b710c0f1'), ('act', '15a027f3'), ('bb_out', '1f3e3bf2'), ('labels', '0fee49aa'), ('tail_grad', 'd7ba147b'), ('bb_grad', 'f44b0b3d'), ('in', 'fc6f0170'), ('act', 'c4d69be4'), ('bb_out', '150fd0a5'), ('labels', '2ae080c8'), ('tail_grad', '66392ec3'), ('bb_grad', 'e134bcc0'), ('in', '60255dab'), ('act', '90109dd6'), ('bb_out', 'c99a45a8'), ('labels', '06fba959'), ('tail_grad', '208b2b80'), ('bb_grad', '7d301072')]
+  ref [('init', '91ee49fd'), ('in', 'df88ba50'), ('act', '211e98fa'), ('bb_out', 'f1b19821'), ('labels', 'a5c949d0'), ('tail_grad', '95cacfc8'), ('bb_grad', 'b62267a7'), ('in', 'b710c0f1'), ('act', '4879e4e0'), ('bb_out', 'd6910585'), ('labels', '0fee49aa'), ('tail_grad', '2cdcb476'), ('bb_grad', '26d9acc0'), ('in', 'fc6f0170'), ('act', 'e9eba51e'), ('bb_out', 'a02d773b'), ('labels', '2ae080c8'), ('tail_grad', '46645ccb'), ('bb_grad', '36bb7f27'), ('in', '60255dab'), ('act', '584a6f0b'), ('bb_out', 'be1ee67c'), ('labels', '06fba959'), ('tail_grad', 'd2cf6896'), ('bb_grad', 'c37818d8')]
+trial 14: [('r1-inst-1', False, False)]
+trial 15: ok
+trial 16: ok
+trial 17: ok
+trial 18: ok
+trial 19: ok
+trial 20: ok
+trial 21: ok
+trial 22: ok
+trial 23: ok
+trial 24: ok
+trial 25: ok
+trial 26: ok
+trial 27: ok
+trial 28: ok
+  KEYS [('concurrent', 'inst-1'), ('concurrent', 'inst-2'), ('concurrent', 'inst-3'), ('concurrent', 'inst-4'), ('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-1 len 25 25 first 0 ('init', '858ad2f1') ('init', '91ee49fd')
+  got [('init', '858ad2f1'), ('in', 'df88ba50'), ('act', '211e98fa'), ('bb_out', 'f1b19821'), ('labels', 'a5c949d0'), ('tail_grad', '13feb6b0'), ('bb_grad', '160f3ef4'), ('in', 'b710c0f1'), ('act', '15a027f3'), ('bb_out', '1f3e3bf2'), ('labels', '0fee49aa'), ('tail_grad', 'd7ba147b'), ('bb_grad', 'f44b0b3d'), ('in', 'fc6f0170'), ('act', 'c4d69be4'), ('bb_out', '150fd0a5'), ('labels', '2ae080c8'), ('tail_grad', '66392ec3'), ('bb_grad', 'e134bcc0'), ('in', '60255dab'), ('act', '90109dd6'), ('bb_out', 'c99a45a8'), ('labels', '06fba959'), ('tail_grad', '208b2b80'), ('bb_grad', '7d301072')]
+  ref [('init', '91ee49fd'), ('in', 'df88ba50'), ('act', '211e98fa'), ('bb_out', 'f1b19821'), ('labels', 'a5c949d0'), ('tail_grad', '95cacfc8'), ('bb_grad', 'b62267a7'), ('in', 'b710c0f1'), ('act', '4879e4e0'), ('bb_out', 'd6910585'), ('labels', '0fee49aa'), ('tail_grad', '2cdcb476'), ('bb_grad', '26d9acc0'), ('in', 'fc6f0170'), ('act', 'e9eba51e'), ('bb_out', 'a02d773b'), ('labels', '2ae080c8'), ('tail_grad', '46645ccb'), ('bb_grad', '36bb7f27'), ('in', '60255dab'), ('act', '584a6f0b'), ('bb_out', 'be1ee67c'), ('labels', '06fba959'), ('tail_grad', 'd2cf6896'), ('bb_grad', 'c37818d8')]
+trial 29: [('r1-inst-1', False, False)]
+trial 30: ok
+  KEYS [('concurrent', 'inst-1'), ('concurrent', 'inst-2'), ('concurrent', 'inst-3'), ('concurrent', 'inst-4'), ('reference', 'inst-1'), ('reference', 'inst-2'), ('reference', 'inst-3'), ('reference', 'inst-4')]
+  DIVERGE r1-inst-2 len 25 25 first 0 ('init', 'a122a0bc') ('init', 'f4204b18')
+  got [('init', 'a122a0bc'), ('in', '26519513'), ('act', '09f520d8'), ('bb_out', '50a59d2a'), ('labels', '41fdc002'), ('tail_grad', '87980072'), ('bb_grad', '0157023c'), ('in', 'a1ec00ce'), ('act', 'cdb27d08'), ('bb_out', 'edd366a0'), ('labels', 'c5d0e39f'), ('tail_grad', 'ade9846d'), ('bb_grad', '94fd1be3'), ('in', '08d48daf'), ('act', 'db8e7408'), ('bb_out', '598810a2'), ('labels', '5efd02fe'), ('tail_grad', '8b0974e3'), ('bb_grad', 'f7f79464'), ('in', 'e283057f'), ('act', 'e7367937'), ('bb_out', '49184d56'), ('labels', 'f9b76234'), ('tail_grad', 'd44f89f1'), ('bb_grad', 'eadaf176')]
+  ref [('init', 'f4204b18'), ('in', '26519513'), ('act', '09f520d8'), ('bb_out', '50a59d2a'), ('labels', '41fdc002'), ('tail_grad', '33e5f691'), ('bb_grad', '1cc093b6'), ('in', 'a1ec00ce'), ('act', '801a5b5b'), ('bb_out', '6b9e136c'), ('labels', 'c5d0e39f'), ('tail_grad', '6eb2ccf7'), ('bb_grad', 'd3984593'), ('in', '08d48daf'), ('act', '61a39222'), ('bb_out', '1ac6d7cd'), ('labels', '5efd02fe'), ('tail_grad', 'aa2dd805'), ('bb_grad', 'fa4d0476'), ('in', 'e283057f'), ('act', 'c872a101'), ('bb_out', '6710514b'), ('labels', 'f9b76234'), ('tail_grad', '67d6e6ce'), ('bb_grad', '22cc0414')]
+trial 31: [('r1-inst-2', False, False)]
+trial 32: ok
+trial 33: ok
+trial 34: ok
+trial 35: ok
+trial 36: ok
+trial 37: ok
+trial 38: ok
+trial 39: ok

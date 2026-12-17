@@ -1,0 +1,11 @@
+T5.4 v1 contribution: inst-1 rejected assignment is for manifest 989f22c34ae5, the run's is 2de0e5b9754f
+T5.4 v1 contribution: inst-2 rejected assignment is for manifest 989f22c34ae5, the run's is 2de0e5b9754f
+T5.4 v1 contribution: inst-3 rejected assignment is for manifest 989f22c34ae5, the run's is 2de0e5b9754f
+T5.4 v1 contribution: inst-4 rejected assignment is for manifest 989f22c34ae5, the run's is 2de0e5b9754f
+.T5.4 v1 Backbone in a v2 artifact: inst-1 rejected session-1/r1-inst-1/1: tensors do not match the schema: missing ['layers.10.bias', 'layers.10.weight', 'layers.11.bias', 'layers.11.weight', 'layers.3.bias', 'layers.3.weight', 'layers.7.bias', 'layer
+T5.4 v1 Backbone in a v2 artifact: inst-2 rejected session-1/r1-inst-2/1: tensors do not match the schema: missing ['layers.10.bias', 'layers.10.weight', 'layers.11.bias', 'layers.11.weight', 'layers.3.bias', 'layers.3.weight', 'layers.7.bias', 'layer
+T5.4 v1 Backbone in a v2 artifact: inst-3 rejected session-1/r1-inst-3/1: tensors do not match the schema: missing ['layers.10.bias', 'layers.10.weight', 'layers.11.bias', 'layers.11.weight', 'layers.3.bias', 'layers.3.weight', 'layers.7.bias', 'layer
+T5.4 v1 Backbone in a v2 artifact: inst-4 rejected session-1/r1-inst-4/1: tensors do not match the schema: missing ['layers.10.bias', 'layers.10.weight', 'layers.11.bias', 'layers.11.weight', 'layers.3.bias', 'layers.3.weight', 'layers.7.bias', 'layer
+...........
+12 passed in 8.27s
+exit=0

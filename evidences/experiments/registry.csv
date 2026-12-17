@@ -1,0 +1,13 @@
+experiment_id,gate,status,date,environment,revision,configuration,raw,notes
+EXP-T2.1-ORIG,T2.1,done,2026-11-29,local CPU,dfbd183,"3 seeds, 3 rounds, 351 batches x 64, AdamW 1e-3 cosine 5% warm-up over 12 turns, per-owner LR from the production schedule in both arms",raw/training/t2.1-sync-avg-original,negative result kept unchanged
+EXP-C1,G2,done,2026-11-29,local Windows,57f006a,etcd client selection with a stale-coordinator probe (3 repeats),raw/consensus/c1,
+EXP-C2,G2,done,2026-11-30,local Windows,4ac2ad4,five-voter loopback cluster with leader failover,raw/consensus/c2,
+EXP-ETCD-PROBE,G2,done,2026-11-29,local,57f006a,client probe under Python 3.13 and 3.14,raw/consensus/etcd_probe,
+EXP-ETCD-CLUSTER,G2,done,2026-11-30,local,4ac2ad4,loopback cluster health,raw/consensus/etcd_cluster,
+EXP-T5.3,G3,done,2026-12-01,local four processes,970e971,four owners on one host,raw/training/t5.3,
+EXP-T5.4,G3,done,2026-12-01,local,7a3696b,two model presets end to end,raw/training/t5.4,
+EXP-T5.5-LOCAL,G3,done,2026-12-01,local and cross-host,ef37389,readiness smoke before AWS,raw/training/t5.5,
+EXP-G3-1216,G3,done,2026-12-16,"AWS ap-south-1, ap-southeast-1, ap-northeast-1, ap-southeast-2 hospitals (c7i) + ap-northeast-2 witness",bf715de,"parity run (1 round) and train run (5 rounds), sync-backbone-fedavg",raw/aws/g3-1216,fresh OpenTofu stage full-4r; destroyed after
+EXP-G1-LINKS,G1,planned,,AWS four hospital regions + witness,446b7f4,"12 ordered hospital pairs, 60 batches, 3 warm-up, 50 RTT samples; witness TCP; E7 publication refusal",raw/networking/g1-links,awaiting approval of the infrastructure approach
+EXP-T2.1-RERUN,T2.1,planned,,local CPU,,matched conditions; one LR per synchronous round as a new option next to the original schedule,raw/training/t2.1-rerun,
+EXP-SCALE-H,scalability,planned,,AWS existing instances,,"1, 2 and 4 active institutions, matched workload; training and inference",raw/aws/scale-h,needs approval for spend

@@ -1,0 +1,17 @@
+........................................................................ [ 20%]
+........................................................................ [ 40%]
+........................................................................ [ 61%]
+........................................................................ [ 81%]
+................................................................         [100%]
+============================== warnings summary ===============================
+venv\Lib\site-packages\typer\__init__.py:24
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:24: DeprecationWarning: 'click.utils.get_binary_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_binary_stream as get_binary_stream
+
+venv\Lib\site-packages\typer\__init__.py:25
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:25: DeprecationWarning: 'click.utils.get_text_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_text_stream as get_text_stream
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+352 passed, 2 warnings in 249.49s (0:04:09)
+exit=0

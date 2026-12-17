@@ -1,0 +1,24 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "c:\Users\kartik\MedWeave\experiments\distributed\remote_turn.py", line 408, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "c:\Users\kartik\MedWeave\experiments\distributed\remote_turn.py", line 402, in main
+    result = local(config, args.certs.resolve(), args.data_dir.resolve(), args.root.resolve())
+  File "c:\Users\kartik\MedWeave\experiments\distributed\remote_turn.py", line 356, in local
+    result = compare(out[config.owner], out[config.provider])
+  File "c:\Users\kartik\MedWeave\experiments\distributed\remote_turn.py", line 302, in compare
+    owner = json.loads((owner_dir / "owner.json").read_text())
+                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "C:<appdata>", line 546, in read_text
+    return PathBase.read_text(self, encoding, errors, newline)
+           ~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:<appdata>", line 632, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+         ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:<appdata>", line 537, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\Users\\kartik\\MedWeave\\.medweave_local\\t55\\smoke-local-20261201T114213\\out\\inst-1\\owner.json'
+exit=1

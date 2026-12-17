@@ -1,0 +1,25 @@
+command: MEDWEAVE_ETCD_BIN=... venv/Scripts/python.exe -m pytest tests/unit/agent tests/unit/control tests/unit/engine tests/unit/policy tests/unit/session tests/unit/transport tests/unit/artifacts tests/unit/experiments/test_aws_scripts.py -q
+........................................................................ [ 12%]
+........................................................................ [ 25%]
+........................................................................ [ 38%]
+........................................................................ [ 51%]
+...................................E1201 07:04:12.908290  442372 ssl_transport_security_utils.cc:115] Corruption detected.
+E1201 07:04:12.909138  442372 ssl_transport_security_utils.cc:72] error:10000418:SSL routines:OPENSSL_internal:TLSV1_ALERT_UNKNOWN_CA
+E1201 07:04:12.909182  442372 secure_endpoint.cc:269] Decryption error: TSI_DATA_CORRUPTED
+..................................... [ 64%]
+...................E1201 07:07:42.415297  452628 ssl_transport_security.cc:3238] No match found for server name: inst-2
+..................................................... [ 77%]
+........................................................................ [ 90%]
+......................................................                   [100%]
+============================== warnings summary ===============================
+venv\Lib\site-packages\typer\__init__.py:24
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:24: DeprecationWarning: 'click.utils.get_binary_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_binary_stream as get_binary_stream
+
+venv\Lib\site-packages\typer\__init__.py:25
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:25: DeprecationWarning: 'click.utils.get_text_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_text_stream as get_text_stream
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+558 passed, 2 warnings in 352.49s (0:05:52)
+exit=0

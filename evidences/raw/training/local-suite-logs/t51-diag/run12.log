@@ -1,0 +1,99 @@
+F                                                                        [100%]
+================================== FAILURES ===================================
+____________ test_four_owners_overlap_in_the_ring_within_capacity _____________
+
+world_of = <function world_of.<locals>.make at 0x000001714E987100>
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+
+    def test_four_owners_overlap_in_the_ring_within_capacity(world_of, tmp_path, provisioned_data_dir):
+        world = world_of(rounds=1, budget=OVERLAP_BUDGET)
+        ledger, samples, fifth = MemorySlotLedger(), [], {}
+        assignments = round_assignments(world.driver, 1)
+        assert {a.owner_id: a.provider_id for a in assignments} == RING and {a.base_version for a in assignments} == {"0"}
+    
+        def sample(assignment, _):
+            samples.append(ledger.live())
+    
+        def try_a_fifth(assignment, _):  # while every slot is held: no extra owner or provider fits anywhere
+            if not fifth:
+                fifth["result"] = ledger.reserve(f"{RUN}/extra/1", "inst-1", "inst-3", ttl=60)
+    
+        for point in ("batches-started", "batches-finished", "provider-step"):
+            world.observer.on(point, sample)
+        world.observer.on("batches-started", try_a_fifth)
+        attempts = run_concurrently(world.driver, ledger, assignments, ttl=120)
+    
+        assert [a.error for a in attempts] == [""] * 4 and all(a.completed for a in attempts)  # every owner completed
+        log = world.observer.log
+        started = {a.task_id: t for p, a, t in log if p == "batches-started"}
+        finished = {a.task_id: t for p, a, t in log if p == "batches-finished"}
+        assert sorted(started) == sorted(finished) == sorted(a.task_id for a in assignments)
+        assert max(started.values()) < min(finished.values())  # all four owners were in batch work at the same time
+    
+        steps: dict[str, list[tuple[float, str]]] = {}
+        for p, a, t in log:
+            if p == "provider-step":
+                steps.setdefault(a.provider_id, []).append((t, a.contribution_id))
+        for site in HOSPITALS:
+            served = {cid for _, cid in steps[site]}
+            assert len(served) == 1 and len(steps[site]) == 2 * OVERLAP_BUDGET  # one provider attempt per site, every step
+            first_step, last_step = min(t for t, _ in steps[site]), max(t for t, _ in steps[site])
+            own = f"r1-{site}"
+            assert started[own] < last_step and first_step < finished[own]  # it trained its own layers while serving
+    
+        assert fifth["result"].verdict is SlotVerdict.BUSY
+        held = [s for s in samples if len(s) == 8]
+        assert held and all(len({lease.lease_id for lease in s.values()}) == 4 for s in held)
+        assert all(len(s) <= 8 and len({lease.lease_id for lease in s.values()}) * 2 == len(s) for s in samples)
+        assert ledger.live() == {} and sorted(ledger.completed.values()) == sorted(a.contribution_id for a in assignments)
+    
+        base, compared = genesis(world), {}
+        for attempt in attempts:
+            private, update = isolated_attempt(tmp_path / "isolated", provisioned_data_dir, attempt.assignment, base)
+            staged = world.hospitals[attempt.assignment.owner_id].staged_digest(attempt.assignment.contribution_id)
+>           assert (attempt.result.private_digest, staged) == (private, private)
+E           AssertionError: assert ('37a3748f0cf...3831393fe5b9') == ('ef83caea5d6...42e98718fa96')
+E             
+E             At index 0 diff: '37a3748f0cfdbaa9ba7bbe64158ace08c177bfc94e1c0b8f0a423831393fe5b9' != 'ef83caea5d6e901ae1db7068a0b0e6920a43a566293c8fd3d13342e98718fa96'
+E             Use -v to get more diff
+
+a          = Assignment(run_id='session-1', manifest_id='9c184f8b932e3157491bb26fb3fdb0ed9c69dc5f7142971c46516945d2329e4c', task_id...='inst-1', provider_id='inst-2', base_version='0', lease_epoch=1, work_budget=4, sampler_cursor=0, learning_rate=0.001)
+assignments = [Assignment(run_id='session-1', manifest_id='9c184f8b932e3157491bb26fb3fdb0ed9c69dc5f7142971c46516945d2329e4c', task_i...er_id='inst-1', base_version='0', lease_epoch=1, work_budget=4, sampler_cursor=0, learning_rate=0.0002500000000000001)]
+attempt    = ConcurrentAttempt(assignment=Assignment(run_id='session-1', manifest_id='9c184f8b932e3157491bb26fb3fdb0ed9c69dc5f71429... Slot(site_id='inst-3', role=<Role.PROVIDER: 'provider'>)), expires_at=14053.7695696), checks=(), reason=''), error='')
+attempts   = [ConcurrentAttempt(assignment=Assignment(run_id='session-1', manifest_id='9c184f8b932e3157491bb26fb3fdb0ed9c69dc5f7142...Slot(site_id='inst-1', role=<Role.PROVIDER: 'provider'>)), expires_at=14053.7696031), checks=(), reason=''), error='')]
+base       = {'layers.0.weight': tensor([[[[ 0.0304, -0.0260, -0.0114],
+          [ 0.0277, -0.0555,  0.0353],
+          [-0.0121, ... 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.,
+        0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0., 0.]), ...}
+compared   = {'r1-inst-1': ('1ba2093ce6cf', '9ea53b5b1c5a')}
+fifth      = {'result': SlotResult(verdict=<SlotVerdict.BUSY: 'busy'>, lease=None, checks=(), reason='held: inst-1/owner by lease 1, inst-3/provider by lease 2')}
+finished   = {'r1-inst-3': 13935.2499212, 'r1-inst-4': 13935.2502695, 'r1-inst-2': 13935.2694549, 'r1-inst-1': 13935.2700733}
+first_step = 13935.1220117
+held       = [{Slot(site_id='inst-1', role=<Role.OWNER: 'owner'>): Lease(lease_id=1, contribution_id='session-1/r1-inst-1/1', slots...Role.OWNER: 'owner'>), Slot(site_id='inst-3', role=<Role.PROVIDER: 'provider'>)), expires_at=14053.7695696), ...}, ...]
+last_step  = 13935.2444333
+ledger     = <coordinator.control.slots.MemorySlotLedger object at 0x000001714EA3ECF0>
+log        = [('provider-loaded', Assignment(run_id='session-1', manifest_id='9c184f8b932e3157491bb26fb3fdb0ed9c69dc5f7142971c46516...et=4, sampler_cursor=0, learning_rate=0.001), '91ee49fdcc738411a88243ed1320e7b17622ea3413fa6461dca35a1819af8a04'), ...]
+own        = 'r1-inst-4'
+p          = 'owner-staged'
+point      = 'provider-step'
+private    = 'ef83caea5d6e901ae1db7068a0b0e6920a43a566293c8fd3d13342e98718fa96'
+provisioned_data_dir = WindowsPath('C:<appdata>')
+sample     = <function test_four_owners_overlap_in_the_ring_within_capacity.<locals>.sample at 0x000001714EB244A0>
+samples    = [{Slot(site_id='inst-1', role=<Role.OWNER: 'owner'>): Lease(lease_id=1, contribution_id='session-1/r1-inst-1/1', slots...Role.OWNER: 'owner'>), Slot(site_id='inst-3', role=<Role.PROVIDER: 'provider'>)), expires_at=14053.7695696), ...}, ...]
+served     = {'session-1/r1-inst-3/1'}
+site       = 'inst-4'
+staged     = '37a3748f0cfdbaa9ba7bbe64158ace08c177bfc94e1c0b8f0a423831393fe5b9'
+started    = {'r1-inst-4': 13935.0713124, 'r1-inst-1': 13935.0724321, 'r1-inst-2': 13935.0754975, 'r1-inst-3': 13935.0767433}
+steps      = {'inst-4': [(13935.1220117, 'session-1/r1-inst-3/1'), (13935.1450391, 'session-1/r1-inst-3/1'), (13935.1642058, 'sessi...59, 'session-1/r1-inst-2/1'), (13935.2003292, 'session-1/r1-inst-2/1'), (13935.2170097, 'session-1/r1-inst-2/1'), ...]}
+t          = Pending(contribution_id='session-1/r1-inst-1/1', base_version='0', path=WindowsPath('C:<appdata>'))
+tmp_path   = WindowsPath('C:<appdata>')
+try_a_fifth = <function test_four_owners_overlap_in_the_ring_within_capacity.<locals>.try_a_fifth at 0x000001714EB24540>
+update     = '14a495b0fcb7e8747a99a84ba32876f497414af1156ea9adb3bfb7f4eb6f88fa'
+world      = World(driver=SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=...hin_capacity.<locals>.sample at 0x000001714EB244A0>], 'provider-loaded': [], 'owner-loaded': [], 'owner-staged': []})))
+world_of   = <function world_of.<locals>.make at 0x000001714E987100>
+
+tests\unit\session\test_concurrency.py:98: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/unit/session/test_concurrency.py::test_four_owners_overlap_in_the_ring_within_capacity
+1 failed, 1 deselected in 6.11s

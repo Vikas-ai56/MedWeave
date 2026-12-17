@@ -1,0 +1,2110 @@
+{
+  "deployment_digest": "f841232b62a423c3bb3176a78c14160928b46bca466741b247b118264477cc44",
+  "committed_private": {
+    "inst-1": "a3521b10208b3a048f4b5deb086954c0882363dea2cd1c903df72d4224c7fa09",
+    "inst-2": "d32f64207f9f3651ca9d166186ce3c2405de3afb3825fcc50b00d243254f13b7",
+    "inst-3": "afcacaee844caa29207b77be1f9b74e89caa84a9c0bf7daac186aad5f7991494",
+    "inst-4": "73f5454861deb607234418dc52eed525b8e85e0555a62fbf8bf31b87c2b891db"
+  },
+  "layouts": {
+    "inst-1": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-2": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-3": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-4": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    }
+  },
+  "audits": {
+    "inst-1": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-1.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-1.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-1.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-1.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-1.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r1-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r2-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r3-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r4-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r5-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ],
+    "inst-2": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-2.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-2.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-2.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-2.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-2.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-2.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r1-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r2-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r3-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r4-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r5-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ],
+    "inst-3": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-3.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-3.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-3.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-3.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-3.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-3.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r1-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r2-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r3-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r4-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r5-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ],
+    "inst-4": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-4.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-4.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-4.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-4.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-4.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-4.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r1-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r2-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r3-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r4-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r5-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ]
+  },
+  "described": {
+    "inst-1": {
+      "pid": 1721,
+      "region": "s3://mw-g3-1216-inst-1-sh-2d47523b38051d16d7c62dd678@ap-south-1",
+      "site": "inst-1",
+      "split_step": "10.10.1.15:7443"
+    },
+    "inst-2": {
+      "pid": 4113,
+      "region": "s3://mw-g3-1216-inst-2-sh-ff8970757b12b846a33ed45a07@ap-southeast-1",
+      "site": "inst-2",
+      "split_step": "10.20.1.234:7443"
+    },
+    "inst-3": {
+      "pid": 4542,
+      "region": "s3://mw-g3-1216-inst-3-sh-f94273314caa3750caf7960dfe@ap-northeast-1",
+      "site": "inst-3",
+      "split_step": "10.30.1.39:7443"
+    },
+    "inst-4": {
+      "pid": 4122,
+      "region": "s3://mw-g3-1216-inst-4-sh-21649f5eae4aa7840b4f702b18@ap-southeast-2",
+      "site": "inst-4",
+      "split_step": "10.40.1.104:7443"
+    }
+  },
+  "cursors": {
+    "inst-1": 1755,
+    "inst-2": 1755,
+    "inst-3": 1755,
+    "inst-4": 1755
+  },
+  "etcd": {
+    "revision": 121,
+    "keys": 88,
+    "largest_value_bytes": 1399,
+    "key_kinds": [
+      "deadlines",
+      "epoch",
+      "generation",
+      "runs",
+      "slots"
+    ]
+  },
+  "records": {
+    "runs/g3-train/attempts/r1-inst-1/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "0",
+          "format": 1,
+          "learning_rate": 0.001,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-1",
+          "provider_id": "inst-2",
+          "round_number": 1,
+          "run_id": "g3-train",
+          "sampler_cursor": 0,
+          "task_id": "r1-inst-1",
+          "work_budget": 351
+        },
+        "committed_in": 1,
+        "contribution_digest": "0d0cb0c4c07729d2629c3c66465257fec31d5cc36d8a7a527530b790b38b6173",
+        "status": "committed"
+      },
+      30,
+      44
+    ],
+    "runs/g3-train/attempts/r1-inst-2/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "0",
+          "format": 1,
+          "learning_rate": 0.001,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-2",
+          "provider_id": "inst-3",
+          "round_number": 1,
+          "run_id": "g3-train",
+          "sampler_cursor": 0,
+          "task_id": "r1-inst-2",
+          "work_budget": 351
+        },
+        "committed_in": 1,
+        "contribution_digest": "92a91269396a290e34c6c831a9836b5e9ed6a765ec37b5bf207354213d025477",
+        "status": "committed"
+      },
+      31,
+      44
+    ],
+    "runs/g3-train/attempts/r1-inst-3/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "0",
+          "format": 1,
+          "learning_rate": 0.0009931806517013613,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-3",
+          "provider_id": "inst-4",
+          "round_number": 1,
+          "run_id": "g3-train",
+          "sampler_cursor": 0,
+          "task_id": "r1-inst-3",
+          "work_budget": 351
+        },
+        "committed_in": 1,
+        "contribution_digest": "77c8b4c9a20cccfd7a010dfc45d6fbeca9e4fa4529003ae51b3b54f0ada1410a",
+        "status": "committed"
+      },
+      32,
+      44
+    ],
+    "runs/g3-train/attempts/r1-inst-4/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "0",
+          "format": 1,
+          "learning_rate": 0.0009729086208503173,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-4",
+          "provider_id": "inst-1",
+          "round_number": 1,
+          "run_id": "g3-train",
+          "sampler_cursor": 0,
+          "task_id": "r1-inst-4",
+          "work_budget": 351
+        },
+        "committed_in": 1,
+        "contribution_digest": "aa006939ed49bcf8a60456c1a51babcd71addd713e10ca2417350a1605675154",
+        "status": "committed"
+      },
+      33,
+      44
+    ],
+    "runs/g3-train/attempts/r2-inst-1/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "1",
+          "format": 1,
+          "learning_rate": 0.0009397368756032445,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-1",
+          "provider_id": "inst-2",
+          "round_number": 2,
+          "run_id": "g3-train",
+          "sampler_cursor": 351,
+          "task_id": "r2-inst-1",
+          "work_budget": 351
+        },
+        "committed_in": 2,
+        "contribution_digest": "a3c9fc7436bfae6b6d60a47899392b4c5dd45ee816e296ccc4d2ea8b44ee316b",
+        "status": "committed"
+      },
+      49,
+      63
+    ],
+    "runs/g3-train/attempts/r2-inst-2/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "1",
+          "format": 1,
+          "learning_rate": 0.0008945702546981969,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-2",
+          "provider_id": "inst-4",
+          "round_number": 2,
+          "run_id": "g3-train",
+          "sampler_cursor": 351,
+          "task_id": "r2-inst-2",
+          "work_budget": 351
+        },
+        "committed_in": 2,
+        "contribution_digest": "fc14748785a4265bc3b6c709d7b6676f24ea3bb523657072916580d26af5d34b",
+        "status": "committed"
+      },
+      50,
+      63
+    ],
+    "runs/g3-train/attempts/r2-inst-3/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "1",
+          "format": 1,
+          "learning_rate": 0.0008386407858128706,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-3",
+          "provider_id": "inst-1",
+          "round_number": 2,
+          "run_id": "g3-train",
+          "sampler_cursor": 351,
+          "task_id": "r2-inst-3",
+          "work_budget": 351
+        },
+        "committed_in": 2,
+        "contribution_digest": "13aec05933db6553d0e07f99c2e9cc668efbe526572fe1a59f1b0df7b957f24f",
+        "status": "committed"
+      },
+      51,
+      63
+    ],
+    "runs/g3-train/attempts/r2-inst-4/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "1",
+          "format": 1,
+          "learning_rate": 0.0007734740790612135,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-4",
+          "provider_id": "inst-3",
+          "round_number": 2,
+          "run_id": "g3-train",
+          "sampler_cursor": 351,
+          "task_id": "r2-inst-4",
+          "work_budget": 351
+        },
+        "committed_in": 2,
+        "contribution_digest": "b1e1a99039b535ba40879f7e8ae6900c188be77591d6e8f98e42f637b737becb",
+        "status": "committed"
+      },
+      52,
+      63
+    ],
+    "runs/g3-train/attempts/r3-inst-1/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "2",
+          "format": 1,
+          "learning_rate": 0.0007008477123264848,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-1",
+          "provider_id": "inst-2",
+          "round_number": 3,
+          "run_id": "g3-train",
+          "sampler_cursor": 702,
+          "task_id": "r3-inst-1",
+          "work_budget": 351
+        },
+        "committed_in": 3,
+        "contribution_digest": "ceefa5f0ac5da1033f261bad0855ac807593e62ea60b2e95af0e14ac6e01c109",
+        "status": "committed"
+      },
+      68,
+      82
+    ],
+    "runs/g3-train/attempts/r3-inst-2/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "2",
+          "format": 1,
+          "learning_rate": 0.0006227427435703996,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-2",
+          "provider_id": "inst-1",
+          "round_number": 3,
+          "run_id": "g3-train",
+          "sampler_cursor": 702,
+          "task_id": "r3-inst-2",
+          "work_budget": 351
+        },
+        "committed_in": 3,
+        "contribution_digest": "412885c60379880c594524dfd3409dac542ea753ce1631ea013803ed86d7c83f",
+        "status": "committed"
+      },
+      69,
+      82
+    ],
+    "runs/g3-train/attempts/r3-inst-3/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "2",
+          "format": 1,
+          "learning_rate": 0.0005412896727361663,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-3",
+          "provider_id": "inst-4",
+          "round_number": 3,
+          "run_id": "g3-train",
+          "sampler_cursor": 702,
+          "task_id": "r3-inst-3",
+          "work_budget": 351
+        },
+        "committed_in": 3,
+        "contribution_digest": "429096528f2e3ec8026c2922ff11cb99e3f0ccb9b61f22e7ed86f79ad5a044b0",
+        "status": "committed"
+      },
+      70,
+      82
+    ],
+    "runs/g3-train/attempts/r3-inst-4/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "2",
+          "format": 1,
+          "learning_rate": 0.0004587103272638339,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-4",
+          "provider_id": "inst-3",
+          "round_number": 3,
+          "run_id": "g3-train",
+          "sampler_cursor": 702,
+          "task_id": "r3-inst-4",
+          "work_budget": 351
+        },
+        "committed_in": 3,
+        "contribution_digest": "e929e90b5fbe350b943ed29c61bedc951a623bd0f6c592cc2936835ce2de8aa2",
+        "status": "committed"
+      },
+      71,
+      82
+    ],
+    "runs/g3-train/attempts/r4-inst-1/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "3",
+          "format": 1,
+          "learning_rate": 0.00037725725642960046,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-1",
+          "provider_id": "inst-2",
+          "round_number": 4,
+          "run_id": "g3-train",
+          "sampler_cursor": 1053,
+          "task_id": "r4-inst-1",
+          "work_budget": 351
+        },
+        "committed_in": 4,
+        "contribution_digest": "3c5ef2eb236169999726679e0b12d571a0491d17c559c3c0068e1950bfa44a89",
+        "status": "committed"
+      },
+      87,
+      101
+    ],
+    "runs/g3-train/attempts/r4-inst-2/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "3",
+          "format": 1,
+          "learning_rate": 0.0002991522876735154,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-2",
+          "provider_id": "inst-1",
+          "round_number": 4,
+          "run_id": "g3-train",
+          "sampler_cursor": 1053,
+          "task_id": "r4-inst-2",
+          "work_budget": 351
+        },
+        "committed_in": 4,
+        "contribution_digest": "14beb724670ddec26d7024629aedd55d2234e98367cbe4e7ce35f391626bfb4e",
+        "status": "committed"
+      },
+      88,
+      101
+    ],
+    "runs/g3-train/attempts/r4-inst-3/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "3",
+          "format": 1,
+          "learning_rate": 0.00022652592093878665,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-3",
+          "provider_id": "inst-4",
+          "round_number": 4,
+          "run_id": "g3-train",
+          "sampler_cursor": 1053,
+          "task_id": "r4-inst-3",
+          "work_budget": 351
+        },
+        "committed_in": 4,
+        "contribution_digest": "7570cb3dc26a76e4da20c79ae7b7d9544e152ffac92277a86d8ee0ba35609f39",
+        "status": "committed"
+      },
+      89,
+      101
+    ],
+    "runs/g3-train/attempts/r4-inst-4/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "3",
+          "format": 1,
+          "learning_rate": 0.00016135921418712956,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-4",
+          "provider_id": "inst-3",
+          "round_number": 4,
+          "run_id": "g3-train",
+          "sampler_cursor": 1053,
+          "task_id": "r4-inst-4",
+          "work_budget": 351
+        },
+        "committed_in": 4,
+        "contribution_digest": "be1af8ed1bb59e2ee9982652b4d4288f604613239554341118a46bbd4d8315d7",
+        "status": "committed"
+      },
+      90,
+      101
+    ],
+    "runs/g3-train/attempts/r5-inst-1/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "4",
+          "format": 1,
+          "learning_rate": 0.00010542974530180327,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-1",
+          "provider_id": "inst-2",
+          "round_number": 5,
+          "run_id": "g3-train",
+          "sampler_cursor": 1404,
+          "task_id": "r5-inst-1",
+          "work_budget": 351
+        },
+        "committed_in": 5,
+        "contribution_digest": "882dabbb5b7e9ddabef7eea7f000410363ae1471bfe95a8e54345cd762b8a350",
+        "status": "committed"
+      },
+      106,
+      120
+    ],
+    "runs/g3-train/attempts/r5-inst-2/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "4",
+          "format": 1,
+          "learning_rate": 6.026312439675552e-05,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-2",
+          "provider_id": "inst-1",
+          "round_number": 5,
+          "run_id": "g3-train",
+          "sampler_cursor": 1404,
+          "task_id": "r5-inst-2",
+          "work_budget": 351
+        },
+        "committed_in": 5,
+        "contribution_digest": "4aa719c46cddc1dc86f77550498c8c9615f89b8634f74be56d4722fb2e554a7e",
+        "status": "committed"
+      },
+      107,
+      120
+    ],
+    "runs/g3-train/attempts/r5-inst-3/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "4",
+          "format": 1,
+          "learning_rate": 2.709137914968268e-05,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-3",
+          "provider_id": "inst-4",
+          "round_number": 5,
+          "run_id": "g3-train",
+          "sampler_cursor": 1404,
+          "task_id": "r5-inst-3",
+          "work_budget": 351
+        },
+        "committed_in": 5,
+        "contribution_digest": "b32bde7ff07df6bbe2d1b8d31b07c98d2c57d101a1991f5f72bc829a11aa9905",
+        "status": "committed"
+      },
+      108,
+      120
+    ],
+    "runs/g3-train/attempts/r5-inst-4/000001": [
+      {
+        "assignment": {
+          "attempt": 1,
+          "base_version": "4",
+          "format": 1,
+          "learning_rate": 6.819348298638839e-06,
+          "lease_epoch": 1,
+          "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+          "owner_id": "inst-4",
+          "provider_id": "inst-3",
+          "round_number": 5,
+          "run_id": "g3-train",
+          "sampler_cursor": 1404,
+          "task_id": "r5-inst-4",
+          "work_budget": 351
+        },
+        "committed_in": 5,
+        "contribution_digest": "6e9115316c99b35a52298169a314b2e9f7716109da0d3e4d3e6d1ff308579131",
+        "status": "committed"
+      },
+      109,
+      120
+    ],
+    "runs/g3-train/contributions/r1-inst-1/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "0",
+            "learning_rate": 0.001,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-1",
+            "provider_id": "inst-2",
+            "round_number": 1,
+            "run_id": "g3-train",
+            "sampler_cursor": 0,
+            "task_id": "r1-inst-1",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "ef4c9bc8625a1282294442624fd26e9cd09485fd3c8879dabb5fdcd1d756928f",
+          "samples": 22464,
+          "shared_digest": "4c108248e4a4977b8acb1446c9944255dd50bb4ddb3b10b3990a9c51690215c6",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "4c108248e4a4977b8acb1446c9944255dd50bb4ddb3b10b3990a9c51690215c6",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/4c108248e4a4977b8acb1446c9944255dd50bb4ddb3b10b3990a9c51690215c6.json"
+        }
+      },
+      39,
+      39
+    ],
+    "runs/g3-train/contributions/r1-inst-2/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "0",
+            "learning_rate": 0.001,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-2",
+            "provider_id": "inst-3",
+            "round_number": 1,
+            "run_id": "g3-train",
+            "sampler_cursor": 0,
+            "task_id": "r1-inst-2",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "28ebb69ec5cd31316994bd9e06f52edd47104b6c414114c0fd553f4b51da5a33",
+          "samples": 22464,
+          "shared_digest": "5bfe57289588bf1e841777062301432232e074e4b9f85add68228397ce33de72",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "5bfe57289588bf1e841777062301432232e074e4b9f85add68228397ce33de72",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/5bfe57289588bf1e841777062301432232e074e4b9f85add68228397ce33de72.json"
+        }
+      },
+      40,
+      40
+    ],
+    "runs/g3-train/contributions/r1-inst-3/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "0",
+            "learning_rate": 0.0009931806517013613,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-3",
+            "provider_id": "inst-4",
+            "round_number": 1,
+            "run_id": "g3-train",
+            "sampler_cursor": 0,
+            "task_id": "r1-inst-3",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "f0a1eb2134623dbbd2eb1b943db32c64e275fb733bd290980d7de426049ec9d0",
+          "samples": 22464,
+          "shared_digest": "580a3ddb8752ba05394b2b3cb03038fded04e2c05fb2feaa99a82c114ca99d09",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "580a3ddb8752ba05394b2b3cb03038fded04e2c05fb2feaa99a82c114ca99d09",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/580a3ddb8752ba05394b2b3cb03038fded04e2c05fb2feaa99a82c114ca99d09.json"
+        }
+      },
+      41,
+      41
+    ],
+    "runs/g3-train/contributions/r1-inst-4/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "0",
+            "learning_rate": 0.0009729086208503173,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-4",
+            "provider_id": "inst-1",
+            "round_number": 1,
+            "run_id": "g3-train",
+            "sampler_cursor": 0,
+            "task_id": "r1-inst-4",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "6d8c6085f43fee7ff2d5adb76c3a8d24a61d2b17777eabf94569ee0329b41274",
+          "samples": 22464,
+          "shared_digest": "c5d4dd6bbceea4e196714009bf09bed403091979f545898c8c9923f583311d76",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "c5d4dd6bbceea4e196714009bf09bed403091979f545898c8c9923f583311d76",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/c5d4dd6bbceea4e196714009bf09bed403091979f545898c8c9923f583311d76.json"
+        }
+      },
+      42,
+      42
+    ],
+    "runs/g3-train/contributions/r2-inst-1/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "1",
+            "learning_rate": 0.0009397368756032445,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-1",
+            "provider_id": "inst-2",
+            "round_number": 2,
+            "run_id": "g3-train",
+            "sampler_cursor": 351,
+            "task_id": "r2-inst-1",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "b257f1466d404029e2d3e0587ed681a491493f9c5cdfc74786376cdd9604fab0",
+          "samples": 22464,
+          "shared_digest": "a638f0da5463e81f40366a63bfb9a4cae5d9d323abe71d1d092acd53592cef8d",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "a638f0da5463e81f40366a63bfb9a4cae5d9d323abe71d1d092acd53592cef8d",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/a638f0da5463e81f40366a63bfb9a4cae5d9d323abe71d1d092acd53592cef8d.json"
+        }
+      },
+      58,
+      58
+    ],
+    "runs/g3-train/contributions/r2-inst-2/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "1",
+            "learning_rate": 0.0008945702546981969,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-2",
+            "provider_id": "inst-4",
+            "round_number": 2,
+            "run_id": "g3-train",
+            "sampler_cursor": 351,
+            "task_id": "r2-inst-2",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "85bc591f0850ea12e101c4920d9a8a471f212cf83c9d73683539b6bace516e72",
+          "samples": 22464,
+          "shared_digest": "09d919f3cc37d9f982802f21e0cd164ff7b33e196df1a2c0d37e12a590e5b3b5",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "09d919f3cc37d9f982802f21e0cd164ff7b33e196df1a2c0d37e12a590e5b3b5",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/09d919f3cc37d9f982802f21e0cd164ff7b33e196df1a2c0d37e12a590e5b3b5.json"
+        }
+      },
+      59,
+      59
+    ],
+    "runs/g3-train/contributions/r2-inst-3/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "1",
+            "learning_rate": 0.0008386407858128706,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-3",
+            "provider_id": "inst-1",
+            "round_number": 2,
+            "run_id": "g3-train",
+            "sampler_cursor": 351,
+            "task_id": "r2-inst-3",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "27abb6850e225ccc4cf3a8d2344d7840d1b1ba7db376b822cd91a73ac5dd7db2",
+          "samples": 22464,
+          "shared_digest": "1e845df6e018c3a27403dfb8d641423274d3dcf3c2e8e63814692de51bdce914",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "1e845df6e018c3a27403dfb8d641423274d3dcf3c2e8e63814692de51bdce914",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/1e845df6e018c3a27403dfb8d641423274d3dcf3c2e8e63814692de51bdce914.json"
+        }
+      },
+      60,
+      60
+    ],
+    "runs/g3-train/contributions/r2-inst-4/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "1",
+            "learning_rate": 0.0007734740790612135,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-4",
+            "provider_id": "inst-3",
+            "round_number": 2,
+            "run_id": "g3-train",
+            "sampler_cursor": 351,
+            "task_id": "r2-inst-4",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "e5b7d6d9822f03c767c208b52ea12a128cf26d77a242d3c9292975e62a9901c1",
+          "samples": 22464,
+          "shared_digest": "e1a3004fbe6711ad22bdc357f9ead721f878eb5ca5898e0a123a046beae85f19",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "e1a3004fbe6711ad22bdc357f9ead721f878eb5ca5898e0a123a046beae85f19",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/e1a3004fbe6711ad22bdc357f9ead721f878eb5ca5898e0a123a046beae85f19.json"
+        }
+      },
+      61,
+      61
+    ],
+    "runs/g3-train/contributions/r3-inst-1/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "2",
+            "learning_rate": 0.0007008477123264848,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-1",
+            "provider_id": "inst-2",
+            "round_number": 3,
+            "run_id": "g3-train",
+            "sampler_cursor": 702,
+            "task_id": "r3-inst-1",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "d009dc995f465546bc9499eae54020293dd70abffd7e8e15262dfca9806e3d36",
+          "samples": 22464,
+          "shared_digest": "fc6928dabc9dbfb8b88d7f5776acb8572b355072d0f2d4d7ba9fa158f88a31be",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "fc6928dabc9dbfb8b88d7f5776acb8572b355072d0f2d4d7ba9fa158f88a31be",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/fc6928dabc9dbfb8b88d7f5776acb8572b355072d0f2d4d7ba9fa158f88a31be.json"
+        }
+      },
+      77,
+      77
+    ],
+    "runs/g3-train/contributions/r3-inst-2/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "2",
+            "learning_rate": 0.0006227427435703996,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-2",
+            "provider_id": "inst-1",
+            "round_number": 3,
+            "run_id": "g3-train",
+            "sampler_cursor": 702,
+            "task_id": "r3-inst-2",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "d6b0327757f49f2a50809a1fe343b995ea744713425e48773856ffb9d9a7a34a",
+          "samples": 22464,
+          "shared_digest": "3f263878001ff0096bd1a37ad5f4858efb1eb336dcee967e5454553289261425",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "3f263878001ff0096bd1a37ad5f4858efb1eb336dcee967e5454553289261425",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/3f263878001ff0096bd1a37ad5f4858efb1eb336dcee967e5454553289261425.json"
+        }
+      },
+      78,
+      78
+    ],
+    "runs/g3-train/contributions/r3-inst-3/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "2",
+            "learning_rate": 0.0005412896727361663,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-3",
+            "provider_id": "inst-4",
+            "round_number": 3,
+            "run_id": "g3-train",
+            "sampler_cursor": 702,
+            "task_id": "r3-inst-3",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "1651364e6be8b2c57e6e400657943d5505596dea7068e1071d70329afa57955f",
+          "samples": 22464,
+          "shared_digest": "4bc057d67f4344cb7ad36328f33cb47c10ca3cca1d7c580f2ca2f4b862c4e482",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "4bc057d67f4344cb7ad36328f33cb47c10ca3cca1d7c580f2ca2f4b862c4e482",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/4bc057d67f4344cb7ad36328f33cb47c10ca3cca1d7c580f2ca2f4b862c4e482.json"
+        }
+      },
+      79,
+      79
+    ],
+    "runs/g3-train/contributions/r3-inst-4/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "2",
+            "learning_rate": 0.0004587103272638339,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-4",
+            "provider_id": "inst-3",
+            "round_number": 3,
+            "run_id": "g3-train",
+            "sampler_cursor": 702,
+            "task_id": "r3-inst-4",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "b3c915517a8099e8c82bb7b9d6332bfbac9fbd85b4f600ea2dd2ad1444cde90b",
+          "samples": 22464,
+          "shared_digest": "d4e848b54975e9fcdeb2bfc02b7a8aa9c027d16134b444c644b2d4e47f5e4e70",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "d4e848b54975e9fcdeb2bfc02b7a8aa9c027d16134b444c644b2d4e47f5e4e70",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/d4e848b54975e9fcdeb2bfc02b7a8aa9c027d16134b444c644b2d4e47f5e4e70.json"
+        }
+      },
+      80,
+      80
+    ],
+    "runs/g3-train/contributions/r4-inst-1/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "3",
+            "learning_rate": 0.00037725725642960046,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-1",
+            "provider_id": "inst-2",
+            "round_number": 4,
+            "run_id": "g3-train",
+            "sampler_cursor": 1053,
+            "task_id": "r4-inst-1",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "35aee1443c88e71d1b288fb0aa0e7859b8d9cd4c1444eb9a5f82de3dcbcad436",
+          "samples": 22464,
+          "shared_digest": "7579a142390318ff586a37384eb31f1acac66f762f393a24f70f2bb61856d62a",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "7579a142390318ff586a37384eb31f1acac66f762f393a24f70f2bb61856d62a",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/7579a142390318ff586a37384eb31f1acac66f762f393a24f70f2bb61856d62a.json"
+        }
+      },
+      96,
+      96
+    ],
+    "runs/g3-train/contributions/r4-inst-2/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "3",
+            "learning_rate": 0.0002991522876735154,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-2",
+            "provider_id": "inst-1",
+            "round_number": 4,
+            "run_id": "g3-train",
+            "sampler_cursor": 1053,
+            "task_id": "r4-inst-2",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "aa833d512439c81449ddf6232719ed6acf0750a7b690026392e46f0837cd590f",
+          "samples": 22464,
+          "shared_digest": "c28ce4aa1e03fd23b9b9a2c3c5dd6c6408e9075d753f52820908a948e3a46eff",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "c28ce4aa1e03fd23b9b9a2c3c5dd6c6408e9075d753f52820908a948e3a46eff",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/c28ce4aa1e03fd23b9b9a2c3c5dd6c6408e9075d753f52820908a948e3a46eff.json"
+        }
+      },
+      97,
+      97
+    ],
+    "runs/g3-train/contributions/r4-inst-3/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "3",
+            "learning_rate": 0.00022652592093878665,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-3",
+            "provider_id": "inst-4",
+            "round_number": 4,
+            "run_id": "g3-train",
+            "sampler_cursor": 1053,
+            "task_id": "r4-inst-3",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "32da58e6cbab3febab81b0283a71793466b5b770f9c15e550610729fbe17299b",
+          "samples": 22464,
+          "shared_digest": "e15d66deb263f83adb7b591e5304a4d8433cb09868df304852a812b0e9cf976f",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "e15d66deb263f83adb7b591e5304a4d8433cb09868df304852a812b0e9cf976f",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/e15d66deb263f83adb7b591e5304a4d8433cb09868df304852a812b0e9cf976f.json"
+        }
+      },
+      98,
+      98
+    ],
+    "runs/g3-train/contributions/r4-inst-4/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "3",
+            "learning_rate": 0.00016135921418712956,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-4",
+            "provider_id": "inst-3",
+            "round_number": 4,
+            "run_id": "g3-train",
+            "sampler_cursor": 1053,
+            "task_id": "r4-inst-4",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "859009d0ba521ee61e2e0eb1535b8f0b0fc1c63bb86c5a0fe0755a259c067aa4",
+          "samples": 22464,
+          "shared_digest": "a026ae6499ca0b78b3305b016536c83b5a142a9a5fe6eedd1934b0d621f55525",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "a026ae6499ca0b78b3305b016536c83b5a142a9a5fe6eedd1934b0d621f55525",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/a026ae6499ca0b78b3305b016536c83b5a142a9a5fe6eedd1934b0d621f55525.json"
+        }
+      },
+      99,
+      99
+    ],
+    "runs/g3-train/contributions/r5-inst-1/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "4",
+            "learning_rate": 0.00010542974530180327,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-1",
+            "provider_id": "inst-2",
+            "round_number": 5,
+            "run_id": "g3-train",
+            "sampler_cursor": 1404,
+            "task_id": "r5-inst-1",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "a3521b10208b3a048f4b5deb086954c0882363dea2cd1c903df72d4224c7fa09",
+          "samples": 22464,
+          "shared_digest": "20deb195714246c3a56faa5991e946fbb260d973fe6de61cf752197a550da4a9",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "20deb195714246c3a56faa5991e946fbb260d973fe6de61cf752197a550da4a9",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/20deb195714246c3a56faa5991e946fbb260d973fe6de61cf752197a550da4a9.json"
+        }
+      },
+      115,
+      115
+    ],
+    "runs/g3-train/contributions/r5-inst-2/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "4",
+            "learning_rate": 6.026312439675552e-05,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-2",
+            "provider_id": "inst-1",
+            "round_number": 5,
+            "run_id": "g3-train",
+            "sampler_cursor": 1404,
+            "task_id": "r5-inst-2",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "d32f64207f9f3651ca9d166186ce3c2405de3afb3825fcc50b00d243254f13b7",
+          "samples": 22464,
+          "shared_digest": "b574f8d742cf4184334fd436a67b1093abe2d0b2abcffe4cf15f8c241831fee9",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "b574f8d742cf4184334fd436a67b1093abe2d0b2abcffe4cf15f8c241831fee9",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/b574f8d742cf4184334fd436a67b1093abe2d0b2abcffe4cf15f8c241831fee9.json"
+        }
+      },
+      116,
+      116
+    ],
+    "runs/g3-train/contributions/r5-inst-3/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "4",
+            "learning_rate": 2.709137914968268e-05,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-3",
+            "provider_id": "inst-4",
+            "round_number": 5,
+            "run_id": "g3-train",
+            "sampler_cursor": 1404,
+            "task_id": "r5-inst-3",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "afcacaee844caa29207b77be1f9b74e89caa84a9c0bf7daac186aad5f7991494",
+          "samples": 22464,
+          "shared_digest": "7d7d1f6106d4a0ac54703e87dccf5b031eb53d592f40bf38485514efe1e3ad04",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "7d7d1f6106d4a0ac54703e87dccf5b031eb53d592f40bf38485514efe1e3ad04",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/7d7d1f6106d4a0ac54703e87dccf5b031eb53d592f40bf38485514efe1e3ad04.json"
+        }
+      },
+      117,
+      117
+    ],
+    "runs/g3-train/contributions/r5-inst-4/000001": [
+      {
+        "contribution": {
+          "assignment": {
+            "attempt": 1,
+            "base_version": "4",
+            "learning_rate": 6.819348298638839e-06,
+            "lease_epoch": 1,
+            "manifest_id": "9db61ac7b8ba95bc139a2fd9e59223e2d29f27ced2fe86b46e54940725893b03",
+            "owner_id": "inst-4",
+            "provider_id": "inst-3",
+            "round_number": 5,
+            "run_id": "g3-train",
+            "sampler_cursor": 1404,
+            "task_id": "r5-inst-4",
+            "work_budget": 351
+          },
+          "format": 1,
+          "private_digest": "73f5454861deb607234418dc52eed525b8e85e0555a62fbf8bf31b87c2b891db",
+          "samples": 22464,
+          "shared_digest": "bd0524fc01d43acfda41634e17b452926ad3c5c06e13abc7863574fe6de068c5",
+          "steps": 351
+        },
+        "evidence": {
+          "digest": "bd0524fc01d43acfda41634e17b452926ad3c5c06e13abc7863574fe6de068c5",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/bd0524fc01d43acfda41634e17b452926ad3c5c06e13abc7863574fe6de068c5.json"
+        }
+      },
+      118,
+      118
+    ],
+    "runs/g3-train/cursors/inst-1": [
+      1755,
+      25,
+      120
+    ],
+    "runs/g3-train/cursors/inst-2": [
+      1755,
+      25,
+      120
+    ],
+    "runs/g3-train/cursors/inst-3": [
+      1755,
+      25,
+      120
+    ],
+    "runs/g3-train/cursors/inst-4": [
+      1755,
+      25,
+      120
+    ],
+    "runs/g3-train/manifest": [
+      {
+        "adapter": "path_cnn_v1-group",
+        "adapter_version": "1",
+        "aggregation_policy": "sync-backbone-fedavg:weights=samples,floor=3,deadline=2400.0",
+        "backbone_boundary": {
+          "dtype": "torch.float32",
+          "name": "backbone_output",
+          "shape": [
+            128,
+            7,
+            7
+          ]
+        },
+        "checkpoint_schema": "institution-checkpoint-v1",
+        "dataset_id": "pathmnist",
+        "format": 1,
+        "head_boundary": {
+          "dtype": "torch.float32",
+          "name": "head_output",
+          "shape": [
+            32,
+            14,
+            14
+          ]
+        },
+        "model_seed": 0,
+        "participants": [
+          "inst-1",
+          "inst-2",
+          "inst-3",
+          "inst-4"
+        ],
+        "partition_id": "seed-0",
+        "run_id": "g3-train",
+        "serialization_version": 1,
+        "settings": {
+          "augment": true,
+          "augment_jitter": 0.2,
+          "batch_size": 64,
+          "noise_seed": 0,
+          "noise_std": 0.15,
+          "optimizer": "adamw",
+          "partition_seed": 0,
+          "randomness": "batch-v2",
+          "weight_decay": 0.0001
+        },
+        "shared_tensors": [
+          {
+            "dtype": "torch.float32",
+            "name": "layers.0.weight",
+            "shape": [
+              64,
+              32,
+              3,
+              3
+            ]
+          },
+          {
+            "dtype": "torch.float32",
+            "name": "layers.0.bias",
+            "shape": [
+              64
+            ]
+          },
+          {
+            "dtype": "torch.float32",
+            "name": "layers.1.weight",
+            "shape": [
+              64
+            ]
+          },
+          {
+            "dtype": "torch.float32",
+            "name": "layers.1.bias",
+            "shape": [
+              64
+            ]
+          },
+          {
+            "dtype": "torch.float32",
+            "name": "layers.4.weight",
+            "shape": [
+              128,
+              64,
+              3,
+              3
+            ]
+          },
+          {
+            "dtype": "torch.float32",
+            "name": "layers.4.bias",
+            "shape": [
+              128
+            ]
+          },
+          {
+            "dtype": "torch.float32",
+            "name": "layers.5.weight",
+            "shape": [
+              128
+            ]
+          },
+          {
+            "dtype": "torch.float32",
+            "name": "layers.5.bias",
+            "shape": [
+              128
+            ]
+          }
+        ],
+        "sharing_policy": "backbone"
+      },
+      25,
+      25
+    ],
+    "runs/g3-train/publications/05eaa2e0fc8fd7859f8ce2634f61bd6c3a316bca2bdf91044882c9e349b06ef5": [
+      3,
+      82,
+      82
+    ],
+    "runs/g3-train/publications/b8530e2a50e908404e38ec281bda3034e9d736c76e481e87a3795ab3ebc32244": [
+      4,
+      101,
+      101
+    ],
+    "runs/g3-train/publications/bfed7b41a1b7c290c22bb7c5b0bbf1ab35ae1f83d9314c6b64f288d40e2692d2": [
+      5,
+      120,
+      120
+    ],
+    "runs/g3-train/publications/e23364b1f537b7ebbe2c8bac7830e34af60cef791ea1378b9d274aa25ca06464": [
+      1,
+      44,
+      44
+    ],
+    "runs/g3-train/publications/ef2f27a8c13decb4ab2ec3c2a223a8b9badaea12081ae57bb40d2d682d2664fb": [
+      2,
+      63,
+      63
+    ],
+    "runs/g3-train/versions/000000000000": [
+      {
+        "accepted": [],
+        "artifact": {
+          "digest": "7d1ad44ce1482ff6a41545c460eecd7867dd90a7945a13f7035b017867a3a542",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/7d1ad44ce1482ff6a41545c460eecd7867dd90a7945a13f7035b017867a3a542.json"
+        },
+        "consumed": [],
+        "cursors": [],
+        "parent": null,
+        "publication_id": null,
+        "published_by": [
+          "inst-3",
+          1
+        ],
+        "run_id": "g3-train",
+        "version": 0
+      },
+      25,
+      25
+    ],
+    "runs/g3-train/versions/000000000001": [
+      {
+        "accepted": [
+          {
+            "attempt": 1,
+            "task_id": "r1-inst-1"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r1-inst-2"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r1-inst-3"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r1-inst-4"
+          }
+        ],
+        "artifact": {
+          "digest": "8b4c400f8a65f76475be4ace8881a34e96e0306f393800de9519e68044066e51",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/8b4c400f8a65f76475be4ace8881a34e96e0306f393800de9519e68044066e51.json"
+        },
+        "consumed": [
+          "g3-train/r1-inst-1/1",
+          "g3-train/r1-inst-2/1",
+          "g3-train/r1-inst-3/1",
+          "g3-train/r1-inst-4/1"
+        ],
+        "cursors": [
+          [
+            "inst-1",
+            351
+          ],
+          [
+            "inst-2",
+            351
+          ],
+          [
+            "inst-3",
+            351
+          ],
+          [
+            "inst-4",
+            351
+          ]
+        ],
+        "parent": 0,
+        "publication_id": "e23364b1f537b7ebbe2c8bac7830e34af60cef791ea1378b9d274aa25ca06464",
+        "published_by": [
+          "inst-3",
+          1
+        ],
+        "run_id": "g3-train",
+        "version": 1
+      },
+      44,
+      44
+    ],
+    "runs/g3-train/versions/000000000002": [
+      {
+        "accepted": [
+          {
+            "attempt": 1,
+            "task_id": "r2-inst-1"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r2-inst-2"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r2-inst-3"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r2-inst-4"
+          }
+        ],
+        "artifact": {
+          "digest": "5ea9e4a69dce9bd7c25341557e8b82e7c13ab25cfee68bc7a6ee424cb2f4520b",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/5ea9e4a69dce9bd7c25341557e8b82e7c13ab25cfee68bc7a6ee424cb2f4520b.json"
+        },
+        "consumed": [
+          "g3-train/r2-inst-1/1",
+          "g3-train/r2-inst-2/1",
+          "g3-train/r2-inst-3/1",
+          "g3-train/r2-inst-4/1"
+        ],
+        "cursors": [
+          [
+            "inst-1",
+            702
+          ],
+          [
+            "inst-2",
+            702
+          ],
+          [
+            "inst-3",
+            702
+          ],
+          [
+            "inst-4",
+            702
+          ]
+        ],
+        "parent": 1,
+        "publication_id": "ef2f27a8c13decb4ab2ec3c2a223a8b9badaea12081ae57bb40d2d682d2664fb",
+        "published_by": [
+          "inst-3",
+          1
+        ],
+        "run_id": "g3-train",
+        "version": 2
+      },
+      63,
+      63
+    ],
+    "runs/g3-train/versions/000000000003": [
+      {
+        "accepted": [
+          {
+            "attempt": 1,
+            "task_id": "r3-inst-1"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r3-inst-2"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r3-inst-3"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r3-inst-4"
+          }
+        ],
+        "artifact": {
+          "digest": "91a9b3024f94eff43d76ece7bcf71f9671e96a9399a3c449ac216c022ee914b7",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/91a9b3024f94eff43d76ece7bcf71f9671e96a9399a3c449ac216c022ee914b7.json"
+        },
+        "consumed": [
+          "g3-train/r3-inst-1/1",
+          "g3-train/r3-inst-2/1",
+          "g3-train/r3-inst-3/1",
+          "g3-train/r3-inst-4/1"
+        ],
+        "cursors": [
+          [
+            "inst-1",
+            1053
+          ],
+          [
+            "inst-2",
+            1053
+          ],
+          [
+            "inst-3",
+            1053
+          ],
+          [
+            "inst-4",
+            1053
+          ]
+        ],
+        "parent": 2,
+        "publication_id": "05eaa2e0fc8fd7859f8ce2634f61bd6c3a316bca2bdf91044882c9e349b06ef5",
+        "published_by": [
+          "inst-3",
+          1
+        ],
+        "run_id": "g3-train",
+        "version": 3
+      },
+      82,
+      82
+    ],
+    "runs/g3-train/versions/000000000004": [
+      {
+        "accepted": [
+          {
+            "attempt": 1,
+            "task_id": "r4-inst-1"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r4-inst-2"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r4-inst-3"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r4-inst-4"
+          }
+        ],
+        "artifact": {
+          "digest": "151d7dd383683b16ff4fbb0db7ce2d5809e70928e6ae9ba9f11f31ef6eb69fb8",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/151d7dd383683b16ff4fbb0db7ce2d5809e70928e6ae9ba9f11f31ef6eb69fb8.json"
+        },
+        "consumed": [
+          "g3-train/r4-inst-1/1",
+          "g3-train/r4-inst-2/1",
+          "g3-train/r4-inst-3/1",
+          "g3-train/r4-inst-4/1"
+        ],
+        "cursors": [
+          [
+            "inst-1",
+            1404
+          ],
+          [
+            "inst-2",
+            1404
+          ],
+          [
+            "inst-3",
+            1404
+          ],
+          [
+            "inst-4",
+            1404
+          ]
+        ],
+        "parent": 3,
+        "publication_id": "b8530e2a50e908404e38ec281bda3034e9d736c76e481e87a3795ab3ebc32244",
+        "published_by": [
+          "inst-3",
+          1
+        ],
+        "run_id": "g3-train",
+        "version": 4
+      },
+      101,
+      101
+    ],
+    "runs/g3-train/versions/000000000005": [
+      {
+        "accepted": [
+          {
+            "attempt": 1,
+            "task_id": "r5-inst-1"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r5-inst-2"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r5-inst-3"
+          },
+          {
+            "attempt": 1,
+            "task_id": "r5-inst-4"
+          }
+        ],
+        "artifact": {
+          "digest": "9459e743d8c79e73291aef56828204c6bdca877b91ce63870e687efc7ce1a6d4",
+          "regions": [
+            "inst-1",
+            "inst-2",
+            "inst-3",
+            "inst-4"
+          ],
+          "uri": "runs/g3-train/manifests/sha256/9459e743d8c79e73291aef56828204c6bdca877b91ce63870e687efc7ce1a6d4.json"
+        },
+        "consumed": [
+          "g3-train/r5-inst-1/1",
+          "g3-train/r5-inst-2/1",
+          "g3-train/r5-inst-3/1",
+          "g3-train/r5-inst-4/1"
+        ],
+        "cursors": [
+          [
+            "inst-1",
+            1755
+          ],
+          [
+            "inst-2",
+            1755
+          ],
+          [
+            "inst-3",
+            1755
+          ],
+          [
+            "inst-4",
+            1755
+          ]
+        ],
+        "parent": 4,
+        "publication_id": "bfed7b41a1b7c290c22bb7c5b0bbf1ab35ae1f83d9314c6b64f288d40e2692d2",
+        "published_by": [
+          "inst-3",
+          1
+        ],
+        "run_id": "g3-train",
+        "version": 5
+      },
+      120,
+      120
+    ],
+    "runs/g3-train/windows/000000000000": [
+      {
+        "closure": "complete",
+        "deadline_seconds": 2400.0,
+        "eligible": [
+          [
+            "inst-1",
+            "g3-train/r1-inst-1/1"
+          ],
+          [
+            "inst-2",
+            "g3-train/r1-inst-2/1"
+          ],
+          [
+            "inst-3",
+            "g3-train/r1-inst-3/1"
+          ],
+          [
+            "inst-4",
+            "g3-train/r1-inst-4/1"
+          ]
+        ],
+        "floor": 3,
+        "frozen": [
+          "g3-train/r1-inst-1/1",
+          "g3-train/r1-inst-2/1",
+          "g3-train/r1-inst-3/1",
+          "g3-train/r1-inst-4/1"
+        ],
+        "parent_version": 0,
+        "run_id": "g3-train",
+        "work_budget": 351
+      },
+      34,
+      43
+    ],
+    "runs/g3-train/windows/000000000001": [
+      {
+        "closure": "complete",
+        "deadline_seconds": 2400.0,
+        "eligible": [
+          [
+            "inst-1",
+            "g3-train/r2-inst-1/1"
+          ],
+          [
+            "inst-2",
+            "g3-train/r2-inst-2/1"
+          ],
+          [
+            "inst-3",
+            "g3-train/r2-inst-3/1"
+          ],
+          [
+            "inst-4",
+            "g3-train/r2-inst-4/1"
+          ]
+        ],
+        "floor": 3,
+        "frozen": [
+          "g3-train/r2-inst-1/1",
+          "g3-train/r2-inst-2/1",
+          "g3-train/r2-inst-3/1",
+          "g3-train/r2-inst-4/1"
+        ],
+        "parent_version": 1,
+        "run_id": "g3-train",
+        "work_budget": 351
+      },
+      53,
+      62
+    ],
+    "runs/g3-train/windows/000000000002": [
+      {
+        "closure": "complete",
+        "deadline_seconds": 2400.0,
+        "eligible": [
+          [
+            "inst-1",
+            "g3-train/r3-inst-1/1"
+          ],
+          [
+            "inst-2",
+            "g3-train/r3-inst-2/1"
+          ],
+          [
+            "inst-3",
+            "g3-train/r3-inst-3/1"
+          ],
+          [
+            "inst-4",
+            "g3-train/r3-inst-4/1"
+          ]
+        ],
+        "floor": 3,
+        "frozen": [
+          "g3-train/r3-inst-1/1",
+          "g3-train/r3-inst-2/1",
+          "g3-train/r3-inst-3/1",
+          "g3-train/r3-inst-4/1"
+        ],
+        "parent_version": 2,
+        "run_id": "g3-train",
+        "work_budget": 351
+      },
+      72,
+      81
+    ],
+    "runs/g3-train/windows/000000000003": [
+      {
+        "closure": "complete",
+        "deadline_seconds": 2400.0,
+        "eligible": [
+          [
+            "inst-1",
+            "g3-train/r4-inst-1/1"
+          ],
+          [
+            "inst-2",
+            "g3-train/r4-inst-2/1"
+          ],
+          [
+            "inst-3",
+            "g3-train/r4-inst-3/1"
+          ],
+          [
+            "inst-4",
+            "g3-train/r4-inst-4/1"
+          ]
+        ],
+        "floor": 3,
+        "frozen": [
+          "g3-train/r4-inst-1/1",
+          "g3-train/r4-inst-2/1",
+          "g3-train/r4-inst-3/1",
+          "g3-train/r4-inst-4/1"
+        ],
+        "parent_version": 3,
+        "run_id": "g3-train",
+        "work_budget": 351
+      },
+      91,
+      100
+    ],
+    "runs/g3-train/windows/000000000004": [
+      {
+        "closure": "complete",
+        "deadline_seconds": 2400.0,
+        "eligible": [
+          [
+            "inst-1",
+            "g3-train/r5-inst-1/1"
+          ],
+          [
+            "inst-2",
+            "g3-train/r5-inst-2/1"
+          ],
+          [
+            "inst-3",
+            "g3-train/r5-inst-3/1"
+          ],
+          [
+            "inst-4",
+            "g3-train/r5-inst-4/1"
+          ]
+        ],
+        "floor": 3,
+        "frozen": [
+          "g3-train/r5-inst-1/1",
+          "g3-train/r5-inst-2/1",
+          "g3-train/r5-inst-3/1",
+          "g3-train/r5-inst-4/1"
+        ],
+        "parent_version": 4,
+        "run_id": "g3-train",
+        "work_budget": 351
+      },
+      110,
+      119
+    ]
+  },
+  "refusals": {
+    "etcd_without_tls": "refused: UNAVAILABLE",
+    "etcd_with_a_split_step_certificate": "refused: UNAVAILABLE",
+    "provide_without_the_live_leadership": "refused: StatusCode.PERMISSION_DENIED"
+  }
+}

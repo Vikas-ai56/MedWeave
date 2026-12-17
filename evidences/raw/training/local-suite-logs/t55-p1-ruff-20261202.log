@@ -1,0 +1,3 @@
+$ ruff check experiments/distributed/aws_inventory.py experiments/distributed/aws_preflight.py experiments/distributed/aws_pricing.py experiments/distributed/teardown_watchdog.py tests/unit/experiments/test_aws_scripts.py tests/unit/experiments/test_aws_pricing.py tests/unit/experiments/test_teardown_watchdog.py tests/unit/experiments/test_tofu_config.py
+All checks passed!
+exit 0

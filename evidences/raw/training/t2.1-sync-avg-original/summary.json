@@ -1,0 +1,97 @@
+{
+  "seeds": {
+    "0": {
+      "hospitals": {
+        "inst-1": {
+          "sequential": 0.7854858056777289,
+          "averaging": 0.7003198720511795,
+          "difference_pp": -8.516593362654934
+        },
+        "inst-2": {
+          "sequential": 0.7944822071171531,
+          "averaging": 0.7215113954418233,
+          "difference_pp": -7.297081167532982
+        },
+        "inst-3": {
+          "sequential": 0.8091763294682127,
+          "averaging": 0.7255097960815674,
+          "difference_pp": -8.36665333866453
+        },
+        "inst-4": {
+          "sequential": 0.8099760095961616,
+          "averaging": 0.7102159136345462,
+          "difference_pp": -9.97600959616154
+        }
+      },
+      "macro_sequential": 0.799780087964814,
+      "macro_averaging": 0.7143892443022791,
+      "macro_difference_pp": -8.53908436625349,
+      "worst_site_difference_pp": -9.97600959616154,
+      "pairing_problems": []
+    },
+    "1": {
+      "hospitals": {
+        "inst-1": {
+          "sequential": 0.8020791683326669,
+          "averaging": 0.6867253098760496,
+          "difference_pp": -11.535385845661727
+        },
+        "inst-2": {
+          "sequential": 0.8034786085565774,
+          "averaging": 0.6673330667732906,
+          "difference_pp": -13.614554178328675
+        },
+        "inst-3": {
+          "sequential": 0.8148740503798481,
+          "averaging": 0.7034186325469812,
+          "difference_pp": -11.145541783286683
+        },
+        "inst-4": {
+          "sequential": 0.8102758896441423,
+          "averaging": 0.6784286285485805,
+          "difference_pp": -13.184726109556177
+        }
+      },
+      "macro_sequential": 0.8076769292283087,
+      "macro_averaging": 0.6839764094362255,
+      "macro_difference_pp": -12.370051979208318,
+      "worst_site_difference_pp": -13.614554178328675,
+      "pairing_problems": []
+    },
+    "2": {
+      "hospitals": {
+        "inst-1": {
+          "sequential": 0.8182726909236305,
+          "averaging": 0.7203118752499,
+          "difference_pp": -9.796081567373049
+        },
+        "inst-2": {
+          "sequential": 0.8137744902039185,
+          "averaging": 0.7403038784486206,
+          "difference_pp": -7.34706117552979
+        },
+        "inst-3": {
+          "sequential": 0.8257696921231508,
+          "averaging": 0.7386045581767293,
+          "difference_pp": -8.716513394642146
+        },
+        "inst-4": {
+          "sequential": 0.8237704918032787,
+          "averaging": 0.7269092363054778,
+          "difference_pp": -9.686125549780089
+        }
+      },
+      "macro_sequential": 0.8203968412634945,
+      "macro_averaging": 0.731532387045182,
+      "macro_difference_pp": -8.886445421831258,
+      "worst_site_difference_pp": -9.796081567373049,
+      "pairing_problems": []
+    }
+  },
+  "macro_difference_pp": {
+    "mean": -9.931860589097688,
+    "stdev": 2.118666530353521,
+    "min": -12.370051979208318,
+    "max": -8.53908436625349
+  }
+}
