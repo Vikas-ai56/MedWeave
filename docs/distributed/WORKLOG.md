@@ -2935,3 +2935,38 @@ installer taking `dashboard` or `console`. The ALB module now defaults to port 8
 **Waiting for approval.** Choosing `allowed_cidrs`; `tofu apply`; importing the ACM certificate; copying the
 page build and installing the service on the Mumbai host; applying `control-plane-access.yaml` to the
 Mumbai instance role.
+
+## 2026-12-17 — Observatory page rebuilt in TypeScript (D12)
+
+Branch `feature/observatory-ui` from `c96018d`, not pushed. Commits `fb897bf` (evidence bundle), `ca23e72`
+(session API under `/session`), `0e0edc3` (the page), `66b5e99` (visual pass), `adbc427` (offline labels),
+`5103425` (end-to-end tests), then the docs. No AWS call, no cloud resource touched.
+
+**Built.** One page in `observatory/web` (Vite, React 19, TypeScript strict) with six areas, a three.js
+globe of the five sites and of the split model, a guided demo (quick 192 s, full 625 s at 1×) that replays
+recorded evidence and sends no write request, and a source label on every panel. The eight Observatory
+screens and the session dashboard map onto it (table in `observatory/README.md`). AWS numbers come from
+`observatory/evidence_bundle.py`, built from `docs/ieee-paper @ 8abf7c3`.
+
+**Checked.**
+- `npm run typecheck` and `npm run build` clean.
+- Playwright, production build, backend mocked, Edge: 8 passed. The first run caught the cluster, faults,
+  recover, publish and session-evidence headers saying "Live" with the backend down; fixed in `adbc427`.
+- Browser, live lab on this machine: five voters up; publish v0→v1 equal to the same-work reference
+  (964.2 ms overlap); recover 7/7 checks (C's lease lapsed 2.55 s after the kill, A took over at epoch 2,
+  versions [0, 1]); drop-reply fault: 2 deliveries, 1 training step, fingerprints equal to the no-fault
+  run; mixed load: urgent wait p95 30.9 ms; session view with no database and with the simulation.
+- Visual pass of every view at 1600×900 and 1280×720, night and paper themes, reduced motion. Fixed: a
+  "v1 → v1" label, two figures hard-coded in prose that disagreed with the bundle by rounding, overflow
+  in two-column charts, a translucent demo dock, a light-blue label unreadable on paper, the dark globe's
+  labels on the paper theme.
+- `pytest tests/unit/observatory`: 8 passed; ruff clean on `observatory` and its tests.
+- Full suite with no lab or server running: 1235 passed, 122 skipped, 1 failed —
+  `tests/unit/serving/harness/test_cluster.py::test_a_killed_worker_is_covered_by_the_neighbour_and_comes_back`.
+  It passed 3 of 3 alone; the branch changes nothing under `serving/`, `coordinator/` or
+  `tests/unit/serving` since `c96018d`. An earlier full run with the lab, backend and dev server up
+  failed `test_urgent_work_overtakes_a_queue_of_batch_work` (0.691 s against a 0.6 s bound) instead; it
+  passed in this run. Both are load-sensitive process tests.
+
+**Not done.** Pushing and a team review; removing `dashboard/frontend` (its owners' call); the page is not
+connected to the inference deployment, so it shows no predictions.

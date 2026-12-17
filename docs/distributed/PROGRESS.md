@@ -21,6 +21,11 @@ read-only fleet view and a run launcher on the leader's host, plus an OpenTofu s
 (plan: 16 to add, nothing applied). Applying it, importing the certificate and installing the service on
 the host each wait for the project owner's approval; the allowed networks are not chosen yet.
 
+**Observatory page rebuilt (2026-12-17, WORKLOG D12).** On `feature/observatory-ui`, not pushed: one
+TypeScript page replaces the eight Observatory screens and the session dashboard, with every panel
+labelled by source. Recorded AWS results come from a sanitized bundle; the page has no cloud access.
+Pushing and a review by the team wait for the project owner.
+
 Next:
 1. **G1: the link campaign `g1-links` (WORKLOG D7)**. It runs the two-region data-path smoke on every
    ordered hospital pair of a new full-4r stage:
@@ -156,6 +161,7 @@ final report. Broken into items when G3 is in progress.
 | D4 | Portable watchdog preflight test | done | this commit | PR #4 Linux caught a missing execute bit on the dummy binary. The watchdog itself is unchanged. |
 | D10 | Console behind a Mumbai load balancer (phase 1) | done locally | this commit | `console/` and `infra/tofu/console/`. 35 tests; real-process smoke over HTTP; `tofu validate` passes and `tofu plan` against the live Mumbai VPC adds 16 resources, changes 0, destroys 0. **Nothing applied.** Training control from the page (SSM) and inference wait for approval; see WORKLOG D10 |
 | D11 | Control plane dashboard on the internet behind a login gate | done locally | this commit | Merged `demo/newui-batch-infer` (`68a9ec7`), added `console/gate.py` (default deny, HTTP and `/ws`). 57 tests incl. the real app with AWS calls patched to raise; page builds; plan 16/0/0. **Nothing applied.** Needs `allowed_cidrs`, apply, cert import, host install, IAM policy; see WORKLOG D11 |
+| D12 | Observatory page rebuilt in TypeScript; session dashboard folded in | done locally | `fb897bf`..this commit | Six areas, globe, guided demo (3 and 10 min), split model in 3D; 8 Playwright tests on the production build with the backend mocked; live lab checked in the browser: publish v0→v1 equal to the reference, recover 7/7 (lapse 2.55 s, A epoch 2), drop-reply fault one training step, mixed load urgent p95 30.9 ms. Branch not pushed; see WORKLOG D12 |
 
 ## Blockers and open questions
 

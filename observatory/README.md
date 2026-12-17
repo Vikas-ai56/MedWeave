@@ -1,73 +1,145 @@
 # MedWeave Observatory
 
-A walkthrough of the distributed training pipeline, built for showing it to someone in about fifteen
-minutes. Eight screens, one per idea: who coordinates, what one batch sends, how four hospitals train
-together, what happens when messages go wrong, how a version is published, what happens when the
-coordinator dies mid-publish, how the model is served, and what is proven versus still pending.
+One page that explains and demonstrates MedWeave: four hospitals in four AWS regions train one PathMNIST
+classifier together while their images stay home. It replaces the earlier eight-screen Observatory page
+and the separate session dashboard (`dashboard/frontend`).
 
-Nothing on the live screens is drawn from a script. Each button starts the real code (etcd voters,
-hospital processes, the coordinator, the split-step transport, the serving scheduler) and the page shows
-what those processes report.
+The page mixes three kinds of data, and every panel says which one it shows:
+
+| Label | Meaning |
+|---|---|
+| Live · this machine | read from processes the backend started on this computer (etcd voters, hospitals, coordinator) |
+| Lab offline | a live panel whose backend is not answering; nothing on it is presented as current |
+| Recorded · AWS | from the AWS run `g3-1216` or the inference evaluation, through the evidence bundle |
+| Recorded · local | from a recorded run on one machine (four-process overlap, etcd failover, noise, T2.1) |
+| Simulation | generated in the browser or with a fixed service time; always named as such |
+| Explanation | a diagram or interactive explainer, not a measurement |
+
+Nothing falls back from live to simulation without saying so, and no view invents a prediction.
 
 ## Running it
 
-```bash
-venv/Scripts/python.exe -m observatory --build     # first time: builds the page, then serves it
-venv/Scripts/python.exe -m observatory             # afterwards
+Windows (PowerShell), from the repository root:
+
+```powershell
+venv\Scripts\python.exe -m observatory            # builds web\dist on first run, then serves http://127.0.0.1:8090
+venv\Scripts\python.exe -m observatory --build    # rebuild the page after changing web\
 ```
 
-Open <http://127.0.0.1:8090>. Press **Start the demo** once: it starts five etcd voters and a run
-(about 15–20 s). Use ← / → to move between screens.
+Linux or WSL (use a Linux venv; the Windows `venv\` does not run there):
 
-Requirements:
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python -m observatory                   # http://127.0.0.1:8090
+```
 
-- the project venv (system Python has the wrong protobuf for the generated stubs);
-- etcd 3.6.17: `MEDWEAVE_ETCD_BIN`, else the bundled copy under `.medweave_local/c1/etcd/`, else `etcd` on `PATH`;
-- Git history containing `6cf2b07` for Serve. In a shallow checkout, use the fetch command shown by the screen.
-- Node 20+ only to build the page (`observatory/web`, `npm install` then `npm run build`).
+Page development with hot reload, backend in a second terminal:
 
-Data: if the real PathMNIST partitions exist under `.medweave_local/t21-data/pathmnist/partition-seed0/`,
-the demo trains on them with 32 batches per hospital. Otherwise it provisions a tiny synthetic set
-through the production partitioning code and uses 4 batches; the page says which in its footer.
-`MEDWEAVE_DEMO_SYNTHETIC=1` forces the synthetic set.
+```powershell
+cd observatory\web; npm install; npm run dev      # http://localhost:5173, proxies /api and /session to :8090
+```
 
-Everything the demo writes goes to `.medweave_local/observatory/` (runs, certificates, evidence files).
-Each live scenario gets its own etcd namespace, so runs never see each other.
+```bash
+cd observatory/web && npm install && npm run dev
+```
 
-## The screens and where each one reads from
+Requirements: Node 20+ to build the page. For the live lab: etcd 3.6.17 (`MEDWEAVE_ETCD_BIN`, else
+`.medweave_local/c1/etcd/`, else `etcd` on `PATH`) and Git history containing `6cf2b07` for the priority
+queue. Recorded views work with neither.
 
-| Screen | Mode | Source |
-|---|---|---|
-| 1 Cluster | live | etcd's own status of each voter (leader, term, raft index), the coordinator's leader key and its lease TTL. Clicking a voter stops or restarts it. |
-| 2 One batch | live | one owner turn through `SplitStepClient` / `SplitStepPeer` over mutual TLS; tensor shapes, sizes and SHA-256 are read off the wire. |
-| 3 Train together | recorded / live | the T5.3 overlap run (`recorded/t53-overlap.json`, revision `970e971`), or the round from screen 5 once it has run. |
-| 4 Faults | live | the production `FaultInjector` on a real turn; the fingerprints are compared with the same turn run with no fault. |
-| 5 Publish | live | `overlap_run` from the four-process harness: hospital processes, the coordinator's report, the artifact regions, a same-work reference. |
-| 6 Recover | live | a coordinator stopped at the lock point and killed; hospital A takes over through etcd and finishes from the records. Seven checks, each from etcd or the checkpoints. |
-| 7 Serve | live | the inference scheduler pinned to `6cf2b07`, extracted with `git show` and run unchanged. Model time is a 40 ms sleep, so the numbers measure the queue. |
-| 8 Evidence | recorded | `recorded.py`: each headline number with the commit and date it was measured at, plus a block for whatever ran during this session. |
+Checks:
+
+```bash
+cd observatory/web && npm run typecheck && npm run build
+PW_CHANNEL=msedge npm run test:e2e                # or: npx playwright install chromium, then npm run test:e2e
+python -m pytest tests/unit/observatory -q
+```
+
+The end-to-end suite builds the page, serves it with `vite preview` and mocks the backend, so it needs no
+lab, etcd or cloud access.
+
+## What is on the page
+
+| Area | Views |
+|---|---|
+| Overview | 3D globe of Mumbai A, Singapore B, Tokyo C, Sydney D and the Seoul witness (2D map toggle, reset view, click a site to fly to it and open its inspector); per-round training traffic and publication; overlap, accuracy and cost |
+| Training | Follow one image (nine stages, the image never crosses the boundary, plus one real turn from the lab); the split model in 3D with an explode slider; train together (AWS round Gantt with clock uncertainty, local four-process replay); placement ("Why this provider?"); publish (recorded v0 to v5, live round); boundary and its limits; the sequential session (coordinator database or labelled simulation) |
+| Inference | one request stage by stage (research prototype, no prediction shown); the priority queue (real scheduler, 40 ms simulated service time); results measured on AWS |
+| Resilience | cluster (start and stop the lab, stop and start voters); recover (kill the coordinator mid-publish); message faults; why three of five voters |
+| Experiments | every recorded chart with a table view, CSV, its source and "What this means" |
+| Evidence | properties with honest statuses, the 17-claim manifest, what this session has shown |
+
+Always available: the source indicator, the live model version, **Guided demo** (quick, about 3 minutes;
+full walkthrough, about 10 minutes, which also shows each step's technical detail and gives time to read
+it), full screen, motion and theme settings (night, paper), map layers, and **Ctrl K** to jump anywhere.
+The guided demo is a recorded replay: it moves between views and drives their animations, and it starts
+no process and sends no write request.
+
+## Where the old screens went
+
+| Before | Now |
+|---|---|
+| Observatory 1 Cluster, lab start and stop | Resilience › Cluster |
+| Observatory 2 One batch | Training › Follow one image, "Run one real turn" |
+| Observatory 3 Train together, recorded replay | Training › Train together (AWS rounds and the local replay) |
+| Observatory 4 Faults | Resilience › Message faults |
+| Observatory 5 Publish | Training › Publish, "Run it here" |
+| Observatory 6 Recover | Resilience › Recover |
+| Observatory 7 Serve | Inference › Priority queue |
+| Observatory 8 Evidence | Evidence › Properties and This session |
+| Session dashboard: weave, institutions, turns, session, events | Training › Session |
+| Session dashboard: CSV of turns, simulation mode | Training › Session (CSV button; Simulation toggle, labelled) |
+| Session dashboard: loading, empty, stale and error states | Training › Session, same states, worded for each case |
+
+The session dashboard's API is mounted under `/session` on the Observatory backend
+(`observatory/app.py`), so one process serves both. `dashboard/` itself is unchanged and still runs alone.
 
 ## Layout
 
 ```
 observatory/
-  app.py          FastAPI routes; serves the built page
-  lab.py          the live lab: etcd voters, launches, publish and recover scenarios, a 0.3 s observer
-  narration.py    turns coordinator report lines into plain sentences
-  transport.py    one-batch and fault scenarios on the split-step transport
-  serving.py      loads and drives the pinned serving scheduler
-  recorded.py     the recorded overlap replay and the evidence table
-  environment.py  etcd, data and certificate discovery
-  web/            Vite + React page (one file per screen in src/screens/)
+  app.py              FastAPI: lab routes under /api, the session dashboard under /session, the built page
+  evidence_bundle.py  builds web/src/records/recorded.json and web/public/samples from recorded evidence
+  lab.py, transport.py, serving.py, recorded.py, narration.py, environment.py   the live lab (unchanged)
+  web/
+    src/api/          typed client: one function per backend route, polling of /api/state
+    src/records/      the evidence bundle and its typed accessors, the session simulation
+    src/domain/       sites, model parts, classes, rounds
+    src/scene/        three.js: the globe and the split model
+    src/demo/         guided demo script and its single timer
+    src/views/        one folder per area
+    src/components/   provenance labels, charts (hand-drawn SVG), sheets, lab gate
+    e2e/              Playwright suite
 ```
 
-The page polls `GET /api/state?since=<seq>` every 500 ms; everything else is a plain POST that starts a
-scenario in a background thread. Only one scenario runs at a time (409 otherwise).
+State uses small stores read through `useSyncExternalStore`; routing is the URL hash, so every view can be
+linked and reloaded. There is no chart library: charts are SVG with a table view and CSV for each.
 
-## Honesty notes
+## Evidence bundle
 
-- Screen 3's recorded overlap is one machine, one run. Screen 5's live number varies with the laptop.
-- In the recover scenario, D's update is held back on purpose so the locked list is A, B and C; D did
-  not crash.
-- The serving scheduler is a teammate's branch that is not merged here; screen 7 says so.
-- The evidence table marks scale-out and scale-up as pending because those benchmarks have not been run.
+`web/src/records/recorded.json` is generated, not hand-edited:
+
+```bash
+python -m observatory.evidence_bundle --ref docs/ieee-paper --samples PATH/pathmnist.npz
+```
+
+It reads the evidence tables from the given Git ref and keeps only sanitized fields: no account ids,
+instance ids, private addresses, credentials or raw logs. Regenerate it when the recorded evidence
+changes, and commit it with the change that needed it.
+
+## Limitations
+
+- The page reads AWS results as recorded evidence. It does not connect to, start or change any cloud
+  resource, and it has no AWS credentials.
+- The live lab runs five etcd voters and four hospitals on one machine. Its timings show the mechanism,
+  not WAN behaviour.
+- etcd failover with two voters down was measured on one machine only. The same test across regions has
+  not been recorded.
+- Inference shows measured timings and the ground-truth label. It shows no prediction, because the page is
+  not connected to the inference deployment.
+- The priority queue runs the real scheduler with a 40 ms sleep in place of the model.
+- The boundary view does not claim formal privacy: feature maps can leak information, and the noise
+  results are a single seed.
+- Averaging four concurrent updates scored 9.93 points below sequential turns (T2.1). The page shows
+  this as a negative result.
+- The guided demo is a replay. Live scenarios start only from their own buttons.

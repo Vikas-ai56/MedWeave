@@ -2661,3 +2661,65 @@ edge fails closed for routes added later.
 - The page build (`control_plane/web/dist`) is outside the source archive and must be copied to the host.
 - The branch's code hard-codes instance ids, private IPs and bucket names in a public repository.
 - Not run live here: tests drive the real app with its AWS operations patched to raise.
+
+## [2026-12-17] The Observatory page is rebuilt as one typed app that replaces the session dashboard
+
+**Decision:** `observatory/web` is rewritten in TypeScript (Vite 6, React 19, strict mode) as one page with
+six areas: Overview, Training, Inference, Resilience, Experiments, Evidence. It absorbs the eight
+Observatory screens and the session dashboard (`dashboard/frontend`); the dashboard's API is mounted under
+`/session` on the Observatory backend. three.js draws the globe and the split model; charts are hand-drawn
+SVG; routing is the URL hash; state is small stores read with `useSyncExternalStore`. The guided demo is
+a replay driven by one timer that each view reads as a 0–1 progress value.
+**Why:** two pages told overlapping halves of the story with different looks and no shared vocabulary for
+where a number came from. A typed client catches backend shape drift at build time, and one origin removes
+the second port and its CORS setting.
+**Rejected alternatives:**
+- Next.js: server rendering adds nothing to a page served by the FastAPI backend from static files.
+- A chart library: none gave the clock-uncertainty Gantt or the strands view, and the table-plus-CSV rule
+  applies to every chart anyway.
+- Globe libraries (globe.gl and similar): heavier than the few three.js objects used here, and harder to
+  give honest arc semantics.
+- Keeping `dashboard/frontend` as a second page: its features now live in Training › Session.
+**Risks / edge cases found:**
+- The three.js and coastline chunks are about 1 MB before compression; they load only with the globe and
+  model views.
+- `dashboard/frontend` still exists and still runs alone; removing it is for its owners to decide.
+
+## [2026-12-17] Every Observatory panel names its source, and live labels follow the connection
+
+**Decision:** Each panel carries one of: live on this machine, lab offline, recorded on AWS, recorded
+locally, simulation, explanation, not measured. A panel is labelled live only while `/api/state` answers.
+The session view shows the coordinator database or, on request, a simulation named as one; it never
+switches by itself. Inference shows measured timings and the ground-truth label, never a prediction,
+because the page is not connected to the inference deployment. Faults and the recover scenario run only
+from their own buttons, never from the guided demo.
+**Why:** the page is used to argue claims in a viva and in the paper. A number whose origin is unclear
+weakens every number next to it.
+**Rejected alternatives:**
+- Silent fallback to simulation when the backend is down: it looks like a working system that is not there.
+- A plausible fixed prediction for the inference demo: invented output.
+- One "recorded" label for AWS and local runs: the C2 failover was measured on one machine, and saying AWS
+  would overstate it.
+**Risks / edge cases found:**
+- The end-to-end suite found the cluster, faults, recover, publish and session-evidence headers still
+  claiming live data with the backend down; fixed in `adbc427`, now covered by a test.
+- Figures in prose are derived from the bundle. Two hard-coded ones (103.6 s, 66.7 s) disagreed with it
+  by rounding and were replaced.
+
+## [2026-12-17] The Observatory reads AWS results from a sanitized evidence bundle
+
+**Decision:** `python -m observatory.evidence_bundle --ref <git ref>` reads the evidence tables from a Git
+ref (default `docs/ieee-paper`) and writes `web/src/records/recorded.json` with the fields the page needs,
+plus nine PathMNIST test tiles in `web/public/samples/`. The page imports the bundle at build time and
+never reaches AWS.
+**Why:** the spec forbids cloud access and credentials in the browser, and the evidence already exists
+in the paper's tables, tied to a commit.
+**Rejected alternatives:**
+- Reading `evidences/` at runtime through the backend: the page would then depend on a branch being checked
+  out next to it.
+- Copying the CSVs whole: the page would ship columns it does not use, and sanitizing would be spread
+  over every view instead of one script.
+**Risks / edge cases found:**
+- The root `.gitignore` ignores every `data/` folder, so the bundle lives in `src/records/`, not
+  `src/data/`.
+- The bundle is a snapshot: newer evidence needs a regeneration commit.
