@@ -10,7 +10,7 @@ import json
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from botocore.exceptions import BotoCoreError, ClientError
 from fastapi import (
@@ -126,6 +126,24 @@ class InferRequest(BaseModel):
     request_class: str = "urgent"
     sample_index: int = 0
     image_b64: str | None = None
+
+
+class BatchImage(BaseModel):
+    name: str
+    data: str
+
+
+class BatchInferRequest(BaseModel):
+    site_id: str = "inst-1"
+    model_name: str = "pathcnn"
+    request_class: Literal["urgent", "routine", "batch", "mixed"] = "batch"
+    concurrency: int = Field(8, ge=1, le=16)
+    source: Literal["pathmnist", "upload", "npz"] = "pathmnist"
+    start: int = Field(0, ge=0)
+    count: int = Field(100, ge=1, le=1000)
+    images: list[BatchImage] = Field(default_factory=list, max_length=1000)
+    labels_csv: str | None = None
+    npz_b64: str | None = None
 
 
 class BurstRequest(BaseModel):
@@ -283,6 +301,44 @@ async def post_infer_burst(req: BurstRequest) -> dict[str, Any]:
         urgent_pct=req.urgent_pct,
         routine_pct=req.routine_pct,
     )
+
+
+@app.post("/api/infer/batch")
+async def post_infer_batch(req: BatchInferRequest) -> dict[str, Any]:
+    return await asyncio.to_thread(
+        inference_ops.start_batch_inference,
+        site_id=req.site_id,
+        model_name=req.model_name,
+        request_class=req.request_class,
+        concurrency=req.concurrency,
+        source=req.source,
+        start=req.start,
+        count=req.count,
+        uploads=[(image.name, image.data) for image in req.images],
+        labels_csv=req.labels_csv,
+        npz_base64=req.npz_b64,
+    )
+
+
+@app.get("/api/infer/batch/latest")
+def get_infer_batch_latest() -> dict[str, Any]:
+    return {"job": inference_ops.BATCH_JOBS.latest()}
+
+
+@app.get("/api/infer/batch/{job_id}")
+def get_infer_batch(job_id: str, rows: bool = False) -> dict[str, Any]:
+    try:
+        return inference_ops.BATCH_JOBS.snapshot(job_id, with_rows=rows)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail=f"no batch job {job_id}") from error
+
+
+@app.post("/api/infer/batch/{job_id}/cancel")
+def post_infer_batch_cancel(job_id: str) -> dict[str, Any]:
+    try:
+        return inference_ops.BATCH_JOBS.cancel(job_id)
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail=f"no batch job {job_id}") from error
 
 
 @app.get("/api/durable/status")

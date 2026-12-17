@@ -16,6 +16,7 @@ import grpc
 import numpy as np
 
 from control_plane.aws_ops import boto_session, run_ssm_shell
+from control_plane.batch_inference import BatchJobs, ClassChoice, load_batch
 from control_plane.config import (
     CLIENT_PKI_DIR,
     DURABLE_QUEUE_DIR,
@@ -367,6 +368,46 @@ def run_burst(
     }
     BUS.emit("burst_complete", summary)
     return summary
+
+
+BATCH_JOBS = BatchJobs(BUS.emit)
+
+
+def start_batch_inference(
+    *,
+    site_id: str,
+    model_name: str,
+    request_class: ClassChoice,
+    concurrency: int,
+    source: str,
+    start: int,
+    count: int,
+    uploads: list[tuple[str, str]],
+    labels_csv: str | None,
+    npz_base64: str | None,
+) -> dict[str, Any]:
+    if not IN_VPC:
+        raise RuntimeError("Live batch inference requires running inside the VPC (Mumbai EC2)")
+    rel_dir = _ensure_site_release(model_name, site_id)
+    order = [NODES_BY_SITE[site_id].name] + [n.name for n in HOSPITALS if n.site_id != site_id]
+    addrs = [f"{NODES_BY_NAME[name].private_ip}:443" for name in order]
+    client = InferenceClient(rel_dir, site_id, "tile", "tissue-class", addrs, _client_credentials(site_id))
+    try:
+        batch = load_batch(
+            client,
+            source=source,
+            start=start,
+            count=count,
+            uploads=uploads,
+            labels_csv=labels_csv,
+            npz_base64=npz_base64,
+        )
+    except Exception:
+        client.close()
+        raise
+    return BATCH_JOBS.start(
+        client, batch, site_id=site_id, model_name=model_name, request_class=request_class, concurrency=concurrency
+    )
 
 
 # ---- Durable Queue Manager ----

@@ -8,6 +8,7 @@ export default function InferencePanel({
   durableData,
   onRefreshDurable,
   onDurableSubmit,
+  batchPanel,
 }) {
   const modelNames = Object.keys(activeModels || {});
   const [siteId, setSiteId] = useState("inst-1");
@@ -315,6 +316,8 @@ export default function InferencePanel({
           )}
         </div>
       </div>
+
+      {batchPanel}
 
       {/* Burst Runner & Durable PC Queue */}
       <div className="grid-2">

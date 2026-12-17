@@ -2503,6 +2503,30 @@ specific scheduler revision.
 **Risks / edge cases found:** A shallow checkout may lack the object even after a merge.
 The missing-object test checks the full commit ID in the recovery command.
 
+## [2026-12-17] Batch inference in the control plane: one request per image, metrics from the kept rows
+**Status:** Accepted (inference lead, 2026-12-17); built on `ui/control-plane-theme` off `feature/inference-node`
+`f1563f7`, not committed.
+**Decision:** A batch job runs each image as its own request in the job's class (or a fixed 20/30/50 urgent,
+routine, batch mix), up to 16 in flight, on the machine acting as the hospital PC, and keeps one row per image.
+Metrics are computed from the rows: answered, refused, unanswered, failed and skipped counts; images per second;
+latency percentiles overall and per asked class; served-by counts; predicted-class counts; answers below 50%
+confidence; image bytes kept and tensor bytes of answered images; and, with true labels, accuracy, balanced
+accuracy, precision and recall per class and the confusion matrix (rows are the true class), over answered,
+labelled images only. Inputs: the PathMNIST test set with its labels, uploaded images with an optional
+`file,label` CSV, or an `.npz`; at most 1,000 images. Jobs live in memory (the newest 8 are kept) and can be
+cancelled between images. A CSV row counts only when its first cell names an uploaded file.
+**Why:** the wire carries one image per request (batch dimension 1), so a batch is many requests; server-side
+grouping of simultaneous requests already exists per release (`--max-batch`). Keeping every row lets the page
+show what went wrong, not only averages, and the labelled metrics catch a release that serves the wrong
+accuracy, which parity alone cannot.
+**Rejected alternatives:** a multi-image request on the wire (changes the cut contract and every node and
+worker); reusing the burst benchmark (it cycles 32 built-in images and keeps no predictions); guessing that a
+first CSV row with an unknown label is a header (it silently dropped a bad label; found by a test).
+**Risks / edge cases found:** uploaded images go from the browser to the Mumbai EC2 that acts as the hospital
+PC, so the upload path is for public or test data only. Tensor bytes count answered images only; a refused
+request also carried its tensor to the node. Jobs are lost when the control plane restarts. Not yet run on the
+AWS cluster: checked on this laptop against a local node and worker with release `b6d5790d7a44`.
+
 ## [2026-12-17] The control plane uses the Fenon look
 **Status:** Accepted (inference lead, 2026-12-17); built on `ui/control-plane-theme`, not committed.
 **Decision:** The control-plane page uses the look of the Fenon review pages: white paper, ink `#090a09`, stone

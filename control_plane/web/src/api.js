@@ -46,6 +46,11 @@ export const api = {
     request("/api/infer", { method: "POST", body: JSON.stringify(payload) }),
   inferBurst: (payload) =>
     request("/api/infer/burst", { method: "POST", body: JSON.stringify(payload) }),
+  batchStart: (payload) =>
+    request("/api/infer/batch", { method: "POST", body: JSON.stringify(payload) }),
+  batchStatus: (jobId, rows = false) => request(`/api/infer/batch/${jobId}${rows ? "?rows=true" : ""}`),
+  batchCancel: (jobId) => request(`/api/infer/batch/${jobId}/cancel`, { method: "POST" }),
+  batchLatest: () => request("/api/infer/batch/latest"),
   durableStatus: () => request("/api/durable/status"),
   durableSubmit: (payload) =>
     request("/api/durable/submit", { method: "POST", body: JSON.stringify(payload) }),

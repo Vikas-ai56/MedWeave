@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api, connectEventSocket } from "./api.js";
 import ChaosSecurityPanel from "./components/ChaosSecurityPanel.jsx";
+import BatchInference from "./components/BatchInference.jsx";
 import InferencePanel from "./components/InferencePanel.jsx";
 import ModelsPanel from "./components/ModelsPanel.jsx";
 import PowerBar from "./components/PowerBar.jsx";
@@ -293,6 +294,7 @@ export default function App() {
       {tab === "inference" && (
         <InferencePanel
           activeModels={models?.active}
+          batchPanel={<BatchInference activeModels={models?.active} notify={notify} />}
           durableData={durableData}
           onRefreshDurable={refreshDurable}
           onInferResult={(payload) => runWithToast("Distributed Inference", () => api.infer(payload))}
