@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from dashboard.backend.app import create_app as create_session_app
 from observatory import recorded, serving, transport
 from observatory.environment import environment
 from observatory.lab import Busy, Lab
@@ -139,6 +140,13 @@ def evidence() -> dict:
         session["urgent_p95_ms"] = _cache["serve"]["classes"]["urgent"]["p95_ms"]
     return recorded.evidence() | {"session": session, "env": environment().describe()}
 
+
+def session_app() -> FastAPI:
+    """The dashboard's read-only view of the coordinator database, without its own frontend."""
+    return create_session_app(frontend_dist=None)
+
+
+app.mount("/session", session_app(), name="session")
 
 if WEB.exists():
     app.mount("/assets", StaticFiles(directory=WEB / "assets"), name="assets")
