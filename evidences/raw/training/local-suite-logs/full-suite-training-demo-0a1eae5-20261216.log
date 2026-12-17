@@ -1,0 +1,1192 @@
+........................................................................ [  7%]
+........................................................................ [ 15%]
+........................................................................ [ 23%]
+........................................................................ [ 30%]
+........................................................................ [ 38%]
+........................................................................ [ 46%]
+........................................................................ [ 53%]
+..ssss.................................................................. [ 61%]
+..................................................FFFFFFF.FF...FFFFFFF.. [ 69%]
+........................................................................ [ 76%]
+........................................................................ [ 84%]
+........................................................................ [ 92%]
+........................................................................ [100%]
+================================== FAILURES ===================================
+_ test_four_concurrent_owners_merge_into_one_version_whatever_the_delivery_order _
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F82CA0>
+
+    def test_four_concurrent_owners_merge_into_one_version_whatever_the_delivery_order(world_of):
+        world = world_of()
+        parent = backbone_at(world, 0)
+>       attempts = train_round(world, 1)
+                   ^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:105: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_aggregation.py:59: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, round_number), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+_ test_the_deadline_publishes_a_partial_cohort_and_leaves_the_excluded_owner_untouched _
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F82DE0>
+
+    def test_the_deadline_publishes_a_partial_cohort_and_leaves_the_excluded_owner_untouched(world_of):
+        world = world_of(rounds=2)
+>       first = train_round(world, 1)
+                ^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:130: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_aggregation.py:59: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, round_number), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=2, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+_ test_below_the_floor_nothing_is_published_and_every_pinned_attempt_is_aborted _
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F3C720>
+
+    def test_below_the_floor_nothing_is_published_and_every_pinned_attempt_is_aborted(world_of):
+        world = world_of()
+        clock = world.clock
+>       attempts = train_round(world, 1)
+                   ^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:169: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_aggregation.py:59: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, round_number), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+__________ test_an_identical_redelivery_returns_the_recorded_outcome __________
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F3EF20>
+
+    def test_an_identical_redelivery_returns_the_recorded_outcome(world_of):
+        world = world_of()
+>       attempts = train_round(world, 1)
+                   ^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:186: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_aggregation.py:59: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, round_number), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+_________ test_a_conflicting_or_second_attempt_is_never_counted_twice _________
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F3F6A0>
+
+    def test_a_conflicting_or_second_attempt_is_never_counted_twice(world_of):
+        world = world_of()
+        parent = backbone_at(world, 0)
+>       attempts = train_round(world, 1)
+                   ^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:205: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_aggregation.py:59: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, round_number), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+_ test_a_delayed_coordinator_adopts_the_recorded_cohort_and_a_stale_parent_cannot_publish _
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F3DBC0>
+
+    def test_a_delayed_coordinator_adopts_the_recorded_cohort_and_a_stale_parent_cannot_publish(world_of):
+        """Two coordinators on v0's one durable window: the late one cannot freeze or publish another cohort."""
+        world = world_of()
+        clock = world.clock
+        parent = backbone_at(world, 0)
+>       attempts = train_round(world, 1)
+                   ^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:231: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_aggregation.py:59: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, round_number), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+____ test_a_successor_keeps_the_original_deadline_and_the_accepted_cohort _____
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F3F560>
+
+    def test_a_successor_keeps_the_original_deadline_and_the_accepted_cohort(world_of):
+        """The leader dies with the window open: a successor neither resets nor extends it (T5.3)."""
+        world = world_of()
+        clock, cluster = world.clock, world.control.cluster
+>       attempts = train_round(world, 1)
+                   ^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:263: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_aggregation.py:59: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, round_number), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+_______________ test_each_policy_keeps_its_own_publication_path _______________
+
+world_of = <function world_of.<locals>.make at 0x0000029F97F832E0>
+
+    def test_each_policy_keeps_its_own_publication_path(world_of):
+        sequential = world_of(policy="sequential")
+>       assignments = round_assignments(sequential.driver, 1)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_aggregation.py:292: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+____________ test_four_owners_overlap_in_the_ring_within_capacity _____________
+
+world_of = <function world_of.<locals>.make at 0x0000029F97D86160>
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+
+    def test_four_owners_overlap_in_the_ring_within_capacity(world_of, tmp_path, provisioned_data_dir):
+        world = world_of(rounds=1, budget=OVERLAP_BUDGET)
+        ledger, samples, fifth = MemorySlotLedger(), [], {}
+>       assignments = round_assignments(world.driver, 1)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_concurrency.py:55: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+_ test_one_round_crosses_hosts_through_agents_and_tls_etcd_and_each_host_reads_only_its_own_files _
+
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+certs = WindowsPath('C:<appdata>')
+
+    def test_one_round_crosses_hosts_through_agents_and_tls_etcd_and_each_host_reads_only_its_own_files(tmp_path, provisioned_data_dir, certs):
+        deployment = {"run_id": "cross-host-1", "namespace": f"t55-{uuid.uuid4().hex[:8]}", "budget": BUDGET}
+>       evidence = run(tmp_path, certs, provisioned_data_dir, os.environ["MEDWEAVE_ETCD_BIN"], deployment)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_cross_host.py:27: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+experiments\distributed\cross_host\launcher.py:185: in run
+    wait_for(report_path, processes["coordinator"], timeout, until=lambda text: '"kind": "done"' in text)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+path = WindowsPath('C:<appdata>')
+process = <Popen: returncode: 2 args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\py...>
+timeout = 600.0, until = <function run.<locals>.<lambda> at 0x0000029F97F3C7C0>
+
+    def wait_for(path: Path, process: subprocess.Popen, timeout: float, until=lambda text: True) -> str:
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            try:
+                text = path.read_text(encoding="utf-8")
+                if until(text):
+                    return text
+            except (FileNotFoundError, PermissionError):
+                pass
+            if process.poll() is not None:
+>               raise RuntimeError(f"{process.args[2]} exited {process.returncode} before {path} was ready")
+E               RuntimeError: coordinator.agent.coordinator_main exited 2 before C:<appdata> was ready
+
+experiments\distributed\cross_host\launcher.py:118: RuntimeError
+_ test_four_hospital_processes_overlap_and_match_the_same_work_reference[v1] __
+
+launch = Launch(root=WindowsPath('C:<appdata> 'coordinator': <Popen: returncode: 1 args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\py...>})
+etcd_cluster = <experiments.distributed.etcd_cluster.cluster.Cluster object at 0x0000029F97F7A250>
+
+    @pytest.mark.parametrize("launch", ["v1", "v2"], indirect=True)
+    def test_four_hospital_processes_overlap_and_match_the_same_work_reference(launch, etcd_cluster):
+>       evidence = overlap_run(launch, BUDGET, {name: p.pid for name, p in etcd_cluster.processes.items()})
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_four_process.py:40: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+experiments\distributed\four_process\harness.py:258: in overlap_run
+    done = launch.wait_for("coordinator", report, "done")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Launch(root=WindowsPath('C:<appdata> 'coordinator': <Popen: returncode: 1 args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\py...>})
+name = 'coordinator'
+report = WindowsPath('C:<appdata>')
+kind = 'done', timeout = 600.0
+
+    def wait_for(self, name: str, report: Path, kind: str, timeout: float = 600.0) -> dict:
+        """The first `kind` line of a coordinator's report; fails fast if the process ended without it."""
+        started = time.monotonic()
+        while time.monotonic() - started < timeout:
+            for line in report.read_text(encoding="utf-8").splitlines() if report.exists() else []:
+                entry = json.loads(line)
+                if entry["kind"] == kind:
+                    return entry
+            if self.processes[name].poll() is not None:
+>               raise RuntimeError(f"{name} exited ({self.processes[name].returncode}) before {kind!r}: see {self.root / (name + '.log')}")
+E               RuntimeError: coordinator exited (1) before 'done': see C:<appdata>
+
+experiments\distributed\four_process\harness.py:119: RuntimeError
+_ test_four_hospital_processes_overlap_and_match_the_same_work_reference[v2] __
+
+launch = Launch(root=WindowsPath('C:<appdata> 'coordinator': <Popen: returncode: 1 args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\py...>})
+etcd_cluster = <experiments.distributed.etcd_cluster.cluster.Cluster object at 0x0000029F97F7A250>
+
+    @pytest.mark.parametrize("launch", ["v1", "v2"], indirect=True)
+    def test_four_hospital_processes_overlap_and_match_the_same_work_reference(launch, etcd_cluster):
+>       evidence = overlap_run(launch, BUDGET, {name: p.pid for name, p in etcd_cluster.processes.items()})
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_four_process.py:40: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+experiments\distributed\four_process\harness.py:258: in overlap_run
+    done = launch.wait_for("coordinator", report, "done")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Launch(root=WindowsPath('C:<appdata> 'coordinator': <Popen: returncode: 1 args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\py...>})
+name = 'coordinator'
+report = WindowsPath('C:<appdata>')
+kind = 'done', timeout = 600.0
+
+    def wait_for(self, name: str, report: Path, kind: str, timeout: float = 600.0) -> dict:
+        """The first `kind` line of a coordinator's report; fails fast if the process ended without it."""
+        started = time.monotonic()
+        while time.monotonic() - started < timeout:
+            for line in report.read_text(encoding="utf-8").splitlines() if report.exists() else []:
+                entry = json.loads(line)
+                if entry["kind"] == kind:
+                    return entry
+            if self.processes[name].poll() is not None:
+>               raise RuntimeError(f"{name} exited ({self.processes[name].returncode}) before {kind!r}: see {self.root / (name + '.log')}")
+E               RuntimeError: coordinator exited (1) before 'done': see C:<appdata>
+
+experiments\distributed\four_process\harness.py:119: RuntimeError
+_ test_a_successor_publishes_the_frozen_cohort_once_after_the_coordinator_dies_before_publication _
+
+launch = Launch(root=WindowsPath('C:<appdata> 'doomed': <Popen: returncode: 1 args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\py...>})
+
+    def test_a_successor_publishes_the_frozen_cohort_once_after_the_coordinator_dies_before_publication(launch):
+>       evidence = kill_run(launch, BUDGET)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_four_process.py:69: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+experiments\distributed\four_process\harness.py:291: in kill_run
+    frozen = launch.wait_for("doomed", report, "frozen")
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Launch(root=WindowsPath('C:<appdata> 'doomed': <Popen: returncode: 1 args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\py...>})
+name = 'doomed'
+report = WindowsPath('C:<appdata>')
+kind = 'frozen', timeout = 600.0
+
+    def wait_for(self, name: str, report: Path, kind: str, timeout: float = 600.0) -> dict:
+        """The first `kind` line of a coordinator's report; fails fast if the process ended without it."""
+        started = time.monotonic()
+        while time.monotonic() - started < timeout:
+            for line in report.read_text(encoding="utf-8").splitlines() if report.exists() else []:
+                entry = json.loads(line)
+                if entry["kind"] == kind:
+                    return entry
+            if self.processes[name].poll() is not None:
+>               raise RuntimeError(f"{name} exited ({self.processes[name].returncode}) before {kind!r}: see {self.root / (name + '.log')}")
+E               RuntimeError: doomed exited (1) before 'frozen': see C:<appdata>
+
+experiments\distributed\four_process\harness.py:119: RuntimeError
+___________ test_a_valid_v1_contribution_is_refused_by_a_v2_window ____________
+
+run_of = <function run_of.<locals>.make at 0x0000029F99015BC0>
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+
+    def test_a_valid_v1_contribution_is_refused_by_a_v2_window(run_of, tmp_path, provisioned_data_dir):
+        v1, v2 = run_of(PATH_CNN_V1), run_of(PATH_CNN_V2)
+        assert v1.driver.manifest.manifest_id != v2.driver.manifest.manifest_id
+>       foreign, own = train_round(v1), train_round(v2)
+                       ^^^^^^^^^^^^^^^
+
+tests\unit\session\test_incompatible.py:118: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_incompatible.py:57: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, 1), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+____ test_a_v2_assignment_carrying_a_v1_backbone_is_refused_by_its_schema _____
+
+run_of = <function run_of.<locals>.make at 0x0000029F99016480>
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+
+    def test_a_v2_assignment_carrying_a_v1_backbone_is_refused_by_its_schema(run_of, tmp_path, provisioned_data_dir):
+        v1, v2 = run_of(PATH_CNN_V1), run_of(PATH_CNN_V2)
+>       foreign, own = train_round(v1), train_round(v2)
+                       ^^^^^^^^^^^^^^^
+
+tests\unit\session\test_incompatible.py:136: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+tests\unit\session\test_incompatible.py:57: in train_round
+    attempts = run_concurrently(world.driver, MemorySlotLedger(), round_assignments(world.driver, 1), ttl=120)
+                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+_______ test_a_v2_hospital_refuses_to_train_or_provide_a_v1_assignment ________
+
+run_of = <function run_of.<locals>.make at 0x0000029F99017740>
+
+    def test_a_v2_hospital_refuses_to_train_or_provide_a_v1_assignment(run_of):
+        v1, v2 = run_of(PATH_CNN_V1), run_of(PATH_CNN_V2)
+>       foreign = round_assignments(v1.driver, 1)[0]
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_incompatible.py:156: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+driver = SessionDriver(plan=SessionPlan(hospitals=('inst-1', 'inst-2', 'inst-3', 'inst-4'), rounds=1, work_budget=4, learning_r...t={'inst-1': 1, 'inst-2': 1, 'inst-3': 1, 'inst-4': 1}, pair_seconds={}, pair_failures=defaultdict(<class 'int'>, {})))
+round_number = 1, ledger = None, floor = None, report = None
+
+    def round_assignments(
+        driver: SessionDriver,
+        round_number: int,
+        ledger: SlotLedger | None = None,
+        floor: int | None = None,
+        report: Callable[..., None] | None = None,
+    ) -> list[Assignment]:
+        """Build a feasible, cost-ranked same-base cohort for the current round."""
+        tasks = [task for task in logical_tasks(driver.plan) if task.round_number == round_number]
+        online: dict[str, bool] = {}
+        probe_seconds: dict[str, float] = {}
+        unavailable: dict[str, str] = {}
+        def probe(site_id: str, site) -> tuple[str, bool, float, str]:
+            started = time.perf_counter()
+            try:
+                reachable = bool(getattr(site, "up", True))
+                reason = "" if reachable else "site is unreachable"
+            except Exception as error:  # noqa: BLE001 - a failed health probe removes the site for this round
+                reachable = False
+                reason = f"health probe failed: {type(error).__name__}: {error}"
+            return site_id, reachable, time.perf_counter() - started, reason
+    
+        with ThreadPoolExecutor(max_workers=max(1, len(driver.hospitals))) as pool:
+            for site_id, reachable, elapsed, reason in pool.map(lambda item: probe(*item), driver.hospitals.items()):
+                online[site_id] = reachable
+                probe_seconds[site_id] = elapsed
+                if reason:
+                    unavailable[site_id] = reason
+    
+        owner_busy: set[str] = set()
+        provider_busy: set[str] = set()
+        if ledger is not None:
+            try:
+                owner_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.OWNER)) is not None}
+                provider_busy = {site for site in driver.hospitals if ledger.holder(Slot(site, Role.PROVIDER)) is not None}
+            except Exception as error:  # noqa: BLE001 - without the slot view, fail closed before opening a window
+                raise SessionError(f"scheduler could not inspect role capacity: {type(error).__name__}: {error}") from error
+    
+        all_owners = [task.owner_id for task in tasks]
+        owners = [owner for owner in all_owners if online.get(owner, False) and owner not in owner_busy and owner not in driver.blocked]
+        providers = [site for site in driver.hospitals if online.get(site, False) and site not in provider_busy]
+        preferred = {task.owner_id: task.provider_id for task in tasks}
+        owner_probes = {owner: probe_seconds.get(owner, 0.0) for owner in owners}
+        provider_probes = {provider: probe_seconds.get(provider, 0.0) for provider in providers}
+        placement = driver.scheduler.place(owners, providers, preferred, provider_probes, owner_probes)
+        selected = dict(placement.pairs)
+        # Owners filtered before matching still accrue wait age, so fairness survives outages.
+        for owner in all_owners:
+            if owner not in owners:
+                driver.scheduler.owner_wait[owner] = driver.scheduler.owner_wait.get(owner, 0) + 1
+        minimum = floor or 1
+        if len(selected) < minimum:
+            detail = (
+                f"round {round_number} has {len(selected)} feasible owners, below the contribution floor {minimum}; "
+                f"reachable={sorted(site for site, is_up in online.items() if is_up)}, "
+                f"owner_slots_busy={sorted(owner_busy)}, provider_slots_busy={sorted(provider_busy)}, "
+                f"blocked_owners={sorted(driver.blocked)}"
+            )
+            if report is not None:
+                report("scheduler-paused", round=round_number, reason=detail, unavailable=unavailable)
+>           raise NoQuorumError(detail)
+E           coordinator.session.concurrent.NoQuorumError: round 1 has 0 feasible owners, below the contribution floor 1; reachable=['inst-1', 'inst-2', 'inst-3', 'inst-4'], owner_slots_busy=[], provider_slots_busy=[], blocked_owners=[]
+
+coordinator\session\concurrent.py:116: NoQuorumError
+============================== warnings summary ===============================
+venv\Lib\site-packages\typer\__init__.py:24
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:24: DeprecationWarning: 'click.utils.get_binary_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_binary_stream as get_binary_stream
+
+venv\Lib\site-packages\typer\__init__.py:25
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:25: DeprecationWarning: 'click.utils.get_text_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_text_stream as get_text_stream
+
+venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+venv\Lib\site-packages\starlette\testclient.py:53
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\starlette\testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+tests/unit/experiments/test_pathmnist_run.py::test_runner_end_to_end_on_tiny_synthetic_data[split]
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\mlflow\store\tracking\sqlalchemy_store.py:356: SADeprecationWarning: The ``noload`` loader strategy is deprecated and will be removed in a future release.  This option produces incorrect results by returning ``None`` for related items. (deprecated since: 2.1)
+    sqlalchemy.orm.configure_mappers()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/unit/session/test_aggregation.py::test_four_concurrent_owners_merge_into_one_version_whatever_the_delivery_order
+FAILED tests/unit/session/test_aggregation.py::test_the_deadline_publishes_a_partial_cohort_and_leaves_the_excluded_owner_untouched
+FAILED tests/unit/session/test_aggregation.py::test_below_the_floor_nothing_is_published_and_every_pinned_attempt_is_aborted
+FAILED tests/unit/session/test_aggregation.py::test_an_identical_redelivery_returns_the_recorded_outcome
+FAILED tests/unit/session/test_aggregation.py::test_a_conflicting_or_second_attempt_is_never_counted_twice
+FAILED tests/unit/session/test_aggregation.py::test_a_delayed_coordinator_adopts_the_recorded_cohort_and_a_stale_parent_cannot_publish
+FAILED tests/unit/session/test_aggregation.py::test_a_successor_keeps_the_original_deadline_and_the_accepted_cohort
+FAILED tests/unit/session/test_aggregation.py::test_each_policy_keeps_its_own_publication_path
+FAILED tests/unit/session/test_concurrency.py::test_four_owners_overlap_in_the_ring_within_capacity
+FAILED tests/unit/session/test_cross_host.py::test_one_round_crosses_hosts_through_agents_and_tls_etcd_and_each_host_reads_only_its_own_files
+FAILED tests/unit/session/test_four_process.py::test_four_hospital_processes_overlap_and_match_the_same_work_reference[v1]
+FAILED tests/unit/session/test_four_process.py::test_four_hospital_processes_overlap_and_match_the_same_work_reference[v2]
+FAILED tests/unit/session/test_four_process.py::test_a_successor_publishes_the_frozen_cohort_once_after_the_coordinator_dies_before_publication
+FAILED tests/unit/session/test_incompatible.py::test_a_valid_v1_contribution_is_refused_by_a_v2_window
+FAILED tests/unit/session/test_incompatible.py::test_a_v2_assignment_carrying_a_v1_backbone_is_refused_by_its_schema
+FAILED tests/unit/session/test_incompatible.py::test_a_v2_hospital_refuses_to_train_or_provide_a_v1_assignment
+16 failed, 916 passed, 4 skipped, 5 warnings in 413.67s (0:06:53)

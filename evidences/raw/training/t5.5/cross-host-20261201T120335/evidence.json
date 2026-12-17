@@ -1,0 +1,385 @@
+{
+  "deployment_digest": "f4009cc2add4b15675dd6cd1557a32bf3aaca17259ed9cf73d0055acbb3fcbc5",
+  "adapter": "v1",
+  "addresses": {
+    "inst-1": "127.0.0.11",
+    "inst-2": "127.0.0.12",
+    "inst-3": "127.0.0.13",
+    "inst-4": "127.0.0.14",
+    "witness-w": "127.0.0.15"
+  },
+  "processes": {
+    "inst-1": 380292,
+    "inst-2": 380356,
+    "inst-3": 380336,
+    "inst-4": 380372,
+    "coordinator": 381056
+  },
+  "split_step": {
+    "inst-1": "127.0.0.11:64283",
+    "inst-2": "127.0.0.12:64285",
+    "inst-3": "127.0.0.13:64287",
+    "inst-4": "127.0.0.14:64289"
+  },
+  "outcome": {
+    "kind": "outcome",
+    "pid": 381056,
+    "t": 8474.7474308,
+    "state": "published",
+    "closure": "complete",
+    "included": [
+      "cross-host-1/r1-inst-1/1",
+      "cross-host-1/r1-inst-2/1",
+      "cross-host-1/r1-inst-3/1",
+      "cross-host-1/r1-inst-4/1"
+    ],
+    "excluded": [],
+    "version": 1,
+    "weights": [
+      [
+        "inst-1",
+        0.25
+      ],
+      [
+        "inst-2",
+        0.25
+      ],
+      [
+        "inst-3",
+        0.25
+      ],
+      [
+        "inst-4",
+        0.25
+      ]
+    ],
+    "detail": ""
+  },
+  "settled": {
+    "inst-1": {
+      "cross-host-1/r1-inst-1/1": "promoted"
+    },
+    "inst-2": {
+      "cross-host-1/r1-inst-2/1": "promoted"
+    },
+    "inst-3": {
+      "cross-host-1/r1-inst-3/1": "promoted"
+    },
+    "inst-4": {
+      "cross-host-1/r1-inst-4/1": "promoted"
+    }
+  },
+  "published": {
+    "version": 1,
+    "digest": "71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+    "verified_regions": [
+      "inst-1",
+      "inst-2",
+      "inst-3",
+      "inst-4"
+    ],
+    "copies": [
+      "inst-1",
+      "inst-2",
+      "inst-3",
+      "inst-4"
+    ],
+    "sha256_ok": true
+  },
+  "genesis": {
+    "digest": "f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a",
+    "copies": [
+      "inst-1",
+      "inst-2",
+      "inst-3",
+      "inst-4"
+    ]
+  },
+  "reference": {
+    "private": {
+      "inst-1": "d2589ffae875c75c7e47a74ef63b8f56fd456223b85e150ff88005de4d935a85",
+      "inst-2": "494aa9362f876e1ca61f6595d25e789918ee4a4ef3c76815420665349c04d16b",
+      "inst-3": "21ada2c0538849e17e4807313d2cb7742e613f2a29d68651ce583a6df71376a4",
+      "inst-4": "72116fc50aca1d3311abcc272cb240fef76ecab956abce00578afd68a99deb8a"
+    },
+    "backbone": "06e1af81cdf8693691b1f7dd872d158825759210fad56c6b6e9dd9141d96b896",
+    "samples": {
+      "inst-1": 16,
+      "inst-2": 16,
+      "inst-3": 16,
+      "inst-4": 16
+    }
+  },
+  "matches": {
+    "backbone": true,
+    "private": true,
+    "cursors": true,
+    "layers": true
+  },
+  "isolation": {
+    "sites": {
+      "inst-1": {
+        "opened": [
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/certs/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/certs/sites/inst-1.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/certs/sites/inst-1.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/data/pathmnist/partition-seed0/inst-1.npz",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/data/pathmnist/partition-seed0/manifest.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/etcd/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/etcd/clients/inst-1.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/etcd/clients/inst-1.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/ready.json.partial",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/0646195fed924fc3945405d983adc1ca",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/127b81e76e7c4344b33c0825bec638ca",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/23df63107b084a30bcc8430a69872d3f",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/817a7226fa7d4c9ea2ae88aa6db5971b",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/878adaebfcb14cd1be49dadec620c833",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/8d73e251bd984d1589f40c29ca60882a",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/9b0aaffe042f454b9e0aa5136cfee6f2",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/ae3fd4e0ed874594b1ef3c47d17f8d72",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/b6f1b627febb4cce8db58cb984e0dbaa",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/b6ffa9034f374050a01d65a73aa4734c",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/ea8880c65a564dceb43432c0438e729f",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/.staging/f8733c1f326f42a082e6e437e86aedab",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/region/runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/state/institutions/inst-1.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/state/institutions/pending/inst-1/cross-host-1/r1-inst-1/1.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-1/trace.jsonl"
+        ],
+        "outside_own_host": []
+      },
+      "inst-2": {
+        "opened": [
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/certs/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/certs/sites/inst-2.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/certs/sites/inst-2.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/data/pathmnist/partition-seed0/inst-2.npz",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/data/pathmnist/partition-seed0/manifest.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/etcd/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/etcd/clients/inst-2.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/etcd/clients/inst-2.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/ready.json.partial",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/1122e6b9288d49c1af6f5a841ca95796",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/11f657cb87384ea0ab25f2162eaf68b9",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/12e094177cb4400c9301005a57407f23",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/383b3163a94e4007803623e3216f839c",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/4370f86779be4389948f7704629fb7be",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/7f49c9a1def24228bd3671ec2dbd02d4",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/957ca6d51c814e578cd8107321333c63",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/9974922393324bd9a502d11572379de7",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/d4e8ce86f52c4d8da58a3c81e3bc5101",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/de3512de33ee4a0fb496b50e2684312d",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/f1a34105ca2b4bbdab083c241f4b8c62",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/.staging/f55104155cf54319bc7e440f79de70d6",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/region/runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/state/institutions/inst-2.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/state/institutions/pending/inst-2/cross-host-1/r1-inst-2/1.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-2/trace.jsonl"
+        ],
+        "outside_own_host": []
+      },
+      "inst-3": {
+        "opened": [
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/certs/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/certs/sites/inst-3.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/certs/sites/inst-3.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/data/pathmnist/partition-seed0/inst-3.npz",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/data/pathmnist/partition-seed0/manifest.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/etcd/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/etcd/clients/inst-3.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/etcd/clients/inst-3.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/ready.json.partial",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/1600eae2480b4554ac45a85505abe79d",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/18dbd55696e8475bacf11e15fdfe2091",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/22560f9e04814ac3931a35689c5c9871",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/3c5ccb2f27ee4deeb802f9280205cd31",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/4059994ea86542e8b8e64e8e8db9b823",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/59e1b9d697c04adfa30af179cd5e61b3",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/7c8ebe1600b94236b9c6542c1376911a",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/acbdce02cba04e888f496e0a45e73ec3",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/b9d4c8a395124c53ac45a2976db904b3",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/c2d2ff7199b44a90916561b3a3dcdb25",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/d2c5ee19f0c747ecad7c6abfd953d93c",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/.staging/e22e42b01ff34a21912b9dfdd29ac971",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/region/runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/state/institutions/inst-3.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/state/institutions/pending/inst-3/cross-host-1/r1-inst-3/1.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/trace.jsonl"
+        ],
+        "outside_own_host": []
+      },
+      "inst-4": {
+        "opened": [
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/certs/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/certs/sites/inst-4.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/certs/sites/inst-4.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/data/pathmnist/partition-seed0/inst-4.npz",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/data/pathmnist/partition-seed0/manifest.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/etcd/ca.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/etcd/clients/inst-4.crt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/etcd/clients/inst-4.key",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/ready.json.partial",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/15a90174adce49409926f89b1afbcaeb",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/3ad749eb5a0c4ad4aae3100ae1f3d539",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/3cff9706ea654d3095c5d532bb85a41d",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/3ff5a14e65764c688dd020e54227ead5",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/47f791d71df640d2b9affb6f69a40ce5",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/4b0a01a0e7cd43e6beceb527f7eb4b61",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/67c0dd6675234692bc6247a4991a340e",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/79d1ef4b76a54edc8dda1bef92abdd96",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/7e5ca0d1755846a7a05d693598a9b83e",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/93294d1995ac477399398ad8fec8a8d3",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/c4c55863461d4e959bf5c5698ac177f5",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/.staging/d2271675bf484750917cb451b00aa0f9",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/region/runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/state/institutions/inst-4.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/state/institutions/pending/inst-4/cross-host-1/r1-inst-4/1.pt",
+          "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-4/trace.jsonl"
+        ],
+        "outside_own_host": []
+      }
+    },
+    "coordinator": {
+      "opened": [
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/certs/ca.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/certs/sites/inst-3.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/certs/sites/inst-3.key",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/coordinator.report.jsonl",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/etcd/ca.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/etcd/clients/inst-3.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/cross-host-20261201T120335/hosts/inst-3/etcd/clients/inst-3.key"
+      ],
+      "outside_own_host": []
+    },
+    "region_files": {
+      "inst-1": [
+        "runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+        "runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+        "runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+        "runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+        "runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+        "runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+        "runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+        "runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+        "runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+        "runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+        "runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+        "runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a"
+      ],
+      "inst-2": [
+        "runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+        "runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+        "runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+        "runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+        "runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+        "runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+        "runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+        "runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+        "runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+        "runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+        "runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+        "runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a"
+      ],
+      "inst-3": [
+        "runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+        "runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+        "runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+        "runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+        "runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+        "runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+        "runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+        "runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+        "runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+        "runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+        "runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+        "runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a"
+      ],
+      "inst-4": [
+        "runs/cross-host-1/manifests/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec.json",
+        "runs/cross-host-1/manifests/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb.json",
+        "runs/cross-host-1/manifests/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b.json",
+        "runs/cross-host-1/manifests/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798.json",
+        "runs/cross-host-1/manifests/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918.json",
+        "runs/cross-host-1/manifests/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a.json",
+        "runs/cross-host-1/objects/sha256/71d47a8cf6ea2db7d29d9f81c5fc52bf728d72595f5778782843771d3bf0e7ec",
+        "runs/cross-host-1/objects/sha256/8156436fb16d42bb93ce819fe24aa6821ff12c3fae357ce21bc0ce8ad16c29bb",
+        "runs/cross-host-1/objects/sha256/8228d91e2da69bec7da6de6bde96c877a739257b04c79dde08fbbd9cbfbae08b",
+        "runs/cross-host-1/objects/sha256/a5646c9d20ec3de1b20c3e06af238b6268e06b01fcbba19bcc79914cd26d9798",
+        "runs/cross-host-1/objects/sha256/a6231c33fda1ca0c00be5bd857b6805ac058e2fbf795f913c358715ec39fe918",
+        "runs/cross-host-1/objects/sha256/f456091043d93f1e04e8079ae4541ea473485c44c1d9723b679082833aaa4b0a"
+      ]
+    },
+    "private_in_regions": []
+  },
+  "witness": {
+    "files": [
+      "etcd-data/member/snap/db",
+      "etcd-data/member/wal/0.tmp",
+      "etcd-data/member/wal/0000000000000000-0000000000000000.wal",
+      "etcd.log",
+      "etcd/ca.crt",
+      "etcd/members/witness-w.crt",
+      "etcd/members/witness-w.key"
+    ],
+    "keys": 25,
+    "largest_value_bytes": 1401,
+    "key_kinds": [
+      "deadlines",
+      "epoch",
+      "generation",
+      "leader",
+      "runs",
+      "slots"
+    ]
+  },
+  "refusals": {
+    "etcd_without_tls": "refused: UNAVAILABLE",
+    "etcd_with_a_split_step_certificate": "refused: UNAVAILABLE",
+    "agent_with_the_witness_certificate": "refused: SiteLost",
+    "provide_from_a_non_leader_hospital": "refused: PERMISSION_DENIED"
+  }
+}

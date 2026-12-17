@@ -1,0 +1,5 @@
+site,region,private_identical,backbone_identical,backbone_max_abs_difference,seconds_alone_in_process,seconds_across_regions,samples
+inst-1,Mumbai,True,True,0.0,12.253,66.91,22464
+inst-2,Singapore,True,True,0.0,11.611,79.88,22464
+inst-3,Tokyo,True,True,0.0,11.774,108.25,22464
+inst-4,Sydney,True,True,0.0,15.376,138.69,22464

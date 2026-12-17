@@ -1,0 +1,9 @@
+run,site,files_opened,foreign_files_opened
+g3-parity,inst-1,12,0
+g3-parity,inst-2,12,0
+g3-parity,inst-3,12,0
+g3-parity,inst-4,12,0
+g3-train,inst-1,16,0
+g3-train,inst-2,16,0
+g3-train,inst-3,16,0
+g3-train,inst-4,16,0

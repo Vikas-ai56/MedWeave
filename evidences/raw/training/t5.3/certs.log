@@ -1,0 +1,5 @@
+TLS files written to .medweave_local/t53/certs (server certificate valid for DNS:localhost,IP:127.0.0.1)
+site certificate for inst-1 written to .medweave_local/t53/certs/sites
+site certificate for inst-2 written to .medweave_local/t53/certs/sites
+site certificate for inst-3 written to .medweave_local/t53/certs/sites
+site certificate for inst-4 written to .medweave_local/t53/certs/sites

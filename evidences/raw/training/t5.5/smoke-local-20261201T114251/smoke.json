@@ -1,0 +1,52 @@
+{
+  "config_digest": "7a3df40bb20bc222c05151572045e4c6e05d8553e2390d2aae46a3456a61283e",
+  "same_config": true,
+  "failures": [],
+  "update": {
+    "provider": "9e620a898217753f232a9501fd28fed4b3cb41a2ef0bc36846c637dbb91e981f",
+    "reference": "9e620a898217753f232a9501fd28fed4b3cb41a2ef0bc36846c637dbb91e981f",
+    "identical": true,
+    "max_abs_delta": 0.0
+  },
+  "private": {
+    "fingerprint": "54af199a5c6a6ae43534c446ed90c9bc00116db04fd4698903ba6a8ade13d5f7",
+    "reference": "54af199a5c6a6ae43534c446ed90c9bc00116db04fd4698903ba6a8ade13d5f7",
+    "identical": true,
+    "max_abs_delta": 0.0
+  },
+  "within_tolerance": {
+    "update": true,
+    "private": true
+  },
+  "passed": true,
+  "exit_codes": {
+    "owner": 0,
+    "provider": 0
+  },
+  "addresses": {
+    "owner": "127.0.0.2",
+    "provider": "127.0.0.3:59100"
+  },
+  "isolation": {
+    "owner": {
+      "opened": [
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/certs/ca.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/certs/sites/inst-1.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/certs/sites/inst-1.key",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/data/pathmnist/partition-seed0/inst-1.npz",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/data/pathmnist/partition-seed0/manifest.json"
+      ],
+      "outside_own_bundle_and_output": []
+    },
+    "provider": {
+      "opened": [
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/out/inst-2/ready.partial",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-2/certs/ca.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-2/certs/sites/inst-2.crt",
+        "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-2/certs/sites/inst-2.key"
+      ],
+      "outside_own_bundle_and_output": []
+    }
+  },
+  "isolated": true
+}

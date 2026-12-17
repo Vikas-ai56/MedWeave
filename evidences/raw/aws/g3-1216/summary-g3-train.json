@@ -1,0 +1,760 @@
+{
+  "run": "g3-train",
+  "outcomes": [
+    {
+      "state": "published",
+      "closure": "complete",
+      "version": 1,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "included": [
+        "g3-train/r1-inst-1/1",
+        "g3-train/r1-inst-2/1",
+        "g3-train/r1-inst-3/1",
+        "g3-train/r1-inst-4/1"
+      ],
+      "excluded": []
+    },
+    {
+      "state": "published",
+      "closure": "complete",
+      "version": 2,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "included": [
+        "g3-train/r2-inst-1/1",
+        "g3-train/r2-inst-2/1",
+        "g3-train/r2-inst-3/1",
+        "g3-train/r2-inst-4/1"
+      ],
+      "excluded": []
+    },
+    {
+      "state": "published",
+      "closure": "complete",
+      "version": 3,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "included": [
+        "g3-train/r3-inst-1/1",
+        "g3-train/r3-inst-2/1",
+        "g3-train/r3-inst-3/1",
+        "g3-train/r3-inst-4/1"
+      ],
+      "excluded": []
+    },
+    {
+      "state": "published",
+      "closure": "complete",
+      "version": 4,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "included": [
+        "g3-train/r4-inst-1/1",
+        "g3-train/r4-inst-2/1",
+        "g3-train/r4-inst-3/1",
+        "g3-train/r4-inst-4/1"
+      ],
+      "excluded": []
+    },
+    {
+      "state": "published",
+      "closure": "complete",
+      "version": 5,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "included": [
+        "g3-train/r5-inst-1/1",
+        "g3-train/r5-inst-2/1",
+        "g3-train/r5-inst-3/1",
+        "g3-train/r5-inst-4/1"
+      ],
+      "excluded": []
+    }
+  ],
+  "overlap": [
+    {
+      "round": 1,
+      "owners": {
+        "inst-1": {
+          "seconds": 67.87,
+          "provider_for": [
+            "inst-4"
+          ],
+          "provider_steps": 702
+        },
+        "inst-2": {
+          "seconds": 79.63,
+          "provider_for": [
+            "inst-1"
+          ],
+          "provider_steps": 702
+        },
+        "inst-3": {
+          "seconds": 108.28,
+          "provider_for": [
+            "inst-2"
+          ],
+          "provider_steps": 702
+        },
+        "inst-4": {
+          "seconds": 136.82,
+          "provider_for": [
+            "inst-3"
+          ],
+          "provider_steps": 702
+        }
+      },
+      "lower_bound_s": 67.69,
+      "point_estimate_s": 67.868,
+      "overlap_proven": true,
+      "calibration": {
+        "inst-1": {
+          "samples": 32,
+          "max_bound_ms": 78.53,
+          "offset_drift_ms": 0.15
+        },
+        "inst-2": {
+          "samples": 32,
+          "max_bound_ms": 38.3,
+          "offset_drift_ms": 0.38
+        },
+        "inst-3": {
+          "samples": 32,
+          "max_bound_ms": 0.24,
+          "offset_drift_ms": 0.006
+        },
+        "inst-4": {
+          "samples": 32,
+          "max_bound_ms": 51.52,
+          "offset_drift_ms": 0.028
+        }
+      }
+    },
+    {
+      "round": 2,
+      "owners": {
+        "inst-1": {
+          "seconds": 68.37,
+          "provider_for": [
+            "inst-3"
+          ],
+          "provider_steps": 702
+        },
+        "inst-2": {
+          "seconds": 93.97,
+          "provider_for": [
+            "inst-1"
+          ],
+          "provider_steps": 702
+        },
+        "inst-3": {
+          "seconds": 122.7,
+          "provider_for": [
+            "inst-4"
+          ],
+          "provider_steps": 702
+        },
+        "inst-4": {
+          "seconds": 98.29,
+          "provider_for": [
+            "inst-2"
+          ],
+          "provider_steps": 702
+        }
+      },
+      "lower_bound_s": 68.189,
+      "point_estimate_s": 68.371,
+      "overlap_proven": true,
+      "calibration": {
+        "inst-1": {
+          "samples": 32,
+          "max_bound_ms": 78.53,
+          "offset_drift_ms": 0.15
+        },
+        "inst-2": {
+          "samples": 32,
+          "max_bound_ms": 38.3,
+          "offset_drift_ms": 0.38
+        },
+        "inst-3": {
+          "samples": 32,
+          "max_bound_ms": 0.24,
+          "offset_drift_ms": 0.006
+        },
+        "inst-4": {
+          "samples": 32,
+          "max_bound_ms": 51.52,
+          "offset_drift_ms": 0.028
+        }
+      }
+    },
+    {
+      "round": 3,
+      "owners": {
+        "inst-1": {
+          "seconds": 69.48,
+          "provider_for": [
+            "inst-2"
+          ],
+          "provider_steps": 702
+        },
+        "inst-2": {
+          "seconds": 68.17,
+          "provider_for": [
+            "inst-1"
+          ],
+          "provider_steps": 702
+        },
+        "inst-3": {
+          "seconds": 99.98,
+          "provider_for": [
+            "inst-4"
+          ],
+          "provider_steps": 702
+        },
+        "inst-4": {
+          "seconds": 106.64,
+          "provider_for": [
+            "inst-3"
+          ],
+          "provider_steps": 702
+        }
+      },
+      "lower_bound_s": 67.823,
+      "point_estimate_s": 67.962,
+      "overlap_proven": true,
+      "calibration": {
+        "inst-1": {
+          "samples": 32,
+          "max_bound_ms": 78.53,
+          "offset_drift_ms": 0.15
+        },
+        "inst-2": {
+          "samples": 32,
+          "max_bound_ms": 38.3,
+          "offset_drift_ms": 0.38
+        },
+        "inst-3": {
+          "samples": 32,
+          "max_bound_ms": 0.24,
+          "offset_drift_ms": 0.006
+        },
+        "inst-4": {
+          "samples": 32,
+          "max_bound_ms": 51.52,
+          "offset_drift_ms": 0.028
+        }
+      }
+    },
+    {
+      "round": 4,
+      "owners": {
+        "inst-1": {
+          "seconds": 83.81,
+          "provider_for": [
+            "inst-2"
+          ],
+          "provider_steps": 702
+        },
+        "inst-2": {
+          "seconds": 70.47,
+          "provider_for": [
+            "inst-1"
+          ],
+          "provider_steps": 702
+        },
+        "inst-3": {
+          "seconds": 102.01,
+          "provider_for": [
+            "inst-4"
+          ],
+          "provider_steps": 702
+        },
+        "inst-4": {
+          "seconds": 103.55,
+          "provider_for": [
+            "inst-3"
+          ],
+          "provider_steps": 702
+        }
+      },
+      "lower_bound_s": 70.123,
+      "point_estimate_s": 70.263,
+      "overlap_proven": true,
+      "calibration": {
+        "inst-1": {
+          "samples": 32,
+          "max_bound_ms": 78.53,
+          "offset_drift_ms": 0.15
+        },
+        "inst-2": {
+          "samples": 32,
+          "max_bound_ms": 38.3,
+          "offset_drift_ms": 0.38
+        },
+        "inst-3": {
+          "samples": 32,
+          "max_bound_ms": 0.24,
+          "offset_drift_ms": 0.006
+        },
+        "inst-4": {
+          "samples": 32,
+          "max_bound_ms": 51.52,
+          "offset_drift_ms": 0.028
+        }
+      }
+    },
+    {
+      "round": 5,
+      "owners": {
+        "inst-1": {
+          "seconds": 83.68,
+          "provider_for": [
+            "inst-2"
+          ],
+          "provider_steps": 702
+        },
+        "inst-2": {
+          "seconds": 83.59,
+          "provider_for": [
+            "inst-1"
+          ],
+          "provider_steps": 702
+        },
+        "inst-3": {
+          "seconds": 110.1,
+          "provider_for": [
+            "inst-4"
+          ],
+          "provider_steps": 702
+        },
+        "inst-4": {
+          "seconds": 106.54,
+          "provider_for": [
+            "inst-3"
+          ],
+          "provider_steps": 702
+        }
+      },
+      "lower_bound_s": 83.238,
+      "point_estimate_s": 83.379,
+      "overlap_proven": true,
+      "calibration": {
+        "inst-1": {
+          "samples": 32,
+          "max_bound_ms": 78.53,
+          "offset_drift_ms": 0.15
+        },
+        "inst-2": {
+          "samples": 32,
+          "max_bound_ms": 38.3,
+          "offset_drift_ms": 0.38
+        },
+        "inst-3": {
+          "samples": 32,
+          "max_bound_ms": 0.24,
+          "offset_drift_ms": 0.006
+        },
+        "inst-4": {
+          "samples": 32,
+          "max_bound_ms": 51.52,
+          "offset_drift_ms": 0.028
+        }
+      }
+    }
+  ],
+  "versions": {
+    "0": "7d1ad44ce1482ff6a41545c460eecd7867dd90a7945a13f7035b017867a3a542",
+    "1": "8b4c400f8a65f76475be4ace8881a34e96e0306f393800de9519e68044066e51",
+    "2": "5ea9e4a69dce9bd7c25341557e8b82e7c13ab25cfee68bc7a6ee424cb2f4520b",
+    "3": "91a9b3024f94eff43d76ece7bcf71f9671e96a9399a3c449ac216c022ee914b7",
+    "4": "151d7dd383683b16ff4fbb0db7ce2d5809e70928e6ae9ba9f11f31ef6eb69fb8",
+    "5": "9459e743d8c79e73291aef56828204c6bdca877b91ce63870e687efc7ce1a6d4"
+  },
+  "cursors": {
+    "inst-1": 1755,
+    "inst-2": 1755,
+    "inst-3": 1755,
+    "inst-4": 1755
+  },
+  "layouts": {
+    "inst-1": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-2": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-3": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-4": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    }
+  },
+  "etcd": {
+    "revision": 121,
+    "keys": 88,
+    "largest_value_bytes": 1399,
+    "key_kinds": [
+      "deadlines",
+      "epoch",
+      "generation",
+      "runs",
+      "slots"
+    ]
+  },
+  "refusals": {
+    "etcd_without_tls": "refused: UNAVAILABLE",
+    "etcd_with_a_split_step_certificate": "refused: UNAVAILABLE",
+    "provide_without_the_live_leadership": "refused: StatusCode.PERMISSION_DENIED"
+  },
+  "audits": {
+    "inst-1": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-1.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-1.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-1.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-1.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-1.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r1-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r2-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r3-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r4-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-1/g3-train/r5-inst-1/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ],
+    "inst-2": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-2.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-2.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-2.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-2.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-2.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-2.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r1-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r2-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r3-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r4-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-2/g3-train/r5-inst-2/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ],
+    "inst-3": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-3.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-3.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-3.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-3.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-3.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-3.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r1-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r2-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r3-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r4-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-3/g3-train/r5-inst-3/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ],
+    "inst-4": [
+      "/opt/medweave/runs/g3-train/certs/ca.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-4.crt",
+      "/opt/medweave/runs/g3-train/certs/sites/inst-4.key",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/inst-4.npz",
+      "/opt/medweave/runs/g3-train/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-train/etcd/ca.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-4.crt",
+      "/opt/medweave/runs/g3-train/etcd/clients/inst-4.key",
+      "/opt/medweave/runs/g3-train/ready.json.partial",
+      "/opt/medweave/runs/g3-train/state/institutions/inst-4.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r1-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r2-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r3-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r4-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/state/institutions/pending/inst-4/g3-train/r5-inst-4/1.pt",
+      "/opt/medweave/runs/g3-train/trace.jsonl"
+    ]
+  },
+  "evaluation": {
+    "inst-1": [
+      {
+        "round": 1,
+        "version": 1,
+        "accuracy": 0.6222841225626741,
+        "loss": 1.0714936845481893,
+        "samples": 7180
+      },
+      {
+        "round": 2,
+        "version": 2,
+        "accuracy": 0.6598885793871866,
+        "loss": 0.9201060978483024,
+        "samples": 7180
+      },
+      {
+        "round": 3,
+        "version": 3,
+        "accuracy": 0.7544568245125348,
+        "loss": 0.6904226955265056,
+        "samples": 7180
+      },
+      {
+        "round": 4,
+        "version": 4,
+        "accuracy": 0.8296657381615599,
+        "loss": 0.5443470588965669,
+        "samples": 7180
+      },
+      {
+        "round": 5,
+        "version": 5,
+        "accuracy": 0.8334261838440111,
+        "loss": 0.519823477195166,
+        "samples": 7180
+      }
+    ],
+    "inst-2": [
+      {
+        "round": 1,
+        "version": 1,
+        "accuracy": 0.6054317548746518,
+        "loss": 1.1005591923147855,
+        "samples": 7180
+      },
+      {
+        "round": 2,
+        "version": 2,
+        "accuracy": 0.7486072423398329,
+        "loss": 0.7274194257505093,
+        "samples": 7180
+      },
+      {
+        "round": 3,
+        "version": 3,
+        "accuracy": 0.79025069637883,
+        "loss": 0.5847369611761364,
+        "samples": 7180
+      },
+      {
+        "round": 4,
+        "version": 4,
+        "accuracy": 0.8220055710306406,
+        "loss": 0.5517127582289715,
+        "samples": 7180
+      },
+      {
+        "round": 5,
+        "version": 5,
+        "accuracy": 0.8324512534818942,
+        "loss": 0.525567215216193,
+        "samples": 7180
+      }
+    ],
+    "inst-3": [
+      {
+        "round": 1,
+        "version": 1,
+        "accuracy": 0.6211699164345403,
+        "loss": 1.1144026907041544,
+        "samples": 7180
+      },
+      {
+        "round": 2,
+        "version": 2,
+        "accuracy": 0.7491643454038998,
+        "loss": 0.7513960385056924,
+        "samples": 7180
+      },
+      {
+        "round": 3,
+        "version": 3,
+        "accuracy": 0.7909470752089136,
+        "loss": 0.6075480015164962,
+        "samples": 7180
+      },
+      {
+        "round": 4,
+        "version": 4,
+        "accuracy": 0.8123955431754875,
+        "loss": 0.5701409255893781,
+        "samples": 7180
+      },
+      {
+        "round": 5,
+        "version": 5,
+        "accuracy": 0.8292479108635098,
+        "loss": 0.5380214398119775,
+        "samples": 7180
+      }
+    ],
+    "inst-4": [
+      {
+        "round": 1,
+        "version": 1,
+        "accuracy": 0.6089136490250696,
+        "loss": 1.0569276305626363,
+        "samples": 7180
+      },
+      {
+        "round": 2,
+        "version": 2,
+        "accuracy": 0.7448467966573816,
+        "loss": 0.7191674228166139,
+        "samples": 7180
+      },
+      {
+        "round": 3,
+        "version": 3,
+        "accuracy": 0.8001392757660167,
+        "loss": 0.5881050158675999,
+        "samples": 7180
+      },
+      {
+        "round": 4,
+        "version": 4,
+        "accuracy": 0.8238161559888579,
+        "loss": 0.5425179385873269,
+        "samples": 7180
+      },
+      {
+        "round": 5,
+        "version": 5,
+        "accuracy": 0.8342618384401114,
+        "loss": 0.5212487575237466,
+        "samples": 7180
+      }
+    ]
+  }
+}

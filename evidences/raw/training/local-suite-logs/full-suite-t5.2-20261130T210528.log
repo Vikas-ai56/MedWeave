@@ -1,0 +1,38 @@
+# git 3413557 + T5.2 working tree (with the lease-teardown fix); started 2026-11-30T21:05:29+05:30
+........................................................................ [  8%]
+........................................................................ [ 17%]
+........................................................................ [ 25%]
+........................................................................ [ 34%]
+........................................................................ [ 42%]
+........................................................................ [ 51%]
+........................................................................ [ 60%]
+........................................................................ [ 68%]
+........................................................................ [ 77%]
+........................................................................ [ 85%]
+........................................................................ [ 94%]
+................................................                         [100%]
+============================== warnings summary ===============================
+venv\Lib\site-packages\typer\__init__.py:24
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:24: DeprecationWarning: 'click.utils.get_binary_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_binary_stream as get_binary_stream
+
+venv\Lib\site-packages\typer\__init__.py:25
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\typer\__init__.py:25: DeprecationWarning: 'click.utils.get_text_stream' is deprecated and will be removed in Click 9.0.
+    from click.utils import get_text_stream as get_text_stream
+
+venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+venv\Lib\site-packages\starlette\testclient.py:53
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\starlette\testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+tests/unit/experiments/test_pathmnist_run.py::test_runner_end_to_end_on_tiny_synthetic_data[split]
+  C:\Users\kartik\MedWeave\venv\Lib\site-packages\mlflow\store\tracking\sqlalchemy_store.py:356: SADeprecationWarning: The ``noload`` loader strategy is deprecated and will be removed in a future release.  This option produces incorrect results by returning ``None`` for related items. (deprecated since: 2.1)
+    sqlalchemy.orm.configure_mappers()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+840 passed, 5 warnings in 435.38s (0:07:15)
+EXIT STATUS: 0
+# finished 2026-11-30T21:12:53+05:30

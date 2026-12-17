@@ -1,0 +1,423 @@
+{
+  "command": "'C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\python.exe' -m experiments.distributed.four_process --data-dir .medweave_local/t21-data --certs .medweave_local/t53/certs --out .medweave_local/t53/run-20261201T103016 --budget 32 --scenario both",
+  "overlap": {
+    "layout": {
+      "launcher_pid": 119048,
+      "coordinator_pid": 121532,
+      "hospitals": {
+        "inst-1": 120644,
+        "inst-2": 119952,
+        "inst-3": 120340,
+        "inst-4": 120716
+      },
+      "split_step": {
+        "inst-1": "127.0.0.1:59258",
+        "inst-2": "127.0.0.1:50290",
+        "inst-3": "127.0.0.1:50288",
+        "inst-4": "127.0.0.1:50289"
+      },
+      "etcd_voters": {
+        "hospital-a": 119612,
+        "hospital-b": 120172,
+        "hospital-c": 120580,
+        "hospital-d": 119724,
+        "witness-w": 120008
+      },
+      "threads_per_hospital": 1
+    },
+    "calibration": {
+      "before": {
+        "inst-1": {
+          "pid": 120644,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.9,
+          "bound_us": 65.0,
+          "within_bound": true
+        },
+        "inst-2": {
+          "pid": 119952,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 10.8,
+          "bound_us": 69.0,
+          "within_bound": true
+        },
+        "inst-3": {
+          "pid": 120340,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 0.6,
+          "bound_us": 25.5,
+          "within_bound": true
+        },
+        "inst-4": {
+          "pid": 120716,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.3,
+          "bound_us": 20.6,
+          "within_bound": true
+        }
+      },
+      "after": {
+        "inst-1": {
+          "pid": 120644,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -1.7,
+          "bound_us": 40.1,
+          "within_bound": true
+        },
+        "inst-2": {
+          "pid": 119952,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -1.8,
+          "bound_us": 24.1,
+          "within_bound": true
+        },
+        "inst-3": {
+          "pid": 120340,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 0.0,
+          "bound_us": 32.1,
+          "within_bound": true
+        },
+        "inst-4": {
+          "pid": 120716,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 0.1,
+          "bound_us": 30.7,
+          "within_bound": true
+        }
+      }
+    },
+    "timeline": {
+      "hospitals": {
+        "inst-1": {
+          "pids": [
+            120644
+          ],
+          "owner_contribution": "four-process-1/r1-inst-1/1",
+          "owner_lease": 2903592711706233630,
+          "provider_contribution": [
+            "four-process-1/r1-inst-4/1"
+          ],
+          "provider_lease": [
+            2903592711706233639
+          ],
+          "owner_batch_work_ms": [
+            5.9,
+            1035.1
+          ],
+          "provider_steps_ms": [
+            216.8,
+            1062.9,
+            64
+          ]
+        },
+        "inst-2": {
+          "pids": [
+            119952
+          ],
+          "owner_contribution": "four-process-1/r1-inst-2/1",
+          "owner_lease": 2903592711706233633,
+          "provider_contribution": [
+            "four-process-1/r1-inst-1/1"
+          ],
+          "provider_lease": [
+            2903592711706233630
+          ],
+          "owner_batch_work_ms": [
+            3.8,
+            2534.4
+          ],
+          "provider_steps_ms": [
+            215.2,
+            1021.9,
+            64
+          ]
+        },
+        "inst-3": {
+          "pids": [
+            120340
+          ],
+          "owner_contribution": "four-process-1/r1-inst-3/1",
+          "owner_lease": 2903592711706233636,
+          "provider_contribution": [
+            "four-process-1/r1-inst-2/1"
+          ],
+          "provider_lease": [
+            2903592711706233633
+          ],
+          "owner_batch_work_ms": [
+            0.0,
+            1071.2
+          ],
+          "provider_steps_ms": [
+            217.4,
+            2521.0,
+            64
+          ]
+        },
+        "inst-4": {
+          "pids": [
+            120716
+          ],
+          "owner_contribution": "four-process-1/r1-inst-4/1",
+          "owner_lease": 2903592711706233639,
+          "provider_contribution": [
+            "four-process-1/r1-inst-3/1"
+          ],
+          "provider_lease": [
+            2903592711706233636
+          ],
+          "owner_batch_work_ms": [
+            3.8,
+            1074.8
+          ],
+          "provider_steps_ms": [
+            216.2,
+            1057.3,
+            64
+          ]
+        }
+      },
+      "latest_start_ms": 5.9,
+      "earliest_finish_ms": 1035.1,
+      "all_four_overlap_ms": 1029.1
+    },
+    "outcome": {
+      "kind": "outcome",
+      "pid": 121532,
+      "t": 2857.0489977,
+      "state": "published",
+      "closure": "complete",
+      "included": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1",
+        "four-process-1/r1-inst-4/1"
+      ],
+      "excluded": [],
+      "version": 1,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "detail": ""
+    },
+    "committed": {
+      "head": 1,
+      "backbone": "7676858683fe8e49fc7a7ef913d1f892ebd93c9aeb80def4b1806f991830391a",
+      "consumed": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1",
+        "four-process-1/r1-inst-4/1"
+      ],
+      "private": {
+        "inst-1": "85e45f7f017590eb24884bfea6a2fef366cb09d4696570f46310bfc899b631f7",
+        "inst-2": "e76fab94853eef36d8caef8146f0c5019fb048c9e5e45dbbbb401cb45e46578a",
+        "inst-3": "a98d80fa07463ec28b1b30559d27c6b0879c867fc6cc1dc004074cacefc1524e",
+        "inst-4": "c69a86f00bf4e7a6f5421c17323bc8576e9d22151fb4088bd2a5101fa34b78c2"
+      },
+      "cursors": {
+        "inst-1": 32,
+        "inst-2": 32,
+        "inst-3": 32,
+        "inst-4": 32
+      }
+    },
+    "reference": {
+      "private": {
+        "inst-1": "85e45f7f017590eb24884bfea6a2fef366cb09d4696570f46310bfc899b631f7",
+        "inst-2": "e76fab94853eef36d8caef8146f0c5019fb048c9e5e45dbbbb401cb45e46578a",
+        "inst-3": "a98d80fa07463ec28b1b30559d27c6b0879c867fc6cc1dc004074cacefc1524e",
+        "inst-4": "c69a86f00bf4e7a6f5421c17323bc8576e9d22151fb4088bd2a5101fa34b78c2"
+      },
+      "backbone": "7676858683fe8e49fc7a7ef913d1f892ebd93c9aeb80def4b1806f991830391a",
+      "samples": {
+        "inst-1": 128,
+        "inst-2": 128,
+        "inst-3": 128,
+        "inst-4": 128
+      }
+    },
+    "matches": {
+      "backbone": true,
+      "private": true,
+      "cursors": true
+    }
+  },
+  "kill": {
+    "killed_pid": 123632,
+    "frozen_by_old_leader": {
+      "run_id": "four-process-1",
+      "parent_version": 0,
+      "eligible": [
+        [
+          "inst-1",
+          "four-process-1/r1-inst-1/1"
+        ],
+        [
+          "inst-2",
+          "four-process-1/r1-inst-2/1"
+        ],
+        [
+          "inst-3",
+          "four-process-1/r1-inst-3/1"
+        ],
+        [
+          "inst-4",
+          "four-process-1/r1-inst-4/1"
+        ]
+      ],
+      "work_budget": 32,
+      "floor": 3,
+      "deadline_seconds": 15.0,
+      "closure": "deadline",
+      "frozen": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1"
+      ]
+    },
+    "recovered_window": {
+      "run_id": "four-process-1",
+      "parent_version": 0,
+      "eligible": [
+        [
+          "inst-1",
+          "four-process-1/r1-inst-1/1"
+        ],
+        [
+          "inst-2",
+          "four-process-1/r1-inst-2/1"
+        ],
+        [
+          "inst-3",
+          "four-process-1/r1-inst-3/1"
+        ],
+        [
+          "inst-4",
+          "four-process-1/r1-inst-4/1"
+        ]
+      ],
+      "work_budget": 32,
+      "floor": 3,
+      "deadline_seconds": 15.0,
+      "closure": "deadline",
+      "frozen": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1"
+      ]
+    },
+    "old_fence_epoch": 1,
+    "successor_fence": {
+      "holder_id": "inst-1",
+      "generation": "g1",
+      "epoch": 2,
+      "election_revision": 45
+    },
+    "leader_lapse_s": 3.27,
+    "nothing_published_before_recovery": true,
+    "store_before_recovery_revision": 42,
+    "outcome": {
+      "state": "published",
+      "closure": "deadline",
+      "version": 1,
+      "included": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1"
+      ],
+      "excluded": [
+        "inst-4"
+      ]
+    },
+    "late": {
+      "verdict": "late",
+      "reason": "window published (deadline)",
+      "store_unchanged": true
+    },
+    "replay": {
+      "recovered_state": "published",
+      "same_version": true,
+      "republish": "already",
+      "store_unchanged": true
+    },
+    "versions": [
+      0,
+      1
+    ],
+    "settled": {
+      "inst-1": {
+        "four-process-1/r1-inst-1/1": "promoted"
+      },
+      "inst-2": {
+        "four-process-1/r1-inst-2/1": "promoted"
+      },
+      "inst-3": {
+        "four-process-1/r1-inst-3/1": "promoted"
+      },
+      "inst-4": {
+        "four-process-1/r1-inst-4/1": "discarded"
+      }
+    },
+    "committed": {
+      "head": 1,
+      "backbone": "e279ae30c6877c08a0835f9f8c34a5b02134fa25a3c9ad57acaccd53cf71c492",
+      "consumed": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1"
+      ],
+      "private": {
+        "inst-1": "85e45f7f017590eb24884bfea6a2fef366cb09d4696570f46310bfc899b631f7",
+        "inst-2": "e76fab94853eef36d8caef8146f0c5019fb048c9e5e45dbbbb401cb45e46578a",
+        "inst-3": "a98d80fa07463ec28b1b30559d27c6b0879c867fc6cc1dc004074cacefc1524e",
+        "inst-4": null
+      },
+      "cursors": {
+        "inst-1": 32,
+        "inst-2": 32,
+        "inst-3": 32,
+        "inst-4": 0
+      }
+    },
+    "reference": {
+      "private": {
+        "inst-1": "85e45f7f017590eb24884bfea6a2fef366cb09d4696570f46310bfc899b631f7",
+        "inst-2": "e76fab94853eef36d8caef8146f0c5019fb048c9e5e45dbbbb401cb45e46578a",
+        "inst-3": "a98d80fa07463ec28b1b30559d27c6b0879c867fc6cc1dc004074cacefc1524e"
+      },
+      "backbone": "e279ae30c6877c08a0835f9f8c34a5b02134fa25a3c9ad57acaccd53cf71c492",
+      "samples": {
+        "inst-1": 128,
+        "inst-2": 128,
+        "inst-3": 128
+      }
+    },
+    "matches": {
+      "backbone": true,
+      "private": {
+        "inst-1": true,
+        "inst-2": true,
+        "inst-3": true
+      },
+      "excluded_private_none": true,
+      "cursors": true
+    }
+  }
+}

@@ -1,0 +1,3989 @@
+module.node["d"].data.aws_iam_policy_document.assume: Reading...
+module.node["w"].data.aws_iam_policy_document.assume: Reading...
+module.node["w"].data.aws_partition.current: Reading...
+module.node["b"].data.aws_iam_policy_document.assume: Reading...
+module.node["c"].data.aws_iam_policy_document.assume: Reading...
+module.node["c"].data.aws_partition.current: Reading...
+module.node["w"].data.aws_partition.current: Read complete after 0s [id=aws]
+module.node["w"].data.aws_iam_policy_document.assume: Read complete after 0s [id=2851119427]
+module.node["d"].data.aws_iam_policy_document.assume: Read complete after 0s [id=2851119427]
+module.node["b"].data.aws_iam_policy_document.assume: Read complete after 0s [id=2851119427]
+module.node["c"].data.aws_partition.current: Read complete after 0s [id=aws]
+module.node["c"].data.aws_iam_policy_document.assume: Read complete after 0s [id=2851119427]
+module.node["d"].data.aws_partition.current: Reading...
+module.node["b"].data.aws_partition.current: Reading...
+module.node["d"].data.aws_partition.current: Read complete after 0s [id=aws]
+module.node["b"].data.aws_partition.current: Read complete after 0s [id=aws]
+module.node["a"].data.aws_iam_policy_document.assume: Reading...
+module.node["a"].data.aws_partition.current: Reading...
+module.node["a"].data.aws_partition.current: Read complete after 0s [id=aws]
+module.node["a"].data.aws_iam_policy_document.assume: Read complete after 0s [id=2851119427]
+
+OpenTofu used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  + create
+ <= read (data resources)
+
+OpenTofu will perform the following actions:
+
+  # module.budget.aws_budgets_budget.this will be created
+  + resource "aws_budgets_budget" "this" {
+      + account_id        = (known after apply)
+      + arn               = (known after apply)
+      + budget_type       = "COST"
+      + id                = (known after apply)
+      + limit_amount      = "25.00"
+      + limit_unit        = "USD"
+      + name              = "medweave-g3-1216"
+      + name_prefix       = (known after apply)
+      + tags_all          = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + time_period_end   = "2087-06-15_00:00"
+      + time_period_start = (known after apply)
+      + time_unit         = "MONTHLY"
+
+      + cost_filter (known after apply)
+
+      + cost_types (known after apply)
+
+      + notification {
+          # At least one attribute in this block is (or was) sensitive,
+          # so its contents will not be displayed.
+        }
+      + notification {
+          # At least one attribute in this block is (or was) sensitive,
+          # so its contents will not be displayed.
+        }
+      + notification {
+          # At least one attribute in this block is (or was) sensitive,
+          # so its contents will not be displayed.
+        }
+    }
+
+  # module.node["a"].data.aws_iam_policy_document.site[0] will be read during apply
+  # (config refers to values not yet known)
+ <= data "aws_iam_policy_document" "site" {
+      + id            = (known after apply)
+      + json          = (known after apply)
+      + minified_json = (known after apply)
+
+      + statement {
+          + actions   = [
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + (known after apply),
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateBucket"
+        }
+      + statement {
+          + actions   = [
+              + "kms:Decrypt",
+              + "kms:Encrypt",
+              + "kms:GenerateDataKey",
+            ]
+          + resources = [
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateKey"
+        }
+      + statement {
+          + actions   = [
+              + "s3:DeleteObject",
+              + "s3:GetBucketLocation",
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*",
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*/*",
+            ]
+          + sid       = "RunSharedArtifacts"
+        }
+    }
+
+  # module.node["a"].aws_iam_instance_profile.this will be created
+  + resource "aws_iam_instance_profile" "this" {
+      + arn         = (known after apply)
+      + create_date = (known after apply)
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-1-node"
+      + name_prefix = (known after apply)
+      + path        = "/"
+      + role        = "mw-g3-1216-inst-1-node"
+      + tags_all    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id   = (known after apply)
+    }
+
+  # module.node["a"].aws_iam_role.this will be created
+  + resource "aws_iam_role" "this" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = "ec2.amazonaws.com"
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = "mw-g3-1216-inst-1-node"
+      + name_prefix           = (known after apply)
+      + path                  = "/"
+      + tags_all              = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # module.node["a"].aws_iam_role_policy.site[0] will be created
+  + resource "aws_iam_role_policy" "site" {
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-1-site"
+      + name_prefix = (known after apply)
+      + policy      = (known after apply)
+      + role        = (known after apply)
+    }
+
+  # module.node["a"].aws_iam_role_policy_attachment.ssm will be created
+  + resource "aws_iam_role_policy_attachment" "ssm" {
+      + id         = (known after apply)
+      + policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      + role       = "mw-g3-1216-inst-1-node"
+    }
+
+  # module.node["a"].aws_instance.this will be created
+  + resource "aws_instance" "this" {
+      + ami                                  = "ami-07a348a62693d5f3f"
+      + arn                                  = (known after apply)
+      + associate_public_ip_address          = (known after apply)
+      + availability_zone                    = (known after apply)
+      + disable_api_stop                     = (known after apply)
+      + disable_api_termination              = (known after apply)
+      + ebs_optimized                        = (known after apply)
+      + enable_primary_ipv6                  = (known after apply)
+      + force_destroy                        = false
+      + get_password_data                    = false
+      + host_id                              = (known after apply)
+      + host_resource_group_arn              = (known after apply)
+      + iam_instance_profile                 = "mw-g3-1216-inst-1-node"
+      + id                                   = (known after apply)
+      + instance_initiated_shutdown_behavior = "terminate"
+      + instance_lifecycle                   = (known after apply)
+      + instance_state                       = (known after apply)
+      + instance_type                        = "c7i.xlarge"
+      + ipv6_address_count                   = (known after apply)
+      + ipv6_addresses                       = (known after apply)
+      + key_name                             = (known after apply)
+      + monitoring                           = (known after apply)
+      + outpost_arn                          = (known after apply)
+      + password_data                        = (known after apply)
+      + placement_group                      = (known after apply)
+      + placement_group_id                   = (known after apply)
+      + placement_partition_number           = (known after apply)
+      + primary_network_interface_id         = (known after apply)
+      + private_dns                          = (known after apply)
+      + private_ip                           = (known after apply)
+      + public_dns                           = (known after apply)
+      + public_ip                            = (known after apply)
+      + region                               = "ap-south-1"
+      + secondary_private_ips                = (known after apply)
+      + security_groups                      = (known after apply)
+      + source_dest_check                    = true
+      + spot_instance_request_id             = (known after apply)
+      + subnet_id                            = (known after apply)
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-1-hospital"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-1-hospital"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + tenancy                              = (known after apply)
+      + user_data                            = (known after apply)
+      + user_data_base64                     = (known after apply)
+      + user_data_replace_on_change          = false
+      + vpc_security_group_ids               = (known after apply)
+
+      + capacity_reservation_specification (known after apply)
+
+      + cpu_options (known after apply)
+
+      + ebs_block_device (known after apply)
+
+      + enclave_options (known after apply)
+
+      + ephemeral_block_device (known after apply)
+
+      + instance_market_options (known after apply)
+
+      + maintenance_options (known after apply)
+
+      + metadata_options {
+          + http_endpoint               = "enabled"
+          + http_protocol_ipv6          = "disabled"
+          + http_put_response_hop_limit = (known after apply)
+          + http_tokens                 = "required"
+          + instance_metadata_tags      = (known after apply)
+        }
+
+      + network_interface (known after apply)
+
+      + primary_network_interface (known after apply)
+
+      + private_dns_name_options (known after apply)
+
+      + root_block_device {
+          + delete_on_termination = true
+          + device_name           = (known after apply)
+          + encrypted             = true
+          + iops                  = (known after apply)
+          + kms_key_id            = (known after apply)
+          + tags_all              = (known after apply)
+          + throughput            = (known after apply)
+          + volume_id             = (known after apply)
+          + volume_size           = 30
+          + volume_type           = "gp3"
+        }
+
+      + secondary_network_interface (known after apply)
+    }
+
+  # module.node["a"].aws_kms_key.private[0] will be created
+  + resource "aws_kms_key" "private" {
+      + arn                                = (known after apply)
+      + bypass_policy_lockout_safety_check = false
+      + customer_master_key_spec           = "SYMMETRIC_DEFAULT"
+      + deletion_window_in_days            = 7
+      + description                        = "mw-g3-1216-inst-1 private state"
+      + enable_key_rotation                = true
+      + id                                 = (known after apply)
+      + is_enabled                         = true
+      + key_id                             = (known after apply)
+      + key_usage                          = "ENCRYPT_DECRYPT"
+      + multi_region                       = (known after apply)
+      + policy                             = (known after apply)
+      + region                             = "ap-south-1"
+      + rotation_period_in_days            = (known after apply)
+      + tags_all                           = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.node["a"].aws_s3_bucket.private[0] will be created
+  + resource "aws_s3_bucket" "private" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-1-pv-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-south-1"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["a"].aws_s3_bucket.shared[0] will be created
+  + resource "aws_s3_bucket" "shared" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-1-sh-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-south-1"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["a"].aws_s3_bucket_public_access_block.private[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "private" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-south-1"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["a"].aws_s3_bucket_public_access_block.shared[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "shared" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-south-1"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["a"].aws_s3_bucket_server_side_encryption_configuration.private[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "private" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-south-1"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = true
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "aws:kms"
+            }
+        }
+    }
+
+  # module.node["a"].aws_s3_bucket_server_side_encryption_configuration.shared[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "shared" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-south-1"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = (known after apply)
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "AES256"
+            }
+        }
+    }
+
+  # module.node["b"].data.aws_iam_policy_document.site[0] will be read during apply
+  # (config refers to values not yet known)
+ <= data "aws_iam_policy_document" "site" {
+      + id            = (known after apply)
+      + json          = (known after apply)
+      + minified_json = (known after apply)
+
+      + statement {
+          + actions   = [
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + (known after apply),
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateBucket"
+        }
+      + statement {
+          + actions   = [
+              + "kms:Decrypt",
+              + "kms:Encrypt",
+              + "kms:GenerateDataKey",
+            ]
+          + resources = [
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateKey"
+        }
+      + statement {
+          + actions   = [
+              + "s3:DeleteObject",
+              + "s3:GetBucketLocation",
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*",
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*/*",
+            ]
+          + sid       = "RunSharedArtifacts"
+        }
+    }
+
+  # module.node["b"].aws_iam_instance_profile.this will be created
+  + resource "aws_iam_instance_profile" "this" {
+      + arn         = (known after apply)
+      + create_date = (known after apply)
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-2-node"
+      + name_prefix = (known after apply)
+      + path        = "/"
+      + role        = "mw-g3-1216-inst-2-node"
+      + tags_all    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id   = (known after apply)
+    }
+
+  # module.node["b"].aws_iam_role.this will be created
+  + resource "aws_iam_role" "this" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = "ec2.amazonaws.com"
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = "mw-g3-1216-inst-2-node"
+      + name_prefix           = (known after apply)
+      + path                  = "/"
+      + tags_all              = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # module.node["b"].aws_iam_role_policy.site[0] will be created
+  + resource "aws_iam_role_policy" "site" {
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-2-site"
+      + name_prefix = (known after apply)
+      + policy      = (known after apply)
+      + role        = (known after apply)
+    }
+
+  # module.node["b"].aws_iam_role_policy_attachment.ssm will be created
+  + resource "aws_iam_role_policy_attachment" "ssm" {
+      + id         = (known after apply)
+      + policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      + role       = "mw-g3-1216-inst-2-node"
+    }
+
+  # module.node["b"].aws_instance.this will be created
+  + resource "aws_instance" "this" {
+      + ami                                  = "ami-0a62fb279d5f0d05e"
+      + arn                                  = (known after apply)
+      + associate_public_ip_address          = (known after apply)
+      + availability_zone                    = (known after apply)
+      + disable_api_stop                     = (known after apply)
+      + disable_api_termination              = (known after apply)
+      + ebs_optimized                        = (known after apply)
+      + enable_primary_ipv6                  = (known after apply)
+      + force_destroy                        = false
+      + get_password_data                    = false
+      + host_id                              = (known after apply)
+      + host_resource_group_arn              = (known after apply)
+      + iam_instance_profile                 = "mw-g3-1216-inst-2-node"
+      + id                                   = (known after apply)
+      + instance_initiated_shutdown_behavior = "terminate"
+      + instance_lifecycle                   = (known after apply)
+      + instance_state                       = (known after apply)
+      + instance_type                        = "c7i.xlarge"
+      + ipv6_address_count                   = (known after apply)
+      + ipv6_addresses                       = (known after apply)
+      + key_name                             = (known after apply)
+      + monitoring                           = (known after apply)
+      + outpost_arn                          = (known after apply)
+      + password_data                        = (known after apply)
+      + placement_group                      = (known after apply)
+      + placement_group_id                   = (known after apply)
+      + placement_partition_number           = (known after apply)
+      + primary_network_interface_id         = (known after apply)
+      + private_dns                          = (known after apply)
+      + private_ip                           = (known after apply)
+      + public_dns                           = (known after apply)
+      + public_ip                            = (known after apply)
+      + region                               = "ap-southeast-1"
+      + secondary_private_ips                = (known after apply)
+      + security_groups                      = (known after apply)
+      + source_dest_check                    = true
+      + spot_instance_request_id             = (known after apply)
+      + subnet_id                            = (known after apply)
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-2-hospital"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-2-hospital"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + tenancy                              = (known after apply)
+      + user_data                            = (known after apply)
+      + user_data_base64                     = (known after apply)
+      + user_data_replace_on_change          = false
+      + vpc_security_group_ids               = (known after apply)
+
+      + capacity_reservation_specification (known after apply)
+
+      + cpu_options (known after apply)
+
+      + ebs_block_device (known after apply)
+
+      + enclave_options (known after apply)
+
+      + ephemeral_block_device (known after apply)
+
+      + instance_market_options (known after apply)
+
+      + maintenance_options (known after apply)
+
+      + metadata_options {
+          + http_endpoint               = "enabled"
+          + http_protocol_ipv6          = "disabled"
+          + http_put_response_hop_limit = (known after apply)
+          + http_tokens                 = "required"
+          + instance_metadata_tags      = (known after apply)
+        }
+
+      + network_interface (known after apply)
+
+      + primary_network_interface (known after apply)
+
+      + private_dns_name_options (known after apply)
+
+      + root_block_device {
+          + delete_on_termination = true
+          + device_name           = (known after apply)
+          + encrypted             = true
+          + iops                  = (known after apply)
+          + kms_key_id            = (known after apply)
+          + tags_all              = (known after apply)
+          + throughput            = (known after apply)
+          + volume_id             = (known after apply)
+          + volume_size           = 30
+          + volume_type           = "gp3"
+        }
+
+      + secondary_network_interface (known after apply)
+    }
+
+  # module.node["b"].aws_kms_key.private[0] will be created
+  + resource "aws_kms_key" "private" {
+      + arn                                = (known after apply)
+      + bypass_policy_lockout_safety_check = false
+      + customer_master_key_spec           = "SYMMETRIC_DEFAULT"
+      + deletion_window_in_days            = 7
+      + description                        = "mw-g3-1216-inst-2 private state"
+      + enable_key_rotation                = true
+      + id                                 = (known after apply)
+      + is_enabled                         = true
+      + key_id                             = (known after apply)
+      + key_usage                          = "ENCRYPT_DECRYPT"
+      + multi_region                       = (known after apply)
+      + policy                             = (known after apply)
+      + region                             = "ap-southeast-1"
+      + rotation_period_in_days            = (known after apply)
+      + tags_all                           = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.node["b"].aws_s3_bucket.private[0] will be created
+  + resource "aws_s3_bucket" "private" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-2-pv-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-southeast-1"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["b"].aws_s3_bucket.shared[0] will be created
+  + resource "aws_s3_bucket" "shared" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-2-sh-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-southeast-1"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["b"].aws_s3_bucket_public_access_block.private[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "private" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-southeast-1"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["b"].aws_s3_bucket_public_access_block.shared[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "shared" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-southeast-1"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["b"].aws_s3_bucket_server_side_encryption_configuration.private[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "private" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-southeast-1"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = true
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "aws:kms"
+            }
+        }
+    }
+
+  # module.node["b"].aws_s3_bucket_server_side_encryption_configuration.shared[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "shared" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-southeast-1"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = (known after apply)
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "AES256"
+            }
+        }
+    }
+
+  # module.node["c"].data.aws_iam_policy_document.site[0] will be read during apply
+  # (config refers to values not yet known)
+ <= data "aws_iam_policy_document" "site" {
+      + id            = (known after apply)
+      + json          = (known after apply)
+      + minified_json = (known after apply)
+
+      + statement {
+          + actions   = [
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + (known after apply),
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateBucket"
+        }
+      + statement {
+          + actions   = [
+              + "kms:Decrypt",
+              + "kms:Encrypt",
+              + "kms:GenerateDataKey",
+            ]
+          + resources = [
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateKey"
+        }
+      + statement {
+          + actions   = [
+              + "s3:DeleteObject",
+              + "s3:GetBucketLocation",
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*",
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*/*",
+            ]
+          + sid       = "RunSharedArtifacts"
+        }
+    }
+
+  # module.node["c"].aws_iam_instance_profile.this will be created
+  + resource "aws_iam_instance_profile" "this" {
+      + arn         = (known after apply)
+      + create_date = (known after apply)
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-3-node"
+      + name_prefix = (known after apply)
+      + path        = "/"
+      + role        = "mw-g3-1216-inst-3-node"
+      + tags_all    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id   = (known after apply)
+    }
+
+  # module.node["c"].aws_iam_role.this will be created
+  + resource "aws_iam_role" "this" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = "ec2.amazonaws.com"
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = "mw-g3-1216-inst-3-node"
+      + name_prefix           = (known after apply)
+      + path                  = "/"
+      + tags_all              = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # module.node["c"].aws_iam_role_policy.site[0] will be created
+  + resource "aws_iam_role_policy" "site" {
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-3-site"
+      + name_prefix = (known after apply)
+      + policy      = (known after apply)
+      + role        = (known after apply)
+    }
+
+  # module.node["c"].aws_iam_role_policy_attachment.ssm will be created
+  + resource "aws_iam_role_policy_attachment" "ssm" {
+      + id         = (known after apply)
+      + policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      + role       = "mw-g3-1216-inst-3-node"
+    }
+
+  # module.node["c"].aws_instance.this will be created
+  + resource "aws_instance" "this" {
+      + ami                                  = "ami-007f48aa12f9dbe17"
+      + arn                                  = (known after apply)
+      + associate_public_ip_address          = (known after apply)
+      + availability_zone                    = (known after apply)
+      + disable_api_stop                     = (known after apply)
+      + disable_api_termination              = (known after apply)
+      + ebs_optimized                        = (known after apply)
+      + enable_primary_ipv6                  = (known after apply)
+      + force_destroy                        = false
+      + get_password_data                    = false
+      + host_id                              = (known after apply)
+      + host_resource_group_arn              = (known after apply)
+      + iam_instance_profile                 = "mw-g3-1216-inst-3-node"
+      + id                                   = (known after apply)
+      + instance_initiated_shutdown_behavior = "terminate"
+      + instance_lifecycle                   = (known after apply)
+      + instance_state                       = (known after apply)
+      + instance_type                        = "c7i.xlarge"
+      + ipv6_address_count                   = (known after apply)
+      + ipv6_addresses                       = (known after apply)
+      + key_name                             = (known after apply)
+      + monitoring                           = (known after apply)
+      + outpost_arn                          = (known after apply)
+      + password_data                        = (known after apply)
+      + placement_group                      = (known after apply)
+      + placement_group_id                   = (known after apply)
+      + placement_partition_number           = (known after apply)
+      + primary_network_interface_id         = (known after apply)
+      + private_dns                          = (known after apply)
+      + private_ip                           = (known after apply)
+      + public_dns                           = (known after apply)
+      + public_ip                            = (known after apply)
+      + region                               = "ap-northeast-1"
+      + secondary_private_ips                = (known after apply)
+      + security_groups                      = (known after apply)
+      + source_dest_check                    = true
+      + spot_instance_request_id             = (known after apply)
+      + subnet_id                            = (known after apply)
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-3-hospital"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-3-hospital"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + tenancy                              = (known after apply)
+      + user_data                            = (known after apply)
+      + user_data_base64                     = (known after apply)
+      + user_data_replace_on_change          = false
+      + vpc_security_group_ids               = (known after apply)
+
+      + capacity_reservation_specification (known after apply)
+
+      + cpu_options (known after apply)
+
+      + ebs_block_device (known after apply)
+
+      + enclave_options (known after apply)
+
+      + ephemeral_block_device (known after apply)
+
+      + instance_market_options (known after apply)
+
+      + maintenance_options (known after apply)
+
+      + metadata_options {
+          + http_endpoint               = "enabled"
+          + http_protocol_ipv6          = "disabled"
+          + http_put_response_hop_limit = (known after apply)
+          + http_tokens                 = "required"
+          + instance_metadata_tags      = (known after apply)
+        }
+
+      + network_interface (known after apply)
+
+      + primary_network_interface (known after apply)
+
+      + private_dns_name_options (known after apply)
+
+      + root_block_device {
+          + delete_on_termination = true
+          + device_name           = (known after apply)
+          + encrypted             = true
+          + iops                  = (known after apply)
+          + kms_key_id            = (known after apply)
+          + tags_all              = (known after apply)
+          + throughput            = (known after apply)
+          + volume_id             = (known after apply)
+          + volume_size           = 30
+          + volume_type           = "gp3"
+        }
+
+      + secondary_network_interface (known after apply)
+    }
+
+  # module.node["c"].aws_kms_key.private[0] will be created
+  + resource "aws_kms_key" "private" {
+      + arn                                = (known after apply)
+      + bypass_policy_lockout_safety_check = false
+      + customer_master_key_spec           = "SYMMETRIC_DEFAULT"
+      + deletion_window_in_days            = 7
+      + description                        = "mw-g3-1216-inst-3 private state"
+      + enable_key_rotation                = true
+      + id                                 = (known after apply)
+      + is_enabled                         = true
+      + key_id                             = (known after apply)
+      + key_usage                          = "ENCRYPT_DECRYPT"
+      + multi_region                       = (known after apply)
+      + policy                             = (known after apply)
+      + region                             = "ap-northeast-1"
+      + rotation_period_in_days            = (known after apply)
+      + tags_all                           = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.node["c"].aws_s3_bucket.private[0] will be created
+  + resource "aws_s3_bucket" "private" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-3-pv-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-northeast-1"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["c"].aws_s3_bucket.shared[0] will be created
+  + resource "aws_s3_bucket" "shared" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-3-sh-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-northeast-1"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["c"].aws_s3_bucket_public_access_block.private[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "private" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-northeast-1"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["c"].aws_s3_bucket_public_access_block.shared[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "shared" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-northeast-1"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["c"].aws_s3_bucket_server_side_encryption_configuration.private[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "private" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-northeast-1"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = true
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "aws:kms"
+            }
+        }
+    }
+
+  # module.node["c"].aws_s3_bucket_server_side_encryption_configuration.shared[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "shared" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-northeast-1"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = (known after apply)
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "AES256"
+            }
+        }
+    }
+
+  # module.node["d"].data.aws_iam_policy_document.site[0] will be read during apply
+  # (config refers to values not yet known)
+ <= data "aws_iam_policy_document" "site" {
+      + id            = (known after apply)
+      + json          = (known after apply)
+      + minified_json = (known after apply)
+
+      + statement {
+          + actions   = [
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + (known after apply),
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateBucket"
+        }
+      + statement {
+          + actions   = [
+              + "kms:Decrypt",
+              + "kms:Encrypt",
+              + "kms:GenerateDataKey",
+            ]
+          + resources = [
+              + (known after apply),
+            ]
+          + sid       = "OwnPrivateKey"
+        }
+      + statement {
+          + actions   = [
+              + "s3:DeleteObject",
+              + "s3:GetBucketLocation",
+              + "s3:GetObject",
+              + "s3:ListBucket",
+              + "s3:PutObject",
+            ]
+          + resources = [
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*",
+              + "arn:aws:s3:::mw-g3-1216-*-sh-*/*",
+            ]
+          + sid       = "RunSharedArtifacts"
+        }
+    }
+
+  # module.node["d"].aws_iam_instance_profile.this will be created
+  + resource "aws_iam_instance_profile" "this" {
+      + arn         = (known after apply)
+      + create_date = (known after apply)
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-4-node"
+      + name_prefix = (known after apply)
+      + path        = "/"
+      + role        = "mw-g3-1216-inst-4-node"
+      + tags_all    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id   = (known after apply)
+    }
+
+  # module.node["d"].aws_iam_role.this will be created
+  + resource "aws_iam_role" "this" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = "ec2.amazonaws.com"
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = "mw-g3-1216-inst-4-node"
+      + name_prefix           = (known after apply)
+      + path                  = "/"
+      + tags_all              = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # module.node["d"].aws_iam_role_policy.site[0] will be created
+  + resource "aws_iam_role_policy" "site" {
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-inst-4-site"
+      + name_prefix = (known after apply)
+      + policy      = (known after apply)
+      + role        = (known after apply)
+    }
+
+  # module.node["d"].aws_iam_role_policy_attachment.ssm will be created
+  + resource "aws_iam_role_policy_attachment" "ssm" {
+      + id         = (known after apply)
+      + policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      + role       = "mw-g3-1216-inst-4-node"
+    }
+
+  # module.node["d"].aws_instance.this will be created
+  + resource "aws_instance" "this" {
+      + ami                                  = "ami-086edc449e231b99d"
+      + arn                                  = (known after apply)
+      + associate_public_ip_address          = (known after apply)
+      + availability_zone                    = (known after apply)
+      + disable_api_stop                     = (known after apply)
+      + disable_api_termination              = (known after apply)
+      + ebs_optimized                        = (known after apply)
+      + enable_primary_ipv6                  = (known after apply)
+      + force_destroy                        = false
+      + get_password_data                    = false
+      + host_id                              = (known after apply)
+      + host_resource_group_arn              = (known after apply)
+      + iam_instance_profile                 = "mw-g3-1216-inst-4-node"
+      + id                                   = (known after apply)
+      + instance_initiated_shutdown_behavior = "terminate"
+      + instance_lifecycle                   = (known after apply)
+      + instance_state                       = (known after apply)
+      + instance_type                        = "c7i.xlarge"
+      + ipv6_address_count                   = (known after apply)
+      + ipv6_addresses                       = (known after apply)
+      + key_name                             = (known after apply)
+      + monitoring                           = (known after apply)
+      + outpost_arn                          = (known after apply)
+      + password_data                        = (known after apply)
+      + placement_group                      = (known after apply)
+      + placement_group_id                   = (known after apply)
+      + placement_partition_number           = (known after apply)
+      + primary_network_interface_id         = (known after apply)
+      + private_dns                          = (known after apply)
+      + private_ip                           = (known after apply)
+      + public_dns                           = (known after apply)
+      + public_ip                            = (known after apply)
+      + region                               = "ap-southeast-2"
+      + secondary_private_ips                = (known after apply)
+      + security_groups                      = (known after apply)
+      + source_dest_check                    = true
+      + spot_instance_request_id             = (known after apply)
+      + subnet_id                            = (known after apply)
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-4-hospital"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-4-hospital"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + tenancy                              = (known after apply)
+      + user_data                            = (known after apply)
+      + user_data_base64                     = (known after apply)
+      + user_data_replace_on_change          = false
+      + vpc_security_group_ids               = (known after apply)
+
+      + capacity_reservation_specification (known after apply)
+
+      + cpu_options (known after apply)
+
+      + ebs_block_device (known after apply)
+
+      + enclave_options (known after apply)
+
+      + ephemeral_block_device (known after apply)
+
+      + instance_market_options (known after apply)
+
+      + maintenance_options (known after apply)
+
+      + metadata_options {
+          + http_endpoint               = "enabled"
+          + http_protocol_ipv6          = "disabled"
+          + http_put_response_hop_limit = (known after apply)
+          + http_tokens                 = "required"
+          + instance_metadata_tags      = (known after apply)
+        }
+
+      + network_interface (known after apply)
+
+      + primary_network_interface (known after apply)
+
+      + private_dns_name_options (known after apply)
+
+      + root_block_device {
+          + delete_on_termination = true
+          + device_name           = (known after apply)
+          + encrypted             = true
+          + iops                  = (known after apply)
+          + kms_key_id            = (known after apply)
+          + tags_all              = (known after apply)
+          + throughput            = (known after apply)
+          + volume_id             = (known after apply)
+          + volume_size           = 30
+          + volume_type           = "gp3"
+        }
+
+      + secondary_network_interface (known after apply)
+    }
+
+  # module.node["d"].aws_kms_key.private[0] will be created
+  + resource "aws_kms_key" "private" {
+      + arn                                = (known after apply)
+      + bypass_policy_lockout_safety_check = false
+      + customer_master_key_spec           = "SYMMETRIC_DEFAULT"
+      + deletion_window_in_days            = 7
+      + description                        = "mw-g3-1216-inst-4 private state"
+      + enable_key_rotation                = true
+      + id                                 = (known after apply)
+      + is_enabled                         = true
+      + key_id                             = (known after apply)
+      + key_usage                          = "ENCRYPT_DECRYPT"
+      + multi_region                       = (known after apply)
+      + policy                             = (known after apply)
+      + region                             = "ap-southeast-2"
+      + rotation_period_in_days            = (known after apply)
+      + tags_all                           = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.node["d"].aws_s3_bucket.private[0] will be created
+  + resource "aws_s3_bucket" "private" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-4-pv-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-southeast-2"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["d"].aws_s3_bucket.shared[0] will be created
+  + resource "aws_s3_bucket" "shared" {
+      + acceleration_status         = (known after apply)
+      + acl                         = (known after apply)
+      + arn                         = (known after apply)
+      + bucket                      = (known after apply)
+      + bucket_domain_name          = (known after apply)
+      + bucket_namespace            = (known after apply)
+      + bucket_prefix               = "mw-g3-1216-inst-4-sh-"
+      + bucket_region               = (known after apply)
+      + bucket_regional_domain_name = (known after apply)
+      + force_destroy               = true
+      + hosted_zone_id              = (known after apply)
+      + id                          = (known after apply)
+      + object_lock_enabled         = (known after apply)
+      + policy                      = (known after apply)
+      + region                      = "ap-southeast-2"
+      + request_payer               = (known after apply)
+      + tags_all                    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + website_domain              = (known after apply)
+      + website_endpoint            = (known after apply)
+
+      + cors_rule (known after apply)
+
+      + grant (known after apply)
+
+      + lifecycle_rule (known after apply)
+
+      + logging (known after apply)
+
+      + object_lock_configuration (known after apply)
+
+      + replication_configuration (known after apply)
+
+      + server_side_encryption_configuration (known after apply)
+
+      + versioning (known after apply)
+
+      + website (known after apply)
+    }
+
+  # module.node["d"].aws_s3_bucket_public_access_block.private[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "private" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-southeast-2"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["d"].aws_s3_bucket_public_access_block.shared[0] will be created
+  + resource "aws_s3_bucket_public_access_block" "shared" {
+      + block_public_acls       = true
+      + block_public_policy     = true
+      + bucket                  = (known after apply)
+      + id                      = (known after apply)
+      + ignore_public_acls      = true
+      + region                  = "ap-southeast-2"
+      + restrict_public_buckets = true
+    }
+
+  # module.node["d"].aws_s3_bucket_server_side_encryption_configuration.private[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "private" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-southeast-2"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = true
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "aws:kms"
+            }
+        }
+    }
+
+  # module.node["d"].aws_s3_bucket_server_side_encryption_configuration.shared[0] will be created
+  + resource "aws_s3_bucket_server_side_encryption_configuration" "shared" {
+      + bucket = (known after apply)
+      + id     = (known after apply)
+      + region = "ap-southeast-2"
+
+      + rule {
+          + blocked_encryption_types = (known after apply)
+          + bucket_key_enabled       = (known after apply)
+
+          + apply_server_side_encryption_by_default {
+              + kms_master_key_id = (known after apply)
+              + sse_algorithm     = "AES256"
+            }
+        }
+    }
+
+  # module.node["w"].aws_iam_instance_profile.this will be created
+  + resource "aws_iam_instance_profile" "this" {
+      + arn         = (known after apply)
+      + create_date = (known after apply)
+      + id          = (known after apply)
+      + name        = "mw-g3-1216-witness-w-node"
+      + name_prefix = (known after apply)
+      + path        = "/"
+      + role        = "mw-g3-1216-witness-w-node"
+      + tags_all    = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id   = (known after apply)
+    }
+
+  # module.node["w"].aws_iam_role.this will be created
+  + resource "aws_iam_role" "this" {
+      + arn                   = (known after apply)
+      + assume_role_policy    = jsonencode(
+            {
+              + Statement = [
+                  + {
+                      + Action    = "sts:AssumeRole"
+                      + Effect    = "Allow"
+                      + Principal = {
+                          + Service = "ec2.amazonaws.com"
+                        }
+                    },
+                ]
+              + Version   = "2012-10-17"
+            }
+        )
+      + create_date           = (known after apply)
+      + force_detach_policies = false
+      + id                    = (known after apply)
+      + managed_policy_arns   = (known after apply)
+      + max_session_duration  = 3600
+      + name                  = "mw-g3-1216-witness-w-node"
+      + name_prefix           = (known after apply)
+      + path                  = "/"
+      + tags_all              = {
+          + "ManagedBy"           = "opentofu"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + unique_id             = (known after apply)
+
+      + inline_policy (known after apply)
+    }
+
+  # module.node["w"].aws_iam_role_policy_attachment.ssm will be created
+  + resource "aws_iam_role_policy_attachment" "ssm" {
+      + id         = (known after apply)
+      + policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+      + role       = "mw-g3-1216-witness-w-node"
+    }
+
+  # module.node["w"].aws_instance.this will be created
+  + resource "aws_instance" "this" {
+      + ami                                  = "ami-062548e6dc31c8244"
+      + arn                                  = (known after apply)
+      + associate_public_ip_address          = (known after apply)
+      + availability_zone                    = (known after apply)
+      + disable_api_stop                     = (known after apply)
+      + disable_api_termination              = (known after apply)
+      + ebs_optimized                        = (known after apply)
+      + enable_primary_ipv6                  = (known after apply)
+      + force_destroy                        = false
+      + get_password_data                    = false
+      + host_id                              = (known after apply)
+      + host_resource_group_arn              = (known after apply)
+      + iam_instance_profile                 = "mw-g3-1216-witness-w-node"
+      + id                                   = (known after apply)
+      + instance_initiated_shutdown_behavior = "terminate"
+      + instance_lifecycle                   = (known after apply)
+      + instance_state                       = (known after apply)
+      + instance_type                        = "t3.small"
+      + ipv6_address_count                   = (known after apply)
+      + ipv6_addresses                       = (known after apply)
+      + key_name                             = (known after apply)
+      + monitoring                           = (known after apply)
+      + outpost_arn                          = (known after apply)
+      + password_data                        = (known after apply)
+      + placement_group                      = (known after apply)
+      + placement_group_id                   = (known after apply)
+      + placement_partition_number           = (known after apply)
+      + primary_network_interface_id         = (known after apply)
+      + private_dns                          = (known after apply)
+      + private_ip                           = (known after apply)
+      + public_dns                           = (known after apply)
+      + public_ip                            = (known after apply)
+      + region                               = "ap-northeast-2"
+      + secondary_private_ips                = (known after apply)
+      + security_groups                      = (known after apply)
+      + source_dest_check                    = true
+      + spot_instance_request_id             = (known after apply)
+      + subnet_id                            = (known after apply)
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-witness-w-witness"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-witness-w-witness"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + tenancy                              = (known after apply)
+      + user_data                            = <<-EOT
+            #!/bin/bash
+            # First boot of a MedWeave witness host (witness-w). Installs the runtime only; it starts nothing. The operator
+            # runs each step through SSM (docs/distributed/aws-readiness.md), so every command is in the SSM history.
+            set -euxo pipefail
+            
+            # The deadline comes first, before anything that can fail: 240 minutes after first boot the
+            # host powers itself off, and instance_initiated_shutdown_behavior=terminate ends the instance, its disk and
+            # its public IPv4 address. It needs no operator, no credentials and no network, and a timer re-checks it every
+            # minute, across reboots.
+            if [ ! -f /etc/medweave-deadline ]; then
+              echo $(( $(date +%s) + 240 * 60 )) > /etc/medweave-deadline
+            fi
+            cat > /usr/local/sbin/medweave-deadline <<'CHECK'
+            #!/bin/sh
+            [ "$(date +%s)" -ge "$(cat /etc/medweave-deadline)" ] && exec /usr/bin/systemctl poweroff
+            exit 0
+            CHECK
+            chmod 0755 /usr/local/sbin/medweave-deadline
+            cat > /etc/systemd/system/medweave-deadline.service <<'UNIT'
+            [Unit]
+            Description=MedWeave run deadline
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/local/sbin/medweave-deadline
+            UNIT
+            cat > /etc/systemd/system/medweave-deadline.timer <<'UNIT'
+            [Unit]
+            Description=MedWeave run deadline, checked every minute
+            [Timer]
+            OnBootSec=1min
+            OnUnitActiveSec=1min
+            [Install]
+            WantedBy=timers.target
+            UNIT
+            systemctl daemon-reload
+            systemctl enable --now medweave-deadline.timer
+            
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -q
+            apt-get install -y -q python3-venv python3-pip unzip jq iputils-ping
+            snap install aws-cli --classic
+            install -d -m 0750 /opt/medweave
+            echo "medweave witness witness-w bootstrap done" > /opt/medweave/bootstrap.done
+        EOT
+      + user_data_base64                     = (known after apply)
+      + user_data_replace_on_change          = false
+      + vpc_security_group_ids               = (known after apply)
+
+      + capacity_reservation_specification (known after apply)
+
+      + cpu_options (known after apply)
+
+      + ebs_block_device (known after apply)
+
+      + enclave_options (known after apply)
+
+      + ephemeral_block_device (known after apply)
+
+      + instance_market_options (known after apply)
+
+      + maintenance_options (known after apply)
+
+      + metadata_options {
+          + http_endpoint               = "enabled"
+          + http_protocol_ipv6          = "disabled"
+          + http_put_response_hop_limit = (known after apply)
+          + http_tokens                 = "required"
+          + instance_metadata_tags      = (known after apply)
+        }
+
+      + network_interface (known after apply)
+
+      + primary_network_interface (known after apply)
+
+      + private_dns_name_options (known after apply)
+
+      + root_block_device {
+          + delete_on_termination = true
+          + device_name           = (known after apply)
+          + encrypted             = true
+          + iops                  = (known after apply)
+          + kms_key_id            = (known after apply)
+          + tags_all              = (known after apply)
+          + throughput            = (known after apply)
+          + volume_id             = (known after apply)
+          + volume_size           = 30
+          + volume_type           = "gp3"
+        }
+
+      + secondary_network_interface (known after apply)
+    }
+
+  # module.peering["a-b"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.10.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-b"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.20.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-south-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-b"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-southeast-1"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-south-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-a-b"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-b"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["a-b"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-southeast-1"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-a-b"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-b"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["a-c"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.10.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-c"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.30.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-south-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-c"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-northeast-1"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-south-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-a-c"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-c"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["a-c"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-northeast-1"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-a-c"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-c"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["a-d"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.10.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-d"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.40.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-south-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-d"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-southeast-2"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-south-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-a-d"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-d"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["a-d"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-southeast-2"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-a-d"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-d"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["a-w"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.10.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-w"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.50.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-south-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["a-w"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-northeast-2"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-south-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-a-w"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["a-w"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-northeast-2"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-a-w"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-a-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["b-c"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.20.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["b-c"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.30.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["b-c"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-northeast-1"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-southeast-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-b-c"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-b-c"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["b-c"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-northeast-1"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-b-c"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-b-c"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["b-d"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.20.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["b-d"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.40.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["b-d"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-southeast-2"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-southeast-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-b-d"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-b-d"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["b-d"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-southeast-2"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-b-d"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-b-d"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["b-w"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.20.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["b-w"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.50.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["b-w"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-northeast-2"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-southeast-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-b-w"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-b-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["b-w"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-northeast-2"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-b-w"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-b-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["c-d"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.30.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["c-d"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.40.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["c-d"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-southeast-2"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-northeast-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-c-d"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-c-d"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["c-d"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-southeast-2"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-c-d"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-c-d"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["c-w"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.30.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["c-w"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.50.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-1"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["c-w"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-northeast-2"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-northeast-1"
+      + tags          = {
+          + "Name" = "mw-g3-1216-c-w"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-c-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["c-w"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-northeast-2"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-c-w"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-c-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["d-w"].aws_route.accepter will be created
+  + resource "aws_route" "accepter" {
+      + destination_cidr_block    = "10.40.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-northeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["d-w"].aws_route.requester will be created
+  + resource "aws_route" "requester" {
+      + destination_cidr_block    = "10.50.0.0/16"
+      + id                        = (known after apply)
+      + igw_firewall              = (known after apply)
+      + instance_id               = (known after apply)
+      + instance_owner_id         = (known after apply)
+      + network_interface_id      = (known after apply)
+      + origin                    = (known after apply)
+      + region                    = "ap-southeast-2"
+      + route_table_id            = (known after apply)
+      + state                     = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+    }
+
+  # module.peering["d-w"].aws_vpc_peering_connection.this will be created
+  + resource "aws_vpc_peering_connection" "this" {
+      + accept_status = (known after apply)
+      + auto_accept   = false
+      + id            = (known after apply)
+      + peer_owner_id = (known after apply)
+      + peer_region   = "ap-northeast-2"
+      + peer_vpc_id   = (known after apply)
+      + region        = "ap-southeast-2"
+      + tags          = {
+          + "Name" = "mw-g3-1216-d-w"
+        }
+      + tags_all      = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-d-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id        = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.peering["d-w"].aws_vpc_peering_connection_accepter.this will be created
+  + resource "aws_vpc_peering_connection_accepter" "this" {
+      + accept_status             = (known after apply)
+      + auto_accept               = true
+      + id                        = (known after apply)
+      + peer_owner_id             = (known after apply)
+      + peer_region               = (known after apply)
+      + peer_vpc_id               = (known after apply)
+      + region                    = "ap-northeast-2"
+      + tags                      = {
+          + "Name" = "mw-g3-1216-d-w"
+        }
+      + tags_all                  = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-d-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                    = (known after apply)
+      + vpc_peering_connection_id = (known after apply)
+
+      + accepter (known after apply)
+
+      + requester (known after apply)
+    }
+
+  # module.region["a"].aws_internet_gateway.this will be created
+  + resource "aws_internet_gateway" "this" {
+      + arn      = (known after apply)
+      + id       = (known after apply)
+      + owner_id = (known after apply)
+      + region   = "ap-south-1"
+      + tags     = {
+          + "Name" = "mw-g3-1216-inst-1"
+        }
+      + tags_all = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-1"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id   = (known after apply)
+    }
+
+  # module.region["a"].aws_route.egress will be created
+  + resource "aws_route" "egress" {
+      + destination_cidr_block = "0.0.0.0/0"
+      + gateway_id             = (known after apply)
+      + id                     = (known after apply)
+      + igw_firewall           = (known after apply)
+      + instance_id            = (known after apply)
+      + instance_owner_id      = (known after apply)
+      + network_interface_id   = (known after apply)
+      + origin                 = (known after apply)
+      + region                 = "ap-south-1"
+      + route_table_id         = (known after apply)
+      + state                  = (known after apply)
+    }
+
+  # module.region["a"].aws_route_table.this will be created
+  + resource "aws_route_table" "this" {
+      + arn              = (known after apply)
+      + id               = (known after apply)
+      + owner_id         = (known after apply)
+      + propagating_vgws = (known after apply)
+      + region           = "ap-south-1"
+      + route            = (known after apply)
+      + tags             = {
+          + "Name" = "mw-g3-1216-inst-1"
+        }
+      + tags_all         = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-1"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id           = (known after apply)
+    }
+
+  # module.region["a"].aws_route_table_association.this will be created
+  + resource "aws_route_table_association" "this" {
+      + id             = (known after apply)
+      + region         = "ap-south-1"
+      + route_table_id = (known after apply)
+      + subnet_id      = (known after apply)
+    }
+
+  # module.region["a"].aws_security_group.this will be created
+  + resource "aws_security_group" "this" {
+      + arn                    = (known after apply)
+      + description            = "MedWeave hospital: peers only, no internet ingress"
+      + egress                 = [
+          + {
+              + cidr_blocks      = [
+                  + "0.0.0.0/0",
+                ]
+              + description      = "SSM, package mirrors, regional S3, peers"
+              + from_port        = 0
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "-1"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+        ]
+      + id                     = (known after apply)
+      + ingress                = [
+          + {
+              + cidr_blocks      = [
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "ICMP echo for the RTT matrix (P5)"
+              + from_port        = 8
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "icmp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "etcd peer (mTLS), from the other voters"
+              + from_port        = 2380
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 2380
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "site agent (mTLS), from hospitals"
+              + from_port        = 7400
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7400
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "split-step (mTLS), from hospitals"
+              + from_port        = 7443
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7443
+            },
+        ]
+      + name                   = "mw-g3-1216-inst-1-hospital"
+      + name_prefix            = (known after apply)
+      + owner_id               = (known after apply)
+      + region                 = "ap-south-1"
+      + revoke_rules_on_delete = false
+      + tags                   = {
+          + "Name" = "mw-g3-1216-inst-1"
+        }
+      + tags_all               = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-1"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                 = (known after apply)
+    }
+
+  # module.region["a"].aws_subnet.this will be created
+  + resource "aws_subnet" "this" {
+      + arn                                            = (known after apply)
+      + assign_ipv6_address_on_creation                = false
+      + availability_zone                              = (known after apply)
+      + availability_zone_id                           = "aps1-az1"
+      + cidr_block                                     = "10.10.1.0/24"
+      + enable_dns64                                   = false
+      + enable_resource_name_dns_a_record_on_launch    = false
+      + enable_resource_name_dns_aaaa_record_on_launch = false
+      + id                                             = (known after apply)
+      + ipv6_cidr_block                                = (known after apply)
+      + ipv6_cidr_block_association_id                 = (known after apply)
+      + ipv6_native                                    = false
+      + map_public_ip_on_launch                        = true
+      + network_firewall_connectivity_type             = (known after apply)
+      + owner_id                                       = (known after apply)
+      + private_dns_hostname_type_on_launch            = (known after apply)
+      + region                                         = "ap-south-1"
+      + tags                                           = {
+          + "Name" = "mw-g3-1216-inst-1"
+        }
+      + tags_all                                       = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-1"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                                         = (known after apply)
+    }
+
+  # module.region["a"].aws_vpc.this will be created
+  + resource "aws_vpc" "this" {
+      + arn                                  = (known after apply)
+      + cidr_block                           = "10.10.0.0/16"
+      + default_network_acl_id               = (known after apply)
+      + default_route_table_id               = (known after apply)
+      + default_security_group_id            = (known after apply)
+      + dhcp_options_id                      = (known after apply)
+      + enable_dns_hostnames                 = true
+      + enable_dns_support                   = true
+      + enable_network_address_usage_metrics = (known after apply)
+      + id                                   = (known after apply)
+      + instance_tenancy                     = "default"
+      + ipv6_association_id                  = (known after apply)
+      + ipv6_cidr_block                      = (known after apply)
+      + ipv6_cidr_block_network_border_group = (known after apply)
+      + main_route_table_id                  = (known after apply)
+      + network_firewall_association         = (known after apply)
+      + owner_id                             = (known after apply)
+      + region                               = "ap-south-1"
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-1"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-1"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.region["b"].aws_internet_gateway.this will be created
+  + resource "aws_internet_gateway" "this" {
+      + arn      = (known after apply)
+      + id       = (known after apply)
+      + owner_id = (known after apply)
+      + region   = "ap-southeast-1"
+      + tags     = {
+          + "Name" = "mw-g3-1216-inst-2"
+        }
+      + tags_all = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-2"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id   = (known after apply)
+    }
+
+  # module.region["b"].aws_route.egress will be created
+  + resource "aws_route" "egress" {
+      + destination_cidr_block = "0.0.0.0/0"
+      + gateway_id             = (known after apply)
+      + id                     = (known after apply)
+      + igw_firewall           = (known after apply)
+      + instance_id            = (known after apply)
+      + instance_owner_id      = (known after apply)
+      + network_interface_id   = (known after apply)
+      + origin                 = (known after apply)
+      + region                 = "ap-southeast-1"
+      + route_table_id         = (known after apply)
+      + state                  = (known after apply)
+    }
+
+  # module.region["b"].aws_route_table.this will be created
+  + resource "aws_route_table" "this" {
+      + arn              = (known after apply)
+      + id               = (known after apply)
+      + owner_id         = (known after apply)
+      + propagating_vgws = (known after apply)
+      + region           = "ap-southeast-1"
+      + route            = (known after apply)
+      + tags             = {
+          + "Name" = "mw-g3-1216-inst-2"
+        }
+      + tags_all         = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-2"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id           = (known after apply)
+    }
+
+  # module.region["b"].aws_route_table_association.this will be created
+  + resource "aws_route_table_association" "this" {
+      + id             = (known after apply)
+      + region         = "ap-southeast-1"
+      + route_table_id = (known after apply)
+      + subnet_id      = (known after apply)
+    }
+
+  # module.region["b"].aws_security_group.this will be created
+  + resource "aws_security_group" "this" {
+      + arn                    = (known after apply)
+      + description            = "MedWeave hospital: peers only, no internet ingress"
+      + egress                 = [
+          + {
+              + cidr_blocks      = [
+                  + "0.0.0.0/0",
+                ]
+              + description      = "SSM, package mirrors, regional S3, peers"
+              + from_port        = 0
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "-1"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+        ]
+      + id                     = (known after apply)
+      + ingress                = [
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "ICMP echo for the RTT matrix (P5)"
+              + from_port        = 8
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "icmp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "etcd peer (mTLS), from the other voters"
+              + from_port        = 2380
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 2380
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "site agent (mTLS), from hospitals"
+              + from_port        = 7400
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7400
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "split-step (mTLS), from hospitals"
+              + from_port        = 7443
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7443
+            },
+        ]
+      + name                   = "mw-g3-1216-inst-2-hospital"
+      + name_prefix            = (known after apply)
+      + owner_id               = (known after apply)
+      + region                 = "ap-southeast-1"
+      + revoke_rules_on_delete = false
+      + tags                   = {
+          + "Name" = "mw-g3-1216-inst-2"
+        }
+      + tags_all               = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-2"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                 = (known after apply)
+    }
+
+  # module.region["b"].aws_subnet.this will be created
+  + resource "aws_subnet" "this" {
+      + arn                                            = (known after apply)
+      + assign_ipv6_address_on_creation                = false
+      + availability_zone                              = (known after apply)
+      + availability_zone_id                           = "apse1-az1"
+      + cidr_block                                     = "10.20.1.0/24"
+      + enable_dns64                                   = false
+      + enable_resource_name_dns_a_record_on_launch    = false
+      + enable_resource_name_dns_aaaa_record_on_launch = false
+      + id                                             = (known after apply)
+      + ipv6_cidr_block                                = (known after apply)
+      + ipv6_cidr_block_association_id                 = (known after apply)
+      + ipv6_native                                    = false
+      + map_public_ip_on_launch                        = true
+      + network_firewall_connectivity_type             = (known after apply)
+      + owner_id                                       = (known after apply)
+      + private_dns_hostname_type_on_launch            = (known after apply)
+      + region                                         = "ap-southeast-1"
+      + tags                                           = {
+          + "Name" = "mw-g3-1216-inst-2"
+        }
+      + tags_all                                       = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-2"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                                         = (known after apply)
+    }
+
+  # module.region["b"].aws_vpc.this will be created
+  + resource "aws_vpc" "this" {
+      + arn                                  = (known after apply)
+      + cidr_block                           = "10.20.0.0/16"
+      + default_network_acl_id               = (known after apply)
+      + default_route_table_id               = (known after apply)
+      + default_security_group_id            = (known after apply)
+      + dhcp_options_id                      = (known after apply)
+      + enable_dns_hostnames                 = true
+      + enable_dns_support                   = true
+      + enable_network_address_usage_metrics = (known after apply)
+      + id                                   = (known after apply)
+      + instance_tenancy                     = "default"
+      + ipv6_association_id                  = (known after apply)
+      + ipv6_cidr_block                      = (known after apply)
+      + ipv6_cidr_block_network_border_group = (known after apply)
+      + main_route_table_id                  = (known after apply)
+      + network_firewall_association         = (known after apply)
+      + owner_id                             = (known after apply)
+      + region                               = "ap-southeast-1"
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-2"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-2"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.region["c"].aws_internet_gateway.this will be created
+  + resource "aws_internet_gateway" "this" {
+      + arn      = (known after apply)
+      + id       = (known after apply)
+      + owner_id = (known after apply)
+      + region   = "ap-northeast-1"
+      + tags     = {
+          + "Name" = "mw-g3-1216-inst-3"
+        }
+      + tags_all = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-3"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id   = (known after apply)
+    }
+
+  # module.region["c"].aws_route.egress will be created
+  + resource "aws_route" "egress" {
+      + destination_cidr_block = "0.0.0.0/0"
+      + gateway_id             = (known after apply)
+      + id                     = (known after apply)
+      + igw_firewall           = (known after apply)
+      + instance_id            = (known after apply)
+      + instance_owner_id      = (known after apply)
+      + network_interface_id   = (known after apply)
+      + origin                 = (known after apply)
+      + region                 = "ap-northeast-1"
+      + route_table_id         = (known after apply)
+      + state                  = (known after apply)
+    }
+
+  # module.region["c"].aws_route_table.this will be created
+  + resource "aws_route_table" "this" {
+      + arn              = (known after apply)
+      + id               = (known after apply)
+      + owner_id         = (known after apply)
+      + propagating_vgws = (known after apply)
+      + region           = "ap-northeast-1"
+      + route            = (known after apply)
+      + tags             = {
+          + "Name" = "mw-g3-1216-inst-3"
+        }
+      + tags_all         = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-3"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id           = (known after apply)
+    }
+
+  # module.region["c"].aws_route_table_association.this will be created
+  + resource "aws_route_table_association" "this" {
+      + id             = (known after apply)
+      + region         = "ap-northeast-1"
+      + route_table_id = (known after apply)
+      + subnet_id      = (known after apply)
+    }
+
+  # module.region["c"].aws_security_group.this will be created
+  + resource "aws_security_group" "this" {
+      + arn                    = (known after apply)
+      + description            = "MedWeave hospital: peers only, no internet ingress"
+      + egress                 = [
+          + {
+              + cidr_blocks      = [
+                  + "0.0.0.0/0",
+                ]
+              + description      = "SSM, package mirrors, regional S3, peers"
+              + from_port        = 0
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "-1"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+        ]
+      + id                     = (known after apply)
+      + ingress                = [
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.40.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "ICMP echo for the RTT matrix (P5)"
+              + from_port        = 8
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "icmp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.40.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "etcd peer (mTLS), from the other voters"
+              + from_port        = 2380
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 2380
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "site agent (mTLS), from hospitals"
+              + from_port        = 7400
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7400
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "split-step (mTLS), from hospitals"
+              + from_port        = 7443
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7443
+            },
+        ]
+      + name                   = "mw-g3-1216-inst-3-hospital"
+      + name_prefix            = (known after apply)
+      + owner_id               = (known after apply)
+      + region                 = "ap-northeast-1"
+      + revoke_rules_on_delete = false
+      + tags                   = {
+          + "Name" = "mw-g3-1216-inst-3"
+        }
+      + tags_all               = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-3"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                 = (known after apply)
+    }
+
+  # module.region["c"].aws_subnet.this will be created
+  + resource "aws_subnet" "this" {
+      + arn                                            = (known after apply)
+      + assign_ipv6_address_on_creation                = false
+      + availability_zone                              = (known after apply)
+      + availability_zone_id                           = "apne1-az1"
+      + cidr_block                                     = "10.30.1.0/24"
+      + enable_dns64                                   = false
+      + enable_resource_name_dns_a_record_on_launch    = false
+      + enable_resource_name_dns_aaaa_record_on_launch = false
+      + id                                             = (known after apply)
+      + ipv6_cidr_block                                = (known after apply)
+      + ipv6_cidr_block_association_id                 = (known after apply)
+      + ipv6_native                                    = false
+      + map_public_ip_on_launch                        = true
+      + network_firewall_connectivity_type             = (known after apply)
+      + owner_id                                       = (known after apply)
+      + private_dns_hostname_type_on_launch            = (known after apply)
+      + region                                         = "ap-northeast-1"
+      + tags                                           = {
+          + "Name" = "mw-g3-1216-inst-3"
+        }
+      + tags_all                                       = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-3"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                                         = (known after apply)
+    }
+
+  # module.region["c"].aws_vpc.this will be created
+  + resource "aws_vpc" "this" {
+      + arn                                  = (known after apply)
+      + cidr_block                           = "10.30.0.0/16"
+      + default_network_acl_id               = (known after apply)
+      + default_route_table_id               = (known after apply)
+      + default_security_group_id            = (known after apply)
+      + dhcp_options_id                      = (known after apply)
+      + enable_dns_hostnames                 = true
+      + enable_dns_support                   = true
+      + enable_network_address_usage_metrics = (known after apply)
+      + id                                   = (known after apply)
+      + instance_tenancy                     = "default"
+      + ipv6_association_id                  = (known after apply)
+      + ipv6_cidr_block                      = (known after apply)
+      + ipv6_cidr_block_network_border_group = (known after apply)
+      + main_route_table_id                  = (known after apply)
+      + network_firewall_association         = (known after apply)
+      + owner_id                             = (known after apply)
+      + region                               = "ap-northeast-1"
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-3"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-3"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.region["d"].aws_internet_gateway.this will be created
+  + resource "aws_internet_gateway" "this" {
+      + arn      = (known after apply)
+      + id       = (known after apply)
+      + owner_id = (known after apply)
+      + region   = "ap-southeast-2"
+      + tags     = {
+          + "Name" = "mw-g3-1216-inst-4"
+        }
+      + tags_all = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-4"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id   = (known after apply)
+    }
+
+  # module.region["d"].aws_route.egress will be created
+  + resource "aws_route" "egress" {
+      + destination_cidr_block = "0.0.0.0/0"
+      + gateway_id             = (known after apply)
+      + id                     = (known after apply)
+      + igw_firewall           = (known after apply)
+      + instance_id            = (known after apply)
+      + instance_owner_id      = (known after apply)
+      + network_interface_id   = (known after apply)
+      + origin                 = (known after apply)
+      + region                 = "ap-southeast-2"
+      + route_table_id         = (known after apply)
+      + state                  = (known after apply)
+    }
+
+  # module.region["d"].aws_route_table.this will be created
+  + resource "aws_route_table" "this" {
+      + arn              = (known after apply)
+      + id               = (known after apply)
+      + owner_id         = (known after apply)
+      + propagating_vgws = (known after apply)
+      + region           = "ap-southeast-2"
+      + route            = (known after apply)
+      + tags             = {
+          + "Name" = "mw-g3-1216-inst-4"
+        }
+      + tags_all         = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-4"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id           = (known after apply)
+    }
+
+  # module.region["d"].aws_route_table_association.this will be created
+  + resource "aws_route_table_association" "this" {
+      + id             = (known after apply)
+      + region         = "ap-southeast-2"
+      + route_table_id = (known after apply)
+      + subnet_id      = (known after apply)
+    }
+
+  # module.region["d"].aws_security_group.this will be created
+  + resource "aws_security_group" "this" {
+      + arn                    = (known after apply)
+      + description            = "MedWeave hospital: peers only, no internet ingress"
+      + egress                 = [
+          + {
+              + cidr_blocks      = [
+                  + "0.0.0.0/0",
+                ]
+              + description      = "SSM, package mirrors, regional S3, peers"
+              + from_port        = 0
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "-1"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+        ]
+      + id                     = (known after apply)
+      + ingress                = [
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "ICMP echo for the RTT matrix (P5)"
+              + from_port        = 8
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "icmp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.50.0.0/16",
+                ]
+              + description      = "etcd peer (mTLS), from the other voters"
+              + from_port        = 2380
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 2380
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                ]
+              + description      = "site agent (mTLS), from hospitals"
+              + from_port        = 7400
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7400
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                ]
+              + description      = "split-step (mTLS), from hospitals"
+              + from_port        = 7443
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 7443
+            },
+        ]
+      + name                   = "mw-g3-1216-inst-4-hospital"
+      + name_prefix            = (known after apply)
+      + owner_id               = (known after apply)
+      + region                 = "ap-southeast-2"
+      + revoke_rules_on_delete = false
+      + tags                   = {
+          + "Name" = "mw-g3-1216-inst-4"
+        }
+      + tags_all               = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-4"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                 = (known after apply)
+    }
+
+  # module.region["d"].aws_subnet.this will be created
+  + resource "aws_subnet" "this" {
+      + arn                                            = (known after apply)
+      + assign_ipv6_address_on_creation                = false
+      + availability_zone                              = (known after apply)
+      + availability_zone_id                           = "apse2-az1"
+      + cidr_block                                     = "10.40.1.0/24"
+      + enable_dns64                                   = false
+      + enable_resource_name_dns_a_record_on_launch    = false
+      + enable_resource_name_dns_aaaa_record_on_launch = false
+      + id                                             = (known after apply)
+      + ipv6_cidr_block                                = (known after apply)
+      + ipv6_cidr_block_association_id                 = (known after apply)
+      + ipv6_native                                    = false
+      + map_public_ip_on_launch                        = true
+      + network_firewall_connectivity_type             = (known after apply)
+      + owner_id                                       = (known after apply)
+      + private_dns_hostname_type_on_launch            = (known after apply)
+      + region                                         = "ap-southeast-2"
+      + tags                                           = {
+          + "Name" = "mw-g3-1216-inst-4"
+        }
+      + tags_all                                       = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-4"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                                         = (known after apply)
+    }
+
+  # module.region["d"].aws_vpc.this will be created
+  + resource "aws_vpc" "this" {
+      + arn                                  = (known after apply)
+      + cidr_block                           = "10.40.0.0/16"
+      + default_network_acl_id               = (known after apply)
+      + default_route_table_id               = (known after apply)
+      + default_security_group_id            = (known after apply)
+      + dhcp_options_id                      = (known after apply)
+      + enable_dns_hostnames                 = true
+      + enable_dns_support                   = true
+      + enable_network_address_usage_metrics = (known after apply)
+      + id                                   = (known after apply)
+      + instance_tenancy                     = "default"
+      + ipv6_association_id                  = (known after apply)
+      + ipv6_cidr_block                      = (known after apply)
+      + ipv6_cidr_block_network_border_group = (known after apply)
+      + main_route_table_id                  = (known after apply)
+      + network_firewall_association         = (known after apply)
+      + owner_id                             = (known after apply)
+      + region                               = "ap-southeast-2"
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-inst-4"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-inst-4"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+  # module.region["w"].aws_internet_gateway.this will be created
+  + resource "aws_internet_gateway" "this" {
+      + arn      = (known after apply)
+      + id       = (known after apply)
+      + owner_id = (known after apply)
+      + region   = "ap-northeast-2"
+      + tags     = {
+          + "Name" = "mw-g3-1216-witness-w"
+        }
+      + tags_all = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-witness-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id   = (known after apply)
+    }
+
+  # module.region["w"].aws_route.egress will be created
+  + resource "aws_route" "egress" {
+      + destination_cidr_block = "0.0.0.0/0"
+      + gateway_id             = (known after apply)
+      + id                     = (known after apply)
+      + igw_firewall           = (known after apply)
+      + instance_id            = (known after apply)
+      + instance_owner_id      = (known after apply)
+      + network_interface_id   = (known after apply)
+      + origin                 = (known after apply)
+      + region                 = "ap-northeast-2"
+      + route_table_id         = (known after apply)
+      + state                  = (known after apply)
+    }
+
+  # module.region["w"].aws_route_table.this will be created
+  + resource "aws_route_table" "this" {
+      + arn              = (known after apply)
+      + id               = (known after apply)
+      + owner_id         = (known after apply)
+      + propagating_vgws = (known after apply)
+      + region           = "ap-northeast-2"
+      + route            = (known after apply)
+      + tags             = {
+          + "Name" = "mw-g3-1216-witness-w"
+        }
+      + tags_all         = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-witness-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id           = (known after apply)
+    }
+
+  # module.region["w"].aws_route_table_association.this will be created
+  + resource "aws_route_table_association" "this" {
+      + id             = (known after apply)
+      + region         = "ap-northeast-2"
+      + route_table_id = (known after apply)
+      + subnet_id      = (known after apply)
+    }
+
+  # module.region["w"].aws_security_group.this will be created
+  + resource "aws_security_group" "this" {
+      + arn                    = (known after apply)
+      + description            = "MedWeave witness: peers only, no internet ingress"
+      + egress                 = [
+          + {
+              + cidr_blocks      = [
+                  + "0.0.0.0/0",
+                ]
+              + description      = "SSM, package mirrors, regional S3, peers"
+              + from_port        = 0
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "-1"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+        ]
+      + id                     = (known after apply)
+      + ingress                = [
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "ICMP echo for the RTT matrix (P5)"
+              + from_port        = 8
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "icmp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 0
+            },
+          + {
+              + cidr_blocks      = [
+                  + "10.10.0.0/16",
+                  + "10.20.0.0/16",
+                  + "10.30.0.0/16",
+                  + "10.40.0.0/16",
+                ]
+              + description      = "etcd peer (mTLS), from the other voters"
+              + from_port        = 2380
+              + ipv6_cidr_blocks = []
+              + prefix_list_ids  = []
+              + protocol         = "tcp"
+              + security_groups  = []
+              + self             = false
+              + to_port          = 2380
+            },
+        ]
+      + name                   = "mw-g3-1216-witness-w-witness"
+      + name_prefix            = (known after apply)
+      + owner_id               = (known after apply)
+      + region                 = "ap-northeast-2"
+      + revoke_rules_on_delete = false
+      + tags                   = {
+          + "Name" = "mw-g3-1216-witness-w"
+        }
+      + tags_all               = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-witness-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                 = (known after apply)
+    }
+
+  # module.region["w"].aws_subnet.this will be created
+  + resource "aws_subnet" "this" {
+      + arn                                            = (known after apply)
+      + assign_ipv6_address_on_creation                = false
+      + availability_zone                              = (known after apply)
+      + availability_zone_id                           = "apne2-az1"
+      + cidr_block                                     = "10.50.1.0/24"
+      + enable_dns64                                   = false
+      + enable_resource_name_dns_a_record_on_launch    = false
+      + enable_resource_name_dns_aaaa_record_on_launch = false
+      + id                                             = (known after apply)
+      + ipv6_cidr_block                                = (known after apply)
+      + ipv6_cidr_block_association_id                 = (known after apply)
+      + ipv6_native                                    = false
+      + map_public_ip_on_launch                        = true
+      + network_firewall_connectivity_type             = (known after apply)
+      + owner_id                                       = (known after apply)
+      + private_dns_hostname_type_on_launch            = (known after apply)
+      + region                                         = "ap-northeast-2"
+      + tags                                           = {
+          + "Name" = "mw-g3-1216-witness-w"
+        }
+      + tags_all                                       = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-witness-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+      + vpc_id                                         = (known after apply)
+    }
+
+  # module.region["w"].aws_vpc.this will be created
+  + resource "aws_vpc" "this" {
+      + arn                                  = (known after apply)
+      + cidr_block                           = "10.50.0.0/16"
+      + default_network_acl_id               = (known after apply)
+      + default_route_table_id               = (known after apply)
+      + default_security_group_id            = (known after apply)
+      + dhcp_options_id                      = (known after apply)
+      + enable_dns_hostnames                 = true
+      + enable_dns_support                   = true
+      + enable_network_address_usage_metrics = (known after apply)
+      + id                                   = (known after apply)
+      + instance_tenancy                     = "default"
+      + ipv6_association_id                  = (known after apply)
+      + ipv6_cidr_block                      = (known after apply)
+      + ipv6_cidr_block_network_border_group = (known after apply)
+      + main_route_table_id                  = (known after apply)
+      + network_firewall_association         = (known after apply)
+      + owner_id                             = (known after apply)
+      + region                               = "ap-northeast-2"
+      + tags                                 = {
+          + "Name" = "mw-g3-1216-witness-w"
+        }
+      + tags_all                             = {
+          + "ManagedBy"           = "opentofu"
+          + "Name"                = "mw-g3-1216-witness-w"
+          + "Project"             = "medweave"
+          + "medweave:expires-at" = "2026-12-16T23:20:54Z"
+          + "medweave:owner"      = "kartik-sc"
+          + "medweave:run"        = "g3-1216"
+          + "medweave:stage"      = "full-4r"
+        }
+    }
+
+Plan: 128 to add, 0 to change, 0 to destroy.
+
+Changes to Outputs:
+  + nodes    = {
+      + inst-1    = {
+          + ami_id         = "ami-07a348a62693d5f3f"
+          + instance_id    = (known after apply)
+          + private_bucket = (known after apply)
+          + private_ip     = (known after apply)
+          + region         = "ap-south-1"
+          + shared_bucket  = (known after apply)
+        }
+      + inst-2    = {
+          + ami_id         = "ami-0a62fb279d5f0d05e"
+          + instance_id    = (known after apply)
+          + private_bucket = (known after apply)
+          + private_ip     = (known after apply)
+          + region         = "ap-southeast-1"
+          + shared_bucket  = (known after apply)
+        }
+      + inst-3    = {
+          + ami_id         = "ami-007f48aa12f9dbe17"
+          + instance_id    = (known after apply)
+          + private_bucket = (known after apply)
+          + private_ip     = (known after apply)
+          + region         = "ap-northeast-1"
+          + shared_bucket  = (known after apply)
+        }
+      + inst-4    = {
+          + ami_id         = "ami-086edc449e231b99d"
+          + instance_id    = (known after apply)
+          + private_bucket = (known after apply)
+          + private_ip     = (known after apply)
+          + region         = "ap-southeast-2"
+          + shared_bucket  = (known after apply)
+        }
+      + witness-w = {
+          + ami_id         = "ami-062548e6dc31c8244"
+          + instance_id    = (known after apply)
+          + private_bucket = null
+          + private_ip     = (known after apply)
+          + region         = "ap-northeast-2"
+          + shared_bucket  = null
+        }
+    }
+  + peering  = {
+      + a-b = (known after apply)
+      + a-c = (known after apply)
+      + a-d = (known after apply)
+      + a-w = (known after apply)
+      + b-c = (known after apply)
+      + b-d = (known after apply)
+      + b-w = (known after apply)
+      + c-d = (known after apply)
+      + c-w = (known after apply)
+      + d-w = (known after apply)
+    }
+  + regions  = [
+      + "ap-northeast-1",
+      + "ap-northeast-2",
+      + "ap-south-1",
+      + "ap-southeast-1",
+      + "ap-southeast-2",
+    ]
+  + teardown = {
+      + destroy   = "tofu -chdir=infra/tofu/deployment destroy -var-file=full-4r.tfvars -var run_id=g3-1216"
+      + inventory = "python -m experiments.distributed.aws_inventory --run g3-1216 --regions ap-northeast-1 ap-northeast-2 ap-south-1 ap-southeast-1 ap-southeast-2"
+    }
+
+─────────────────────────────────────────────────────────────────────────────
+
+Saved the plan to: ../../../.medweave_local/aws/full-4r.tfplan
+
+To perform exactly these actions, run the following command to apply:
+    tofu apply "../../../.medweave_local/aws/full-4r.tfplan"

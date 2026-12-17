@@ -1,0 +1,96 @@
+{
+  "expected": {
+    "usage_per_site": {
+      "compute_hours": 1.0,
+      "leftover_hours": 0.0,
+      "volume_gb": 30,
+      "bucket_gb": 0.1,
+      "peer_gb": 0.5,
+      "internet_gb": 0.2,
+      "kms_requests": 1000,
+      "s3_puts": 200,
+      "s3_gets": 200
+    },
+    "lines_usd": {
+      "ec2": 0.3843,
+      "ebs": 0.0077,
+      "public_ipv4": 0.01,
+      "kms": 0.0087,
+      "s3": 0.0022,
+      "transfer": 0.1339,
+      "total": 0.5468
+    }
+  },
+  "cutoff, destroyed by the watchdog": {
+    "usage_per_site": {
+      "compute_hours": 3.0,
+      "leftover_hours": 0.0,
+      "volume_gb": 30,
+      "bucket_gb": 0.1,
+      "peer_gb": 0.5,
+      "internet_gb": 0.2,
+      "kms_requests": 1000,
+      "s3_puts": 200,
+      "s3_gets": 200
+    },
+    "lines_usd": {
+      "ec2": 1.1529,
+      "ebs": 0.0231,
+      "public_ipv4": 0.03,
+      "kms": 0.0142,
+      "s3": 0.0022,
+      "transfer": 0.1339,
+      "total": 1.3562
+    }
+  },
+  "watchdog failed, hosts end themselves, destroy a day later": {
+    "usage_per_site": {
+      "compute_hours": 3.25,
+      "leftover_hours": 24,
+      "volume_gb": 30,
+      "bucket_gb": 0.1,
+      "peer_gb": 0.5,
+      "internet_gb": 0.2,
+      "kms_requests": 1000,
+      "s3_puts": 200,
+      "s3_gets": 200
+    },
+    "lines_usd": {
+      "ec2": 1.249,
+      "ebs": 0.025,
+      "public_ipv4": 0.0325,
+      "kms": 0.0807,
+      "s3": 0.0023,
+      "transfer": 0.1339,
+      "total": 1.5233
+    }
+  },
+  "watchdog failed, destroy a week later": {
+    "usage_per_site": {
+      "compute_hours": 3.25,
+      "leftover_hours": 168,
+      "volume_gb": 30,
+      "bucket_gb": 0.1,
+      "peer_gb": 0.5,
+      "internet_gb": 0.2,
+      "kms_requests": 1000,
+      "s3_puts": 200,
+      "s3_gets": 200
+    },
+    "lines_usd": {
+      "ec2": 1.249,
+      "ebs": 0.025,
+      "public_ipv4": 0.0325,
+      "kms": 0.4752,
+      "s3": 0.0033,
+      "transfer": 0.1339,
+      "total": 1.9188
+    }
+  },
+  "each further compute hour if every cutoff failed": {
+    "lines_usd": {
+      "total": 0.4047
+    }
+  }
+}
+exit 0

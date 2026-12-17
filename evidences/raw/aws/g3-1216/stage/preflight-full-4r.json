@@ -1,0 +1,255 @@
+{
+  "stage": "full-4r",
+  "account": "********0626",
+  "identity": {
+    "status": "ok",
+    "account": "********0626"
+  },
+  "sites": {
+    "a": {
+      "region": "ap-south-1",
+      "role": "hospital",
+      "instance_type": "c7i.xlarge",
+      "region_enabled": {
+        "status": "ok",
+        "opt_in": "opt-in-not-required"
+      },
+      "zone": {
+        "status": "ok",
+        "zone_id": "aps1-az1",
+        "zone_name": "ap-south-1a",
+        "offered_zone_ids": [
+          "aps1-az1",
+          "aps1-az2",
+          "aps1-az3"
+        ]
+      },
+      "ami": {
+        "status": "ok",
+        "ami_id": "ami-07a348a62693d5f3f",
+        "owner": "099720109477",
+        "architecture": "x86_64",
+        "state": "available",
+        "root": "ebs",
+        "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261211",
+        "created": "2026-12-11T10:50:42.000Z"
+      },
+      "vcpu": {
+        "status": "ok",
+        "quota": 16.0,
+        "used": 4,
+        "headroom": 12.0,
+        "needed": 4
+      },
+      "network": {
+        "status": "ok",
+        "vpcs": 2,
+        "vpc_quota": 5.0,
+        "vpc_headroom": 3.0,
+        "internet_gateways": 2,
+        "igw_quota": 5.0,
+        "igw_headroom": 3.0
+      }
+    },
+    "b": {
+      "region": "ap-southeast-1",
+      "role": "hospital",
+      "instance_type": "c7i.xlarge",
+      "region_enabled": {
+        "status": "ok",
+        "opt_in": "opt-in-not-required"
+      },
+      "zone": {
+        "status": "ok",
+        "zone_id": "apse1-az1",
+        "zone_name": "ap-southeast-1b",
+        "offered_zone_ids": [
+          "apse1-az1",
+          "apse1-az2",
+          "apse1-az3"
+        ]
+      },
+      "ami": {
+        "status": "ok",
+        "ami_id": "ami-0a62fb279d5f0d05e",
+        "owner": "099720109477",
+        "architecture": "x86_64",
+        "state": "available",
+        "root": "ebs",
+        "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261211",
+        "created": "2026-12-11T10:51:13.000Z"
+      },
+      "vcpu": {
+        "status": "ok",
+        "quota": 16.0,
+        "used": 4,
+        "headroom": 12.0,
+        "needed": 4
+      },
+      "network": {
+        "status": "ok",
+        "vpcs": 2,
+        "vpc_quota": 5.0,
+        "vpc_headroom": 3.0,
+        "internet_gateways": 2,
+        "igw_quota": 5.0,
+        "igw_headroom": 3.0
+      }
+    },
+    "c": {
+      "region": "ap-northeast-1",
+      "role": "hospital",
+      "instance_type": "c7i.xlarge",
+      "region_enabled": {
+        "status": "ok",
+        "opt_in": "opt-in-not-required"
+      },
+      "zone": {
+        "status": "ok",
+        "zone_id": "apne1-az1",
+        "zone_name": "ap-northeast-1c",
+        "offered_zone_ids": [
+          "apne1-az1",
+          "apne1-az2",
+          "apne1-az4"
+        ]
+      },
+      "ami": {
+        "status": "ok",
+        "ami_id": "ami-007f48aa12f9dbe17",
+        "owner": "099720109477",
+        "architecture": "x86_64",
+        "state": "available",
+        "root": "ebs",
+        "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261211",
+        "created": "2026-12-11T10:51:05.000Z"
+      },
+      "vcpu": {
+        "status": "ok",
+        "quota": 16.0,
+        "used": 4,
+        "headroom": 12.0,
+        "needed": 4
+      },
+      "network": {
+        "status": "ok",
+        "vpcs": 2,
+        "vpc_quota": 5.0,
+        "vpc_headroom": 3.0,
+        "internet_gateways": 2,
+        "igw_quota": 5.0,
+        "igw_headroom": 3.0
+      }
+    },
+    "d": {
+      "region": "ap-southeast-2",
+      "role": "hospital",
+      "instance_type": "c7i.xlarge",
+      "region_enabled": {
+        "status": "ok",
+        "opt_in": "opt-in-not-required"
+      },
+      "zone": {
+        "status": "ok",
+        "zone_id": "apse2-az1",
+        "zone_name": "ap-southeast-2a",
+        "offered_zone_ids": [
+          "apse2-az1",
+          "apse2-az2",
+          "apse2-az3"
+        ]
+      },
+      "ami": {
+        "status": "ok",
+        "ami_id": "ami-086edc449e231b99d",
+        "owner": "099720109477",
+        "architecture": "x86_64",
+        "state": "available",
+        "root": "ebs",
+        "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261211",
+        "created": "2026-12-11T10:51:16.000Z"
+      },
+      "vcpu": {
+        "status": "ok",
+        "quota": 16.0,
+        "used": 4,
+        "headroom": 12.0,
+        "needed": 4
+      },
+      "network": {
+        "status": "ok",
+        "vpcs": 2,
+        "vpc_quota": 5.0,
+        "vpc_headroom": 3.0,
+        "internet_gateways": 2,
+        "igw_quota": 5.0,
+        "igw_headroom": 3.0
+      }
+    },
+    "w": {
+      "region": "ap-northeast-2",
+      "role": "witness",
+      "instance_type": "t3.small",
+      "region_enabled": {
+        "status": "ok",
+        "opt_in": "opt-in-not-required"
+      },
+      "zone": {
+        "status": "ok",
+        "zone_id": "apne2-az1",
+        "zone_name": "ap-northeast-2a",
+        "offered_zone_ids": [
+          "apne2-az1",
+          "apne2-az2",
+          "apne2-az3",
+          "apne2-az4"
+        ]
+      },
+      "ami": {
+        "status": "ok",
+        "ami_id": "ami-062548e6dc31c8244",
+        "owner": "099720109477",
+        "architecture": "x86_64",
+        "state": "available",
+        "root": "ebs",
+        "name": "ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-20261211",
+        "created": "2026-12-11T10:51:03.000Z"
+      },
+      "vcpu": {
+        "status": "ok",
+        "quota": 16.0,
+        "used": 0,
+        "headroom": 16.0,
+        "needed": 2
+      },
+      "network": {
+        "status": "ok",
+        "vpcs": 2,
+        "vpc_quota": 5.0,
+        "vpc_headroom": 3.0,
+        "internet_gateways": 2,
+        "igw_quota": 5.0,
+        "igw_headroom": 3.0
+      }
+    }
+  },
+  "pins": {
+    "availability_zone_ids": {
+      "a": "aps1-az1",
+      "b": "apse1-az1",
+      "c": "apne1-az1",
+      "d": "apse2-az1",
+      "w": "apne2-az1"
+    },
+    "ami_ids": {
+      "a": "ami-07a348a62693d5f3f",
+      "b": "ami-0a62fb279d5f0d05e",
+      "c": "ami-007f48aa12f9dbe17",
+      "d": "ami-086edc449e231b99d",
+      "w": "ami-062548e6dc31c8244"
+    }
+  },
+  "unknown": [],
+  "problems": [],
+  "ready": true
+}

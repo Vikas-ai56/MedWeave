@@ -1,0 +1,12 @@
+7a3696b feat(distributed): pin model presets in the manifest, refuse mismatches
+dpkg-deb: error: failed to read archive '': No such file or directory
+dpkg-deb: error: failed to read archive '': No such file or directory
+Python 3.12.3
+flwr==1.43.0
+grpcio==1.85.4
+mlflow==3.18.0
+numpy==2.5.4
+protobuf==6.33.6
+torch==2.15.0+cpu
+SETUP_DONE
+exit=0

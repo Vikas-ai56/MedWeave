@@ -1,0 +1,104 @@
+{
+  "role": "owner",
+  "site": "inst-1",
+  "provider": "127.0.0.3:59100",
+  "config": {
+    "run_id": "smoke-local",
+    "owner": "inst-1",
+    "provider": "inst-2",
+    "adapter": "v1",
+    "batches": 12,
+    "batch_size": 64,
+    "seed": 0,
+    "cursor": 0,
+    "learning_rate": 0.001,
+    "noise_std": 0.15,
+    "threads": 2,
+    "warmup": 2,
+    "rtt_samples": 20,
+    "rpc_timeout": 30.0
+  },
+  "config_digest": "7a3df40bb20bc222c05151572045e4c6e05d8553e2390d2aae46a3456a61283e",
+  "environment": {
+    "revision": "7a3696b041d235814ed45a16772462a13f921db6",
+    "python": "3.13.7",
+    "torch": "2.15.0+cpu",
+    "host": "LAPTOP-E4M3T2SD",
+    "cpus": 24,
+    "pid": 320676
+  },
+  "failures": [],
+  "rtt_ms": {
+    "samples": 20,
+    "min": 0.20049999966431642,
+    "p50": 0.2969999995912076,
+    "p95": 14.661600000181352,
+    "max": 22.858399999677204
+  },
+  "channel_setup_ms": 54.989999999634165,
+  "turn_seconds": 2.506661200000053,
+  "retries": 0,
+  "latency_ms": {
+    "forward": {
+      "samples": 10,
+      "min": 59.67999999938911,
+      "p50": 63.359099999615864,
+      "p95": 94.68939999987924,
+      "max": 94.68939999987924
+    },
+    "backward": {
+      "samples": 10,
+      "min": 66.19979999959469,
+      "p50": 71.03310000002239,
+      "p95": 82.8215999999884,
+      "max": 82.8215999999884
+    },
+    "warmup_forward": [
+      145.86610000060318,
+      70.90289999996457
+    ],
+    "warmup_backward": [
+      119.0020000003642,
+      81.60610000049928
+    ]
+  },
+  "bytes_per_batch": {
+    "owner_to_provider": {
+      "messages": 2.0,
+      "message_bytes": 3211443.0,
+      "tensor_bytes": 3211264.0
+    },
+    "provider_to_owner": {
+      "messages": 2.0,
+      "message_bytes": 3211439.0,
+      "tensor_bytes": 3211264.0
+    }
+  },
+  "summary": {
+    "loss": 2.1887877186139426,
+    "accuracy": 0.16796875,
+    "batches": 12,
+    "samples": 768
+  },
+  "private": {
+    "fingerprint": "54af199a5c6a6ae43534c446ed90c9bc00116db04fd4698903ba6a8ade13d5f7",
+    "reference": "54af199a5c6a6ae43534c446ed90c9bc00116db04fd4698903ba6a8ade13d5f7",
+    "identical": true,
+    "max_abs_delta": 0.0
+  },
+  "reference": {
+    "update_fingerprint": "9e620a898217753f232a9501fd28fed4b3cb41a2ef0bc36846c637dbb91e981f",
+    "summary": {
+      "loss": 2.1887877186139426,
+      "accuracy": 0.16796875,
+      "samples": 768
+    }
+  },
+  "audit": [
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/certs/ca.crt",
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/certs/sites/inst-1.crt",
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/certs/sites/inst-1.key",
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/data/pathmnist/partition-seed0/inst-1.npz",
+    "C:/Users/kartik/MedWeave/.medweave_local/t55/smoke-local-20261201T114251/sites/inst-1/data/pathmnist/partition-seed0/manifest.json"
+  ]
+}

@@ -1,0 +1,261 @@
+{
+  "run": "g3-parity",
+  "outcomes": [
+    {
+      "state": "published",
+      "closure": "complete",
+      "version": 1,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "included": [
+        "g3-parity/r1-inst-1/1",
+        "g3-parity/r1-inst-2/1",
+        "g3-parity/r1-inst-3/1",
+        "g3-parity/r1-inst-4/1"
+      ],
+      "excluded": []
+    }
+  ],
+  "overlap": [
+    {
+      "round": 1,
+      "owners": {
+        "inst-1": {
+          "seconds": 66.91,
+          "provider_for": [
+            "inst-4"
+          ],
+          "provider_steps": 702
+        },
+        "inst-2": {
+          "seconds": 79.88,
+          "provider_for": [
+            "inst-1"
+          ],
+          "provider_steps": 702
+        },
+        "inst-3": {
+          "seconds": 108.25,
+          "provider_for": [
+            "inst-2"
+          ],
+          "provider_steps": 702
+        },
+        "inst-4": {
+          "seconds": 138.69,
+          "provider_for": [
+            "inst-3"
+          ],
+          "provider_steps": 702
+        }
+      },
+      "lower_bound_s": 66.75,
+      "point_estimate_s": 66.909,
+      "overlap_proven": true,
+      "calibration": {
+        "inst-1": {
+          "samples": 10,
+          "max_bound_ms": 68.72,
+          "offset_drift_ms": 0.059
+        },
+        "inst-2": {
+          "samples": 10,
+          "max_bound_ms": 34.57,
+          "offset_drift_ms": -0.145
+        },
+        "inst-3": {
+          "samples": 10,
+          "max_bound_ms": 0.19,
+          "offset_drift_ms": 0.012
+        },
+        "inst-4": {
+          "samples": 10,
+          "max_bound_ms": 51.74,
+          "offset_drift_ms": 0.231
+        }
+      }
+    }
+  ],
+  "versions": {
+    "0": "d19b650d722627dd8169f161b7acf2373806fdba3fa3a3af61fcf727ce02b789",
+    "1": "d8eb43c9e51eb3a0d769a860493a128702854c37e809094f6ea254816cd90c00"
+  },
+  "cursors": {
+    "inst-1": 351,
+    "inst-2": 351,
+    "inst-3": 351,
+    "inst-4": 351
+  },
+  "layouts": {
+    "inst-1": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-2": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-3": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    },
+    "inst-4": {
+      "head": [
+        [
+          "layers.0.weight",
+          [
+            32,
+            3,
+            3,
+            3
+          ]
+        ]
+      ],
+      "tail": []
+    }
+  },
+  "etcd": {
+    "revision": 23,
+    "keys": 24,
+    "largest_value_bytes": 1400,
+    "key_kinds": [
+      "deadlines",
+      "epoch",
+      "generation",
+      "runs",
+      "slots"
+    ]
+  },
+  "refusals": {
+    "etcd_without_tls": "refused: UNAVAILABLE",
+    "etcd_with_a_split_step_certificate": "refused: UNAVAILABLE",
+    "provide_without_the_live_leadership": "refused: StatusCode.PERMISSION_DENIED"
+  },
+  "audits": {
+    "inst-1": [
+      "/opt/medweave/runs/g3-parity/certs/ca.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-1.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-1.key",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/inst-1.npz",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-parity/etcd/ca.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-1.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-1.key",
+      "/opt/medweave/runs/g3-parity/ready.json.partial",
+      "/opt/medweave/runs/g3-parity/state/institutions/inst-1.pt",
+      "/opt/medweave/runs/g3-parity/state/institutions/pending/inst-1/g3-parity/r1-inst-1/1.pt",
+      "/opt/medweave/runs/g3-parity/trace.jsonl"
+    ],
+    "inst-2": [
+      "/opt/medweave/runs/g3-parity/certs/ca.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-2.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-2.key",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/inst-2.npz",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-parity/etcd/ca.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-2.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-2.key",
+      "/opt/medweave/runs/g3-parity/ready.json.partial",
+      "/opt/medweave/runs/g3-parity/state/institutions/inst-2.pt",
+      "/opt/medweave/runs/g3-parity/state/institutions/pending/inst-2/g3-parity/r1-inst-2/1.pt",
+      "/opt/medweave/runs/g3-parity/trace.jsonl"
+    ],
+    "inst-3": [
+      "/opt/medweave/runs/g3-parity/certs/ca.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-3.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-3.key",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/inst-3.npz",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-parity/etcd/ca.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-3.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-3.key",
+      "/opt/medweave/runs/g3-parity/ready.json.partial",
+      "/opt/medweave/runs/g3-parity/state/institutions/inst-3.pt",
+      "/opt/medweave/runs/g3-parity/state/institutions/pending/inst-3/g3-parity/r1-inst-3/1.pt",
+      "/opt/medweave/runs/g3-parity/trace.jsonl"
+    ],
+    "inst-4": [
+      "/opt/medweave/runs/g3-parity/certs/ca.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-4.crt",
+      "/opt/medweave/runs/g3-parity/certs/sites/inst-4.key",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/inst-4.npz",
+      "/opt/medweave/runs/g3-parity/data/pathmnist/partition-seed0/manifest.json",
+      "/opt/medweave/runs/g3-parity/etcd/ca.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-4.crt",
+      "/opt/medweave/runs/g3-parity/etcd/clients/inst-4.key",
+      "/opt/medweave/runs/g3-parity/ready.json.partial",
+      "/opt/medweave/runs/g3-parity/state/institutions/inst-4.pt",
+      "/opt/medweave/runs/g3-parity/state/institutions/pending/inst-4/g3-parity/r1-inst-4/1.pt",
+      "/opt/medweave/runs/g3-parity/trace.jsonl"
+    ]
+  },
+  "parity": {
+    "backbone_identical": true,
+    "backbone_max_abs_difference": 0.0,
+    "private_identical_on_each_host": {
+      "inst-1": true,
+      "inst-2": true,
+      "inst-3": true,
+      "inst-4": true
+    },
+    "seconds_alone": {
+      "inst-1": 12.253,
+      "inst-2": 11.611,
+      "inst-3": 11.774,
+      "inst-4": 15.376
+    },
+    "samples": {
+      "inst-1": 22464,
+      "inst-2": 22464,
+      "inst-3": 22464,
+      "inst-4": 22464
+    },
+    "published_digest": "d8eb43c9e51eb3a0d769a860493a128702854c37e809094f6ea254816cd90c00"
+  }
+}

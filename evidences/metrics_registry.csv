@@ -1,0 +1,30 @@
+metric,unit,dimension,definition,source,status,where
+fp32_parity,bool / max abs diff,correctness,"owner's update and private state vs the in-process reference on the same batches",remote_turn compare; aws_run analyze,measured (4 owners on AWS ring); planned for all 12 links (G1),processed/aws/g3-1216/parity.csv
+icmp_rtt,ms,networking,"ping between private addresses, 50 samples: min/avg/max/mdev/loss",ping on each host,measured (20 directions),processed/aws/g3-1216/wan_icmp.csv
+icmp_jitter,ms,networking,"ping mdev over 50 samples",ping on each host,measured (20 directions),processed/aws/g3-1216/wan_icmp.csv
+tcp_connect_rtt,ms,networking,"TCP connect to the provider's split-step port, 50 samples, p50/p95",remote_turn own,planned (G1),raw/networking/g1-links
+channel_setup,ms,networking,"mTLS gRPC channel ready time",remote_turn own,planned (G1),raw/networking/g1-links
+forward_latency,ms,split learning,"owner-side Forward RPC wall time per batch, p50/p95",remote_turn own,planned (G1),raw/networking/g1-links
+backward_latency,ms,split learning,"owner-side Backward RPC wall time per batch, p50/p95",remote_turn own,planned (G1),raw/networking/g1-links
+provider_compute,ms,split learning,"Backbone forward+backward time inside the provider",remote_turn provide,planned (G1),raw/networking/g1-links
+communication_overhead,ms,split learning,"RPC latency minus provider compute (network_p50)",links.pair_summary,planned (G1),raw/networking/g1-links
+batch_cycle,ms,split learning,"provider-clock gap between successive Forward calls of one owner",aws_run trace,measured (4 ring links),processed/aws/g3-1216/batch_cycles.csv
+bytes_per_batch,bytes,networking,"message and tensor bytes owner->provider and provider->owner",transport_bench.bytes_summary,measured locally (3,211,437 / 3,211,433); planned on AWS (G1),raw/networking/g1-links
+goodput,Mbit/s,networking,"8 x batches x bytes both ways / turn seconds",links.pair_summary,measured on loopback (~303); planned on AWS (G1),raw/networking/g1-links
+cpu_utilization,%,resources,"per-host CPU during a turn (/proc/stat sampling)",host sampler,not collected; to add to G1 and scalability runs,
+memory_utilization,MB,resources,"per-host resident memory during a turn",host sampler,not collected; to add to G1 and scalability runs,
+data_isolation,count,security,"files outside the site's own data opened by each process (audit hook)",FileAudit,measured (0 foreign on AWS),processed/aws/g3-1216/isolation.csv
+refusals,count,security,"unauthorised etcd and provide attempts refused",aws_run refusal probes,measured (6 of 6),processed/aws/g3-1216/refusals.csv
+artifact_region_floor,bool,security,"publication refused when fewer than 3 hospital regions are reachable (E7)",links.publication_attempt,planned (G1),raw/networking/g1-links
+test_accuracy,fraction,training,"per-site test accuracy after each committed version",aws_run evaluate,measured (5 rounds),processed/aws/g3-1216/accuracy.csv
+validation_accuracy,fraction,training,"per-site validation accuracy per round in T2.1",sync_backbone_avg,measured (original),processed/training/t2.1-original/evaluations.csv
+owner_turn_seconds,s,training,"owner's epoch wall time per round",aws_run analyze,measured,processed/aws/g3-1216/owners.csv
+overlap_lower_bound,s,concurrency,"time all four owners were provably training at once, after clock bounds",overlap_bound,measured (6 rounds),processed/aws/g3-1216/rounds.csv
+round_seconds,s,training,"slowest owner per synchronous round",aws_run analyze,measured,processed/aws/g3-1216/rounds.csv
+etcd_value_bytes,bytes,consensus,"largest value written to etcd in a run",aws_run analyze,measured (<=1,400),processed/aws/g3-1216/etcd.csv
+leader_failover_seconds,s,consensus,"lease lapse to successor epoch after a coordinator kill",test_coordinator_death,measured locally (2.41 / 2.61 s; WORKLOG C5),docs/distributed/WORKLOG.md
+speedup,x,scalability,"T(1 institution) / T(n institutions) on a matched workload",scalability runs,not collected (planned),
+parallel_efficiency,fraction,scalability,"speedup / n",scalability runs,not collected (planned),
+inference_latency,ms,inference,"p50/p95 per request at each site",serving benchmarks,not collected by this track; teammate benchmarks on the Dec 12 instances not yet imported,
+inference_throughput,req/s,inference,"sustained requests per second per site",serving benchmarks,not collected by this track,
+aws_cost,USD,cost,"billed cost per run from Cost Explorer",Cost Explorer,pending (g3-1216 estimate ~0.85 USD; actual not yet read),raw/cost

@@ -1,0 +1,1 @@
+{"run_id": "smoke-local", "owner": "inst-1", "provider": "inst-2", "adapter": "v1", "batches": 12, "batch_size": 64, "seed": 0, "cursor": 0, "learning_rate": 0.001, "noise_std": 0.15, "threads": 2, "warmup": 2, "rtt_samples": 20, "rpc_timeout": 30.0}

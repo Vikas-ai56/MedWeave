@@ -1,0 +1,19 @@
+{
+  "run": "g3-1216",
+  "regions": [
+    "ap-south-1",
+    "ap-southeast-1",
+    "ap-northeast-1",
+    "ap-southeast-2",
+    "ap-northeast-2"
+  ],
+  "remaining": [],
+  "scheduled": [
+    "ap-south-1 kms arn:aws:kms:ap-south-1:<account>:key/5eeb9bf9-8900-449e-8003-0f00b9a95376 PendingDeletion",
+    "ap-southeast-1 kms arn:aws:kms:ap-southeast-1:<account>:key/5a2515bc-29db-4eb2-896e-54a778b7d5a5 PendingDeletion",
+    "ap-northeast-1 kms arn:aws:kms:ap-northeast-1:<account>:key/9df21401-2bc0-4034-8e2d-ff9de7bfdc66 PendingDeletion",
+    "ap-southeast-2 kms arn:aws:kms:ap-southeast-2:<account>:key/53fa3902-47bf-4892-9d51-d087e38322d1 PendingDeletion"
+  ],
+  "errors": [],
+  "clean": true
+}

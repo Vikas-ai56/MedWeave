@@ -1,0 +1,7 @@
+grpc     stale_coordinator_record     ok
+grpc     stale_coordinator_campaign   ok
+grpc     watch_resume                 ok
+gateway  stale_coordinator_record     ok
+gateway  stale_coordinator_campaign   ok
+gateway  watch_resume                 ok
+wrote .medweave_local\c1\repeat-2.json

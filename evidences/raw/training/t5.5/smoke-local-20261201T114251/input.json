@@ -1,0 +1,1 @@
+{"run_id":"smoke-local","batches":12,"batch_size":64,"threads":2,"warmup":2,"rtt_samples":20}

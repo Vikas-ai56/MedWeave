@@ -1,0 +1,12 @@
+{
+  "site": "inst-2",
+  "contribution": "g3-parity/r1-inst-2/1",
+  "samples": 22464,
+  "batches": 351,
+  "seconds_alone": 11.611,
+  "threads": 2,
+  "private_reference": "28ebb69ec5cd31316994bd9e06f52edd47104b6c414114c0fd553f4b51da5a33",
+  "private_committed": "28ebb69ec5cd31316994bd9e06f52edd47104b6c414114c0fd553f4b51da5a33",
+  "update_sha256": "5f1f07c8a95cebd0f76a7d1918c3cbd4fabf1c8219c62809a6d8a36b8ab6454c",
+  "update_removed": "Backbone tensor payload, not archived"
+}

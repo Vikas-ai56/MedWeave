@@ -1,0 +1,113 @@
+# git 441c2a2 + T5.3 working tree; started 2026-12-01T10:31:22+05:30
+............................................................................................................................................................................................................................T5.1 overlap: {'owner_batch_work_ms': {'r1-inst-1': (3.5, 206.7), 'r1-inst-2': (3.2, 206.8), 'r1-inst-3': (0.5, 195.7), 'r1-inst-4': (0.0, 187.7)}, 'latest_start_ms': 3.5, 'earliest_finish_ms': 187.7, 'all_four_overlap_ms': 184.2, 'provider_steps_ms': {'inst-1': (49.4, 183.1, 8), 'inst-2': (51.5, 197.2, 8), 'inst-3': (50.7, 198.3, 8), 'inst-4': (49.7, 187.0, 8)}, 'live_lease_samples': 40, 'samples_with_all_8_slots_held': 38, 'max_leases_per_slot': 1, 'fifth_reservation': 'busy', 'isolated_reference_fingerprints_private_update': {'r1-inst-1': ('46f781ec42e7', '53236cd402a6'), 'r1-inst-2': ('c765044da1af', '96176958eb73'), 'r1-inst-3': ('3136f7cc03a8', 'f3393fe1097b'), 'r1-inst-4': ('9cde9a0025bc', '39de8a8fe21c')}}
+..
+C5 before commit: {"old_fence": "inst-3 g1 epoch 1 rev 2", "new_fence": "inst-1 g1 epoch 2 rev 22", "takeover_s": 3.28, "first_recovery": "adopted resume=6 published=6 settled={'inst-2': {'session-1/r2-inst-2/1': 'promoted'}}", "second_recovery": "committed resume=6 published=None settled={}", "task": "r2-inst-2", "attempt": 1, "parent": 5, "published": 6, "owner_cursor": [2, 4], "private": "promoted"}
+.
+C5 after commit: {"old_fence": "inst-3 g1 epoch 1 rev 31", "new_fence": "inst-1 g1 epoch 2 rev 52", "takeover_s": 3.07, "first_recovery": "committed resume=6 published=None settled={'inst-2': {'session-1/r2-inst-2/1': 'promoted'}}", "second_recovery": "committed resume=6 published=None settled={}", "task": "r2-inst-2", "attempt": 1, "parent": 5, "published": 6, "owner_cursor": [2, 4], "private": "promoted"}
+.T5.3 overlap: {"layout": {"launcher_pid": 76184, "coordinator_pid": 138868, "hospitals": {"inst-1": 135324, "inst-2": 136368, "inst-3": 135804, "inst-4": 136220}, "split_step": {"inst-1": "127.0.0.1:54199", "inst-2": "127.0.0.1:54197", "inst-3": "127.0.0.1:54200", "inst-4": "127.0.0.1:54198"}, "etcd_voters": {"hospital-a": 136916, "hospital-b": 125928, "hospital-c": 137612, "hospital-d": 136624, "witness-w": 107200}, "threads_per_hospital": 1}, "calibration": {"before": {"inst-1": {"pid": 135324, "clock": "QueryPerformanceCounter()", "offset_us": -0.8, "bound_us": 20.2, "within_bound": true}, "inst-2": {"pid": 136368, "clock": "QueryPerformanceCounter()", "offset_us": -0.4, "bound_us": 20.4, "within_bound": true}, "inst-3": {"pid": 135804, "clock": "QueryPerformanceCounter()", "offset_us": -0.3, "bound_us": 20.7, "within_bound": true}, "inst-4": {"pid": 136220, "clock": "QueryPerformanceCounter()", "offset_us": -0.6, "bound_us": 20.7, "within_bound": true}}, "after": {"inst-1": {"pid": 135324, "clock": "QueryPerformanceCounter()", "offset_us": -1.5, "bound_us": 52.6, "within_bound": true}, "inst-2": {"pid": 136368, "clock": "QueryPerformanceCounter()", "offset_us": -3.2, "bound_us": 29.1, "within_bound": true}, "inst-3": {"pid": 135804, "clock": "QueryPerformanceCounter()", "offset_us": -0.3, "bound_us": 20.9, "within_bound": true}, "inst-4": {"pid": 136220, "clock": "QueryPerformanceCounter()", "offset_us": -0.6, "bound_us": 21.1, "within_bound": true}}}, "timeline": {"hospitals": {"inst-1": {"pids": [135324], "owner_contribution": "four-process-1/r1-inst-1/1", "owner_lease": 668399921681707550, "provider_contribution": ["four-process-1/r1-inst-4/1"], "provider_lease": [668399921681707559], "owner_batch_work_ms": [0.1, 140.2], "provider_steps_ms": [31.7, 136.6, 8]}, "inst-2": {"pids": [136368], "owner_contribution": "four-process-1/r1-inst-2/1", "owner_lease": 668399921681707553, "provider_contribution": ["four-process-1/r1-inst-1/1"], "provider_lease": [668399921681707550], "owner_batch_work_ms": [0.1, 140.2], "provider_steps_ms": [32.0, 135.6, 8]}, "inst-3": {"pids": [135804], "owner_contribution": "four-process-1/r1-inst-3/1", "owner_lease": 668399921681707556, "provider_contribution": ["four-process-1/r1-inst-2/1"], "provider_lease": [668399921681707553], "owner_batch_work_ms": [0.0, 142.6], "provider_steps_ms": [32.2, 135.7, 8]}, "inst-4": {"pids": [136220], "owner_contribution": "four-process-1/r1-inst-4/1", "owner_lease": 668399921681707559, "provider_contribution": ["four-process-1/r1-inst-3/1"], "provider_lease": [668399921681707556], "owner_batch_work_ms": [0.0, 141.1], "provider_steps_ms": [32.0, 138.1, 8]}}, "latest_start_ms": 0.1, "earliest_finish_ms": 140.2, "all_four_overlap_ms": 140.1}}
+.E.............C6 admitted boundary (three copies): snapshot revision 17, pending copies {'session-1/r2-inst-1/1': ('inst-1', 'inst-2', 'inst-3')}, recovery adopted ''
+.C6 admitted boundary (one copy missing): snapshot revision 17, pending copies {'session-1/r2-inst-1/1': ('inst-2', 'inst-3')}, recovery rerun 'shared update verified in 2 regions'
+.
+C6 live restore: {'snapshot_revision': 15, 'snapshot_keys': 25, 'old_head_after': 5, 'old_fence': Fence(holder_id='inst-3', generation='g1', epoch=1, election_revision=2), 'new_fence': Fence(holder_id='inst-3', generation='g2', epoch=2, election_revision=1000017), 'forged': Fence(holder_id='inst-3', generation='g1', epoch=2, election_revision=1000017), 'restored_revision': 1000015, 'ahead': <PrivateState.AHEAD: 'ahead'>, 'action': <Reconcile.ROLL_BACK: 'roll_back'>, 'unreferenced': 2}
+..............
+=================================== ERRORS ====================================
+_ ERROR at setup of test_a_successor_publishes_the_frozen_cohort_once_after_the_coordinator_dies_before_publication _
+
+tmp_path = WindowsPath('C:<appdata>')
+provisioned_data_dir = WindowsPath('C:<appdata>')
+certs = WindowsPath('C:<appdata>')
+etcd_cluster = <experiments.distributed.etcd_cluster.cluster.Cluster object at 0x000002013DB7AFD0>
+etcd_namespace = <function etcd_namespace.<locals>.make at 0x000002013DC998A0>
+
+    @pytest.fixture
+    def launch(tmp_path, provisioned_data_dir, certs, etcd_cluster, etcd_namespace):
+        assert len(etcd_cluster.running()) == 5
+        endpoints = [voter.endpoint for voter in etcd_cluster.voters.values()]
+>       with Launch(tmp_path / "run", provisioned_data_dir, certs, endpoints, etcd_namespace(HOSPITALS).namespace) as running:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests\unit\session\test_four_process.py:32: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Launch(root=WindowsPath('C:<appdata> 'inst-4': <Popen: returncode: None args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\...>})
+
+    def __enter__(self) -> Self:
+        self.root.mkdir(parents=True, exist_ok=True)
+        for site in HOSPITALS:
+            self._spawn(site, "hospital_main", {
+                "site": site, "root": str(self.root), "data_dir": str(self.data_dir), "certs": str(self.certs),
+                "endpoint": self.endpoints[HOSPITALS.index(site) % len(self.endpoints)], "namespace": self.namespace,
+                "threads": self.threads,
+            })  # fmt: skip
+        for site in HOSPITALS:
+>           self.hospitals[site] = self._ready(site)
+                                   ^^^^^^^^^^^^^^^^^
+
+experiments\distributed\four_process\harness.py:78: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = Launch(root=WindowsPath('C:<appdata> 'inst-4': <Popen: returncode: None args: ['C:\\Users\\kartik\\MedWeave\\venv\\Scripts\...>})
+site = 'inst-2', timeout = 180.0
+
+    def _ready(self, site: str, timeout: float = 180.0) -> dict:
+        path, started = self.root / "ready" / f"{site}.json", time.monotonic()
+        while not path.exists():
+            if self.processes[site].poll() is not None:
+                raise RuntimeError(f"hospital {site} exited before serving: see {self.root / (site + '.log')}")
+            if time.monotonic() - started > timeout:
+                raise TimeoutError(f"hospital {site} not ready in {timeout} s")
+            time.sleep(0.1)
+>       return json.loads(path.read_text())
+                          ^^^^^^^^^^^^^^^^
+
+experiments\distributed\four_process\harness.py:137: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:<appdata>')
+encoding = 'locale', errors = None, newline = None
+
+    def read_text(self, encoding=None, errors=None, newline=None):
+        """
+        Open the file in text mode, read it, and close the file.
+        """
+        # Call io.text_encoding() here to ensure any warning is raised at an
+        # appropriate stack level.
+        encoding = io.text_encoding(encoding)
+>       return PathBase.read_text(self, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+<appdata>:546: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:<appdata>')
+encoding = 'locale', errors = None, newline = None
+
+    def read_text(self, encoding=None, errors=None, newline=None):
+        """
+        Open the file in text mode, read it, and close the file.
+        """
+>       with self.open(mode='r', encoding=encoding, errors=errors, newline=newline) as f:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+<appdata>:632: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+self = WindowsPath('C:<appdata>')
+mode = 'r', buffering = -1, encoding = 'locale', errors = None, newline = None
+
+    def open(self, mode='r', buffering=-1, encoding=None,
+             errors=None, newline=None):
+        """
+        Open the file pointed to by this path and return a file object, as
+        the built-in open() function does.
+        """
+        if "b" not in mode:
+            encoding = io.text_encoding(encoding)
+>       return io.open(self, mode, buffering, encoding, errors, newline)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       PermissionError: [Errno 13] Permission denied: 'C:<appdata>'
+
+<appdata>:537: PermissionError
+254 passed, 1 error in 205.17s (0:03:25)
+EXIT STATUS: 1
+# finished 2026-12-01T10:34:50+05:30

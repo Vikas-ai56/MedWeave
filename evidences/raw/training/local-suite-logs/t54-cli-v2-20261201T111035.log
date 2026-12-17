@@ -1,0 +1,467 @@
+{
+  "command": "'C:\\Users\\kartik\\MedWeave\\venv\\Scripts\\python.exe' -m experiments.distributed.four_process --data-dir .medweave_local/t21-data --certs .medweave_local/t53/certs --out .medweave_local/t54/v2-run-20261201T111035 --budget 16 --adapter v2 --scenario overlap",
+  "overlap": {
+    "layout": {
+      "launcher_pid": 237652,
+      "coordinator_pid": 229204,
+      "hospitals": {
+        "inst-1": 218832,
+        "inst-2": 200652,
+        "inst-3": 219128,
+        "inst-4": 221864
+      },
+      "split_step": {
+        "inst-1": "127.0.0.1:60929",
+        "inst-2": "127.0.0.1:60930",
+        "inst-3": "127.0.0.1:60932",
+        "inst-4": "127.0.0.1:60931"
+      },
+      "etcd_voters": {
+        "hospital-a": 214808,
+        "hospital-b": 218616,
+        "hospital-c": 223248,
+        "hospital-d": 224684,
+        "witness-w": 226068
+      },
+      "threads_per_hospital": 1
+    },
+    "calibration": {
+      "before": {
+        "inst-1": {
+          "pid": 218832,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 0.6,
+          "bound_us": 21.5,
+          "within_bound": true
+        },
+        "inst-2": {
+          "pid": 200652,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": 0.7,
+          "bound_us": 24.7,
+          "within_bound": true
+        },
+        "inst-3": {
+          "pid": 219128,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.2,
+          "bound_us": 22.8,
+          "within_bound": true
+        },
+        "inst-4": {
+          "pid": 221864,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.5,
+          "bound_us": 23.9,
+          "within_bound": true
+        }
+      },
+      "after": {
+        "inst-1": {
+          "pid": 218832,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -0.8,
+          "bound_us": 20.8,
+          "within_bound": true
+        },
+        "inst-2": {
+          "pid": 200652,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -1.0,
+          "bound_us": 20.7,
+          "within_bound": true
+        },
+        "inst-3": {
+          "pid": 219128,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -1.1,
+          "bound_us": 20.7,
+          "within_bound": true
+        },
+        "inst-4": {
+          "pid": 221864,
+          "clock": "QueryPerformanceCounter()",
+          "offset_us": -1.0,
+          "bound_us": 20.3,
+          "within_bound": true
+        }
+      }
+    },
+    "timeline": {
+      "hospitals": {
+        "inst-1": {
+          "pids": [
+            218832
+          ],
+          "owner_contribution": "four-process-1/r1-inst-1/1",
+          "owner_lease": 2223830643569275678,
+          "provider_contribution": [
+            "four-process-1/r1-inst-4/1"
+          ],
+          "provider_lease": [
+            2223830643569275687
+          ],
+          "owner_batch_work_ms": [
+            0.0,
+            501.6
+          ],
+          "provider_steps_ms": [
+            41.4,
+            492.4,
+            32
+          ]
+        },
+        "inst-2": {
+          "pids": [
+            200652
+          ],
+          "owner_contribution": "four-process-1/r1-inst-2/1",
+          "owner_lease": 2223830643569275681,
+          "provider_contribution": [
+            "four-process-1/r1-inst-1/1"
+          ],
+          "provider_lease": [
+            2223830643569275678
+          ],
+          "owner_batch_work_ms": [
+            1.4,
+            501.9
+          ],
+          "provider_steps_ms": [
+            43.9,
+            492.5,
+            32
+          ]
+        },
+        "inst-3": {
+          "pids": [
+            219128
+          ],
+          "owner_contribution": "four-process-1/r1-inst-3/1",
+          "owner_lease": 2223830643569275684,
+          "provider_contribution": [
+            "four-process-1/r1-inst-2/1"
+          ],
+          "provider_lease": [
+            2223830643569275681
+          ],
+          "owner_batch_work_ms": [
+            4.1,
+            525.3
+          ],
+          "provider_steps_ms": [
+            47.3,
+            493.0,
+            32
+          ]
+        },
+        "inst-4": {
+          "pids": [
+            221864
+          ],
+          "owner_contribution": "four-process-1/r1-inst-4/1",
+          "owner_lease": 2223830643569275687,
+          "provider_contribution": [
+            "four-process-1/r1-inst-3/1"
+          ],
+          "provider_lease": [
+            2223830643569275684
+          ],
+          "owner_batch_work_ms": [
+            0.0,
+            502.6
+          ],
+          "provider_steps_ms": [
+            46.8,
+            514.5,
+            32
+          ]
+        }
+      },
+      "latest_start_ms": 4.1,
+      "earliest_finish_ms": 501.6,
+      "all_four_overlap_ms": 497.5
+    },
+    "outcome": {
+      "kind": "outcome",
+      "pid": 229204,
+      "t": 5272.5461877,
+      "state": "published",
+      "closure": "complete",
+      "included": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1",
+        "four-process-1/r1-inst-4/1"
+      ],
+      "excluded": [],
+      "version": 1,
+      "weights": [
+        [
+          "inst-1",
+          0.25
+        ],
+        [
+          "inst-2",
+          0.25
+        ],
+        [
+          "inst-3",
+          0.25
+        ],
+        [
+          "inst-4",
+          0.25
+        ]
+      ],
+      "detail": ""
+    },
+    "committed": {
+      "head": 1,
+      "backbone": "1143bc04ea33db4b5f40b15b2672b41f94fcb238cd763cc925c0c7cb9a157c38",
+      "consumed": [
+        "four-process-1/r1-inst-1/1",
+        "four-process-1/r1-inst-2/1",
+        "four-process-1/r1-inst-3/1",
+        "four-process-1/r1-inst-4/1"
+      ],
+      "adapter": {
+        "id": "path_cnn_v2-group",
+        "version": "1",
+        "manifest_id": "f8da37411c33e5ebf24ad1481b3484132fbb1b7303a48675fdece48a64fd16a0"
+      },
+      "layers": {
+        "backbone": [
+          [
+            "layers.0.weight",
+            [
+              64,
+              32,
+              3,
+              3
+            ]
+          ],
+          [
+            "layers.3.weight",
+            [
+              64,
+              64,
+              3,
+              3
+            ]
+          ],
+          [
+            "layers.7.weight",
+            [
+              128,
+              64,
+              3,
+              3
+            ]
+          ],
+          [
+            "layers.10.weight",
+            [
+              128,
+              128,
+              3,
+              3
+            ]
+          ]
+        ],
+        "private": {
+          "inst-1": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ],
+              [
+                "layers.3.weight",
+                [
+                  32,
+                  32,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          },
+          "inst-2": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ],
+              [
+                "layers.3.weight",
+                [
+                  32,
+                  32,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          },
+          "inst-3": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ],
+              [
+                "layers.3.weight",
+                [
+                  32,
+                  32,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          },
+          "inst-4": {
+            "head": [
+              [
+                "layers.0.weight",
+                [
+                  32,
+                  3,
+                  3,
+                  3
+                ]
+              ],
+              [
+                "layers.3.weight",
+                [
+                  32,
+                  32,
+                  3,
+                  3
+                ]
+              ]
+            ],
+            "tail": []
+          }
+        }
+      },
+      "private": {
+        "inst-1": "3656a6f6e883937aad48f0a3a6a28823b30023d50fd5e78ce051e6e6395514a8",
+        "inst-2": "e1c18a7a8d4359ffc7ab961b59f9725c3d6986958473cc396317949f44112e93",
+        "inst-3": "6c255524c528a248b7522720907bec4fbf3c97163b25bc7d801c585846816673",
+        "inst-4": "4131a6ed707591f0694fecc2abb9ea6bcb807932164521a9a3b403a2dd7420b6"
+      },
+      "cursors": {
+        "inst-1": 16,
+        "inst-2": 16,
+        "inst-3": 16,
+        "inst-4": 16
+      }
+    },
+    "reference": {
+      "private": {
+        "inst-1": "3656a6f6e883937aad48f0a3a6a28823b30023d50fd5e78ce051e6e6395514a8",
+        "inst-2": "e1c18a7a8d4359ffc7ab961b59f9725c3d6986958473cc396317949f44112e93",
+        "inst-3": "6c255524c528a248b7522720907bec4fbf3c97163b25bc7d801c585846816673",
+        "inst-4": "4131a6ed707591f0694fecc2abb9ea6bcb807932164521a9a3b403a2dd7420b6"
+      },
+      "backbone": "1143bc04ea33db4b5f40b15b2672b41f94fcb238cd763cc925c0c7cb9a157c38",
+      "samples": {
+        "inst-1": 64,
+        "inst-2": 64,
+        "inst-3": 64,
+        "inst-4": 64
+      }
+    },
+    "preset_layers": {
+      "backbone": [
+        [
+          "layers.0.weight",
+          [
+            64,
+            32,
+            3,
+            3
+          ]
+        ],
+        [
+          "layers.3.weight",
+          [
+            64,
+            64,
+            3,
+            3
+          ]
+        ],
+        [
+          "layers.7.weight",
+          [
+            128,
+            64,
+            3,
+            3
+          ]
+        ],
+        [
+          "layers.10.weight",
+          [
+            128,
+            128,
+            3,
+            3
+          ]
+        ]
+      ],
+      "private": {
+        "head": [
+          [
+            "layers.0.weight",
+            [
+              32,
+              3,
+              3,
+              3
+            ]
+          ],
+          [
+            "layers.3.weight",
+            [
+              32,
+              32,
+              3,
+              3
+            ]
+          ]
+        ],
+        "tail": []
+      }
+    },
+    "matches": {
+      "backbone": true,
+      "private": true,
+      "cursors": true,
+      "adapter": true,
+      "layers": true
+    }
+  }
+}
+v2 exit=0

@@ -1,0 +1,11 @@
+{
+  "files": {
+    "certs/ca.crt": "32ebeeef5a9011c87e96eafe9d9e1e5e766f63379f4ced15ba27e4755a90c9a5",
+    "certs/sites/inst-1.crt": "71e4cb422aa1799286b3b26af0878455d39f40a5d3aaab31492b5cebb985b201",
+    "certs/sites/inst-1.key": "449df8d0ec07c8487702b6d397fe34f54049af669b3e55ad6ccf59a68ad64263",
+    "data/pathmnist/partition-seed0/inst-1.npz": "da3177f885ae5d7aa18ee9159e6944a76a803511af5b61f74cf5b9882ae9271d",
+    "data/pathmnist/partition-seed0/manifest.json": "21047725bd20def547187c0a61db651da7b73145594cf38cd3d7109cef38077c"
+  },
+  "seed": 0,
+  "site": "inst-1"
+}

@@ -1,0 +1,5 @@
+# 2026-12-02T11:36:46Z tofu fmt/validate after the pairs fix
+OpenTofu v1.13.11
+on windows_amd64
+fmt: clean
+Success! The configuration is valid.

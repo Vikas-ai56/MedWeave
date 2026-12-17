@@ -1,0 +1,495 @@
+{
+  "environment": {
+    "python": "3.13.7",
+    "implementation": "CPython",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "grpcio": "1.85.4",
+    "protobuf": "6.33.6",
+    "stubs_generated_with": "grpcio-tools 1.81.2 (protos/requirements.txt)",
+    "etcd_protos": {
+      "tag": "v3.6.17",
+      "sha256": {
+        "api/etcdserverpb/rpc.proto": "c57117e8f4764667be927d862f4fb01fbf1faaf0f725bf2eecc3a523e12aacc6",
+        "api/mvccpb/kv.proto": "7416acaac7c76524c717df9107a8020d3c4eda92a490a35f1f211592ce8cfa1d",
+        "api/authpb/auth.proto": "e2b6936f3aee307f0f183c99613983e7d5d66e5daaf6da3cd2f4b6976db0a0a1",
+        "server/etcdserver/api/v3election/v3electionpb/v3election.proto": "8e6b703401deb3a9a73cc399e768341c0297153655e84b223ad84218ebdc2b7f"
+      }
+    }
+  },
+  "routes": {
+    "grpc": {
+      "etcd": {
+        "etcdserver": "3.6.17",
+        "etcdcluster": "3.6.0",
+        "storage": "3.6.0"
+      },
+      "scenarios": {
+        "stale_coordinator_record": {
+          "mode": "record",
+          "ttl_requested": 3,
+          "ttl_granted": 3,
+          "a": {
+            "lease": 8270757534928315652,
+            "fence": {
+              "key": "/medweave-probe/grpc/record/leader",
+              "rev": 2,
+              "txn_revision": 2
+            },
+            "keepalive_ttls": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ],
+            "held_seconds_at_write": 6.0,
+            "remaining_ttl_at_write": 2,
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 3
+            },
+            "expiry": {
+              "seconds_after_stop": 2.44,
+              "observed_at_revision": 4
+            },
+            "keepalive_ttl_after_expiry": 0
+          },
+          "b": {
+            "lease": 8270757534928315684,
+            "fence": {
+              "key": "/medweave-probe/grpc/record/leader",
+              "rev": 5,
+              "txn_revision": 5
+            },
+            "authoritative_holder": {
+              "lease": 8270757534928315684,
+              "create_revision": 5
+            },
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 6
+            }
+          },
+          "stale_write": {
+            "succeeded": false,
+            "header_revision": 5
+          },
+          "protected": {
+            "after_a": [
+              "a-1",
+              3
+            ],
+            "after_stale": [
+              "a-1",
+              3,
+              5
+            ],
+            "final": [
+              "b-1",
+              6
+            ]
+          },
+          "checks": {
+            "a_held_past_original_ttl": true,
+            "keepalive_restored_full_ttl": true,
+            "a_fenced_write_succeeded": true,
+            "a_lease_expired_and_key_gone": true,
+            "keepalive_after_expiry_reports_ttl_0": true,
+            "b_fence_newer_than_a": true,
+            "b_is_authoritative_holder": true,
+            "stale_compare_failed": true,
+            "protected_unchanged_by_stale_write": true,
+            "b_fenced_write_succeeded": true
+          }
+        },
+        "stale_coordinator_campaign": {
+          "mode": "campaign",
+          "ttl_requested": 3,
+          "ttl_granted": 3,
+          "a": {
+            "lease": 8270757534928315694,
+            "fence": {
+              "key": "/medweave-probe/grpc/campaign/leader/72c7a2285cc9a52e",
+              "rev": 8
+            },
+            "keepalive_ttls": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ],
+            "held_seconds_at_write": 6.0,
+            "remaining_ttl_at_write": 2,
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 9
+            },
+            "expiry": {
+              "seconds_after_stop": 2.44,
+              "observed_at_revision": 10
+            },
+            "keepalive_ttl_after_expiry": 0
+          },
+          "b": {
+            "lease": 8270757534928315726,
+            "fence": {
+              "key": "/medweave-probe/grpc/campaign/leader/72c7a2285cc9a54e",
+              "rev": 11
+            },
+            "authoritative_holder": {
+              "lease": 8270757534928315726,
+              "create_revision": 11
+            },
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 12
+            }
+          },
+          "stale_write": {
+            "succeeded": false,
+            "header_revision": 11
+          },
+          "protected": {
+            "after_a": [
+              "a-1",
+              9
+            ],
+            "after_stale": [
+              "a-1",
+              9,
+              11
+            ],
+            "final": [
+              "b-1",
+              12
+            ]
+          },
+          "checks": {
+            "a_held_past_original_ttl": true,
+            "keepalive_restored_full_ttl": true,
+            "a_fenced_write_succeeded": true,
+            "a_lease_expired_and_key_gone": true,
+            "keepalive_after_expiry_reports_ttl_0": true,
+            "b_fence_newer_than_a": true,
+            "b_is_authoritative_holder": true,
+            "stale_compare_failed": true,
+            "protected_unchanged_by_stale_write": true,
+            "b_fenced_write_succeeded": true
+          }
+        },
+        "watch_resume": {
+          "revisions": {
+            "r0": 14,
+            "r1": 15,
+            "r2": 16,
+            "r3": 17,
+            "r4": 18,
+            "r5": 19
+          },
+          "first_watch": {
+            "start_revision": 15,
+            "created": true,
+            "events": [
+              [
+                "v1",
+                15
+              ]
+            ]
+          },
+          "last_observed_revision": 15,
+          "resumed_watch": {
+            "start_revision": 16,
+            "events": [
+              [
+                "v2",
+                16
+              ],
+              [
+                "v3",
+                17
+              ]
+            ]
+          },
+          "authoritative_after_resume": [
+            "v3",
+            17
+          ],
+          "compacted_at": 18,
+          "watch_from_compacted_revision": {
+            "start_revision": 16,
+            "canceled": true,
+            "compact_revision": 18,
+            "events": []
+          },
+          "rebuild": {
+            "read": [
+              "v4",
+              18,
+              18
+            ],
+            "events": [
+              [
+                "v5",
+                19
+              ]
+            ]
+          },
+          "checks": {
+            "first_watch_saw_r1": true,
+            "resume_delivered_exactly_the_missed_changes": true,
+            "authoritative_read_matches_resume": true,
+            "compacted_resume_is_canceled_with_compact_revision": true,
+            "rebuild_from_read_then_watch_resumes": true
+          }
+        }
+      },
+      "seconds": 17.2
+    },
+    "gateway": {
+      "etcd": {
+        "etcdserver": "3.6.17",
+        "etcdcluster": "3.6.0",
+        "storage": "3.6.0"
+      },
+      "scenarios": {
+        "stale_coordinator_record": {
+          "mode": "record",
+          "ttl_requested": 3,
+          "ttl_granted": 3,
+          "a": {
+            "lease": 5326247803562816004,
+            "fence": {
+              "key": "/medweave-probe/gateway/record/leader",
+              "rev": 2,
+              "txn_revision": 2
+            },
+            "keepalive_ttls": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ],
+            "held_seconds_at_write": 6.0,
+            "remaining_ttl_at_write": 2,
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 3
+            },
+            "expiry": {
+              "seconds_after_stop": 2.25,
+              "observed_at_revision": 4
+            },
+            "keepalive_ttl_after_expiry": 0
+          },
+          "b": {
+            "lease": 5326247803562816034,
+            "fence": {
+              "key": "/medweave-probe/gateway/record/leader",
+              "rev": 5,
+              "txn_revision": 5
+            },
+            "authoritative_holder": {
+              "lease": 5326247803562816034,
+              "create_revision": 5
+            },
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 6
+            }
+          },
+          "stale_write": {
+            "succeeded": false,
+            "header_revision": 5
+          },
+          "protected": {
+            "after_a": [
+              "a-1",
+              3
+            ],
+            "after_stale": [
+              "a-1",
+              3,
+              5
+            ],
+            "final": [
+              "b-1",
+              6
+            ]
+          },
+          "checks": {
+            "a_held_past_original_ttl": true,
+            "keepalive_restored_full_ttl": true,
+            "a_fenced_write_succeeded": true,
+            "a_lease_expired_and_key_gone": true,
+            "keepalive_after_expiry_reports_ttl_0": true,
+            "b_fence_newer_than_a": true,
+            "b_is_authoritative_holder": true,
+            "stale_compare_failed": true,
+            "protected_unchanged_by_stale_write": true,
+            "b_fenced_write_succeeded": true
+          }
+        },
+        "stale_coordinator_campaign": {
+          "mode": "campaign",
+          "ttl_requested": 3,
+          "ttl_granted": 3,
+          "a": {
+            "lease": 5326247803562816044,
+            "fence": {
+              "key": "/medweave-probe/gateway/campaign/leader/49eaa2285d10f22c",
+              "rev": 8
+            },
+            "keepalive_ttls": [
+              3,
+              3,
+              3,
+              3,
+              3,
+              3
+            ],
+            "held_seconds_at_write": 6.0,
+            "remaining_ttl_at_write": 2,
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 9
+            },
+            "expiry": {
+              "seconds_after_stop": 2.45,
+              "observed_at_revision": 10
+            },
+            "keepalive_ttl_after_expiry": 0
+          },
+          "b": {
+            "lease": 5326247803562816076,
+            "fence": {
+              "key": "/medweave-probe/gateway/campaign/leader/49eaa2285d10f24c",
+              "rev": 11
+            },
+            "authoritative_holder": {
+              "lease": 5326247803562816076,
+              "create_revision": 11
+            },
+            "fenced_write": {
+              "succeeded": true,
+              "revision": 12
+            }
+          },
+          "stale_write": {
+            "succeeded": false,
+            "header_revision": 11
+          },
+          "protected": {
+            "after_a": [
+              "a-1",
+              9
+            ],
+            "after_stale": [
+              "a-1",
+              9,
+              11
+            ],
+            "final": [
+              "b-1",
+              12
+            ]
+          },
+          "checks": {
+            "a_held_past_original_ttl": true,
+            "keepalive_restored_full_ttl": true,
+            "a_fenced_write_succeeded": true,
+            "a_lease_expired_and_key_gone": true,
+            "keepalive_after_expiry_reports_ttl_0": true,
+            "b_fence_newer_than_a": true,
+            "b_is_authoritative_holder": true,
+            "stale_compare_failed": true,
+            "protected_unchanged_by_stale_write": true,
+            "b_fenced_write_succeeded": true
+          }
+        },
+        "watch_resume": {
+          "revisions": {
+            "r0": 14,
+            "r1": 15,
+            "r2": 16,
+            "r3": 17,
+            "r4": 18,
+            "r5": 19
+          },
+          "first_watch": {
+            "start_revision": 15,
+            "created": true,
+            "events": [
+              [
+                "v1",
+                15
+              ]
+            ]
+          },
+          "last_observed_revision": 15,
+          "resumed_watch": {
+            "start_revision": 16,
+            "events": [
+              [
+                "v2",
+                16
+              ],
+              [
+                "v3",
+                17
+              ]
+            ]
+          },
+          "authoritative_after_resume": [
+            "v3",
+            17
+          ],
+          "compacted_at": 18,
+          "watch_from_compacted_revision": {
+            "start_revision": 16,
+            "canceled": true,
+            "compact_revision": 18,
+            "events": []
+          },
+          "rebuild": {
+            "read": [
+              "v4",
+              18,
+              18
+            ],
+            "events": [
+              [
+                "v5",
+                19
+              ]
+            ]
+          },
+          "checks": {
+            "first_watch_saw_r1": true,
+            "resume_delivered_exactly_the_missed_changes": true,
+            "authoritative_read_matches_resume": true,
+            "compacted_resume_is_canceled_with_compact_revision": true,
+            "rebuild_from_read_then_watch_resumes": true
+          }
+        }
+      },
+      "json_encoding": {
+        "failed_txn_keys": [
+          "header"
+        ],
+        "failed_txn_has_succeeded": false,
+        "dead_lease_keepalive_keys": [
+          "ID",
+          "header"
+        ],
+        "dead_lease_keepalive_has_ttl": false,
+        "revision_type": "str"
+      },
+      "seconds": 16.9
+    }
+  }
+}

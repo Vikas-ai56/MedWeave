@@ -1,0 +1,5 @@
+...........E1216 13:19:37.751251   65816 ssl_transport_security_utils.cc:115] Corruption detected.
+E1216 13:19:37.751610   65816 ssl_transport_security_utils.cc:72] error:10000418:SSL routines:OPENSSL_internal:TLSV1_ALERT_UNKNOWN_CA
+E1216 13:19:37.751685   65816 secure_endpoint.cc:269] Decryption error: TSI_DATA_CORRUPTED
+.......                                                       [100%]
+18 passed in 88.69s (0:01:28)

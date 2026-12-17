@@ -1,0 +1,13 @@
+{
+  "site": "inst-3",
+  "root": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t55\\cross-host-20261201T120040\\hosts\\inst-3",
+  "agent_listen": "127.0.0.13:54747",
+  "split_step_listen": "127.0.0.13:54748",
+  "advertise": "127.0.0.13",
+  "etcd_endpoint": "127.0.0.13:54757",
+  "etcd_server_name": null,
+  "threads": 1,
+  "audit": true,
+  "audit_root": "C:\\Users\\kartik\\MedWeave\\.medweave_local\\t55\\cross-host-20261201T120040",
+  "extra": {}
+}

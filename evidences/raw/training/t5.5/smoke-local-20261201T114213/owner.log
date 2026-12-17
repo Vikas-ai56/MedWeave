@@ -1,0 +1,25 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "c:\Users\kartik\MedWeave\experiments\distributed\remote_turn.py", line 408, in <module>
+    sys.exit(main())
+             ~~~~^^
+  File "c:\Users\kartik\MedWeave\experiments\distributed\remote_turn.py", line 400, in main
+    return 1 if own(config, args.site_dir, args.provider, args.out, audit)["failures"] else 0
+                ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "c:\Users\kartik\MedWeave\experiments\distributed\remote_turn.py", line 288, in own
+    torch.save(ref_update, out / "reference-update.pt")
+    ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\kartik\MedWeave\venv\Lib\site-packages\torch\serialization.py", line 1003, in save
+    with _open_zipfile_writer(f) as opened_zipfile:
+         ~~~~~~~~~~~~~~~~~~~~^^^
+  File "C:\Users\kartik\MedWeave\venv\Lib\site-packages\torch\serialization.py", line 865, in _open_zipfile_writer
+    return container(name_or_buffer)  # type: ignore[arg-type]
+  File "C:\Users\kartik\MedWeave\venv\Lib\site-packages\torch\serialization.py", line 829, in __init__
+    torch._C.PyTorchFileWriter(
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~^
+        self.name, get_crc32_options(), _get_storage_alignment()
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    )
+    ^
+RuntimeError: Parent directory C:\Users\kartik\MedWeave\.medweave_local\t55\smoke-local-20261201T114213\out\inst-1 does not exist.

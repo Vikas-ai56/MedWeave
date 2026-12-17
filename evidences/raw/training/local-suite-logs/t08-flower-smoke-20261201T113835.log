@@ -1,0 +1,12 @@
+/mnt/c/Users/kartik/MedWeave/.medweave_local/t55/t08/run_t08.sh: line 9: /home/kartik/zsh-root/usr/bin/zsh: No such file or directory
+a8b06965200029087d5bd730944a56c1  /home/kartik/.medweave/data/pathmnist/pathmnist.npz
+clone at 7a3696b041d235814ed45a16772462a13f921db6 feat(distributed): pin model presets in the manifest, refuse mismatches
+Linux 6.18.58.1-microsoft-standard-WSL2
+24
+command: zsh coordinator/flower_app/run_local.sh --run-config "num-rounds=1"
+start=2026-12-01T06:08:39Z
+/mnt/c/Users/kartik/MedWeave/.medweave_local/t55/t08/run_t08.sh: line 20: /home/kartik/zsh-root/usr/bin/zsh: No such file or directory
+end=2026-12-01T06:08:39Z
+run_local.sh exit=127
+tail: cannot open '.medweave_local/logs/superlink.log' for reading: No such file or directory
+wsl exit=127
