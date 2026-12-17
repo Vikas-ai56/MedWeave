@@ -2502,3 +2502,35 @@ specific scheduler revision.
 **Rejected alternatives:** Reading the current scheduler would silently change the workload.
 **Risks / edge cases found:** A shallow checkout may lack the object even after a merge.
 The missing-object test checks the full commit ID in the recovery command.
+
+## [2026-12-16] Run G3 on a fresh stage, with checks on each host
+
+**Decision:** The four-region run used a new `full-4r` stage, `g3-1216`, created from this
+repository's OpenTofu code. The operator drove every step through SSM Run Command
+(`experiments/distributed/aws_run/`). Each hospital checked its own same-work parity and test
+accuracy on its own host. The Windows watchdog now passes `TF_VAR_alert_email` under its exact
+name.
+**Why:** The instances from 12 Dec were in use by another member's inference benchmarks. A fresh,
+isolated stage ensures every resource is from one plan and can be destroyed with that plan. Doing the
+parity and evaluation on each host means private weights and data never leave their hospital: only
+fingerprints, accuracy and the Backbone update are returned. On Windows, `os.environ` uppercases
+names, so OpenTofu never saw `TF_VAR_ALERT_EMAIL` as the variable and the watchdog refused to arm.
+**Rejected alternatives:** Reusing the 12 Dec hosts would have interrupted benchmarks and mixed
+the two efforts. Downloading private checkpoints to the operator for comparison breaks isolation.
+SSH would require keys and open ports; SSM needs neither.
+**Risks / edge cases found:**
+- SSM `AWS-RunShellScript` runs `/bin/sh` (dash). Scripts run under bash from a temporary file.
+- Assignments carry `base_version` as a string. The reference reads the parent Backbone as the
+  hospital does (`int(...)`).
+- Checkpoints record their optimizer. The evaluation builds the institution with the run's
+  optimizer (AdamW), not the default SGD.
+- The learning-rate schedule advances once per *task*, not once per round. In a synchronous
+  round, the four owners train at different rates. The rates depend on the round count:
+  - 1 round: 0.001, 0.001, 0.00075, 0.00025;
+  - 5 rounds: 0.001, 0.001, 0.000993, 0.000973.
+
+  Round 1 of `g3-parity` and round 1 of `g3-train` therefore published different v1s from the
+  same genesis. Same-work parity is unaffected because the reference uses each assignment's own
+  rate. Whether a synchronous round should share one rate is a proposal for the team. It is not
+  changed here.
+- PowerShell 5.1 splits `-var-file=path.json` at the dot. Run OpenTofu from bash.

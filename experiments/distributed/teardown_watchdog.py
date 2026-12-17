@@ -28,7 +28,7 @@ import shutil
 import subprocess
 import sys
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -101,6 +101,27 @@ def file_log(path: Path) -> Log:
     return write
 
 
+TOFU_VARIABLES = ("alert_email",)  # passed only through the environment, never in a file
+
+
+def operator_env(environ: Mapping[str, str]) -> dict[str, str]:
+    """A copy of `environ` in which each variable in `TOFU_VARIABLES` has the exact name tofu matches.
+
+    Windows `os.environ` upper-cases every name, so `TF_VAR_alert_email` arrives as `TF_VAR_ALERT_EMAIL`:
+    a plain-dict lookup misses it, and tofu, which matches the part after `TF_VAR_` exactly, would not see it.
+    """
+    env = dict(environ)
+    for name in TOFU_VARIABLES:
+        wanted = f"TF_VAR_{name}"
+        spellings = [key for key in env if key.upper() == wanted.upper()]
+        if spellings:
+            value = env.get(wanted, env[spellings[0]])
+            for key in spellings:
+                del env[key]
+            env[wanted] = value
+    return env
+
+
 def runner_env(base: dict[str, str], stage: str, profile: str | None) -> dict[str, str]:
     """The stage's workspace is pinned: destroy in the default workspace would find no state and remove nothing."""
     return base | {"TF_WORKSPACE": stage} | ({"AWS_PROFILE": profile} if profile else {})
@@ -132,14 +153,15 @@ def main(argv: list[str] | None = None) -> int:
     now = time.time()
     watch = Watch(deadline=now + args.minutes * 60, destroy=destroy, inventory=inventory)
     log = file_log(args.log)
-    found = problems(watch, args.var_file, now, dict(os.environ))
+    env = operator_env(os.environ)
+    found = problems(watch, args.var_file, now, env)
     log({"event": "refused" if found else "armed", "stage": args.stage, "run": args.run, "problems": found,
          "deadline": datetime.fromtimestamp(watch.deadline, UTC).isoformat(timespec="seconds"),
          "destroy": destroy, "inventory": inventory})  # fmt: skip
     if found:
         print("\n".join(found), file=sys.stderr)
         return 1
-    runner = subprocess_runner(args.log.with_name(args.log.name + ".tofu"), runner_env(dict(os.environ), args.stage, args.profile))
+    runner = subprocess_runner(args.log.with_name(args.log.name + ".tofu"), runner_env(env, args.stage, args.profile))
     return tear_down(watch, runner, time.time, time.sleep, log)
 
 
