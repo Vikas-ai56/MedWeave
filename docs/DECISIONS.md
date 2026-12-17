@@ -2502,3 +2502,19 @@ specific scheduler revision.
 **Rejected alternatives:** Reading the current scheduler would silently change the workload.
 **Risks / edge cases found:** A shallow checkout may lack the object even after a merge.
 The missing-object test checks the full commit ID in the recovery command.
+
+## [2026-12-17] The control plane uses the Fenon look
+**Status:** Accepted (inference lead, 2026-12-17); built on `ui/control-plane-theme`, not committed.
+**Decision:** The control-plane page uses the look of the Fenon review pages: white paper, ink `#090a09`, stone
+greys, orange `#d14300` as the one accent (the data path and highlights), green only for healthy, red only for
+faults, square corners, Funnel Display headings, Inter text, Fira Code labels. The header shows the MedWeave logo
+beside the title "MedWeave"; the "MW" mark and "4-Country Control Plane" are removed. Components and behaviour are
+unchanged.
+**Why:** the inference lead's chosen style for MedWeave material, so the page and the explainer read as one.
+**Rejected alternatives:** the earlier green design-note theme (tried first, replaced at the lead's request);
+keeping the dark neon theme.
+**Risks / edge cases found:** fonts load from Google Fonts, so an offline demo falls back to system fonts.
+
+## [2026-12-17] The dashboard header uses the MedWeave logo
+
+The header pairs the MedWeave title with four woven jade loops around a medical cross. The loops represent the four hospitals collaborating while keeping patient data at each site. Vite bundles the transparent PNG with the dashboard so it can load from the local server. The adjacent title supplies the accessible name.

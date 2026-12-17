@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import medweaveLogo from "../assets/medweave-logo.png";
 
 export default function PowerBar({
   ec2Data,
@@ -27,9 +28,9 @@ export default function PowerBar({
   return (
     <header className="power-bar">
       <div className="brand">
-        <div className="brand-mark">MW</div>
+        <img className="brand-logo" src={medweaveLogo} alt="" width={48} height={48} />
         <div>
-          <div className="brand-title">MedWeave 4-Country Control Plane</div>
+          <div className="brand-title">MedWeave</div>
           <div className="brand-sub">
             {inVpc ? "VPC-NATIVE (MUMBAI EC2)" : "LOCAL WORKSTATION"} • ap-south-1 / ap-southeast-1 / ap-northeast-1 / ap-southeast-2
           </div>

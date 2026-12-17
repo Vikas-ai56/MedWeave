@@ -64,7 +64,7 @@ export default function TrainingPanel({ data, onStart, onStop, onRefresh }) {
                 padding: 10,
                 borderRadius: 10,
                 background: "var(--surface-2)",
-                border: `1px solid ${m.is_leader ? "rgba(16,185,129,0.5)" : "var(--border)"}`,
+                border: `1px solid ${m.is_leader ? "var(--accent)" : "var(--border)"}`,
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>

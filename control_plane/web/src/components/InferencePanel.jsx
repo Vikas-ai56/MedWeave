@@ -180,7 +180,7 @@ export default function InferencePanel({
                 imageRendering: "pixelated",
                 borderRadius: 8,
                 border: "1px solid var(--border-strong)",
-                background: "#020617",
+                background: "var(--surface-2)",
                 objectFit: "cover",
               }}
             />
@@ -236,7 +236,7 @@ export default function InferencePanel({
               >
                 <div>
                   <span style={{ color: "var(--muted)", fontSize: 11 }}>PREDICTED TISSUE CLASS</span>
-                  <div style={{ fontSize: 16, fontWeight: 700, color: "#6ee7b7" }}>
+                  <div style={{ fontFamily: "var(--display)", fontSize: 20, fontWeight: 500, letterSpacing: "-0.02em", color: "var(--accent)" }}>
                     {inferRes.prediction} ({((inferRes.confidence || 0) * 100).toFixed(1)}%)
                   </div>
                 </div>
@@ -250,9 +250,9 @@ export default function InferencePanel({
               <div>
                 <div style={{ fontSize: 11.5, fontWeight: 600, marginBottom: 6 }}>Split Stage Latency Waterfall</div>
                 {[
-                  ["Hospital Head (local ONNX)", inferRes.head_ms, "#38bdf8"],
-                  ["mTLS Cut Tensor RPC + Backbone", inferRes.rpc_ms, inferRes.forwarded ? "#f43f5e" : "#a78bfa"],
-                  ["Hospital Tail (local ONNX)", inferRes.tail_ms, "#10b981"],
+                  ["Hospital Head (local ONNX)", inferRes.head_ms, "var(--text)"],
+                  ["mTLS Cut Tensor RPC + Backbone", inferRes.rpc_ms, inferRes.forwarded ? "var(--rose)" : "var(--accent)"],
+                  ["Hospital Tail (local ONNX)", inferRes.tail_ms, "var(--text)"],
                 ].map(([label, ms, col]) => (
                   <div key={label} style={{ marginBottom: 6 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5 }} className="mono">
@@ -274,8 +274,8 @@ export default function InferencePanel({
                 style={{
                   padding: "8px 10px",
                   borderRadius: 8,
-                  background: "rgba(16, 185, 129, 0.08)",
-                  border: "1px solid rgba(16, 185, 129, 0.25)",
+                  background: "var(--accent-tint)",
+                  border: "1px solid var(--accent)",
                   fontSize: 11.5,
                 }}
               >
@@ -301,7 +301,7 @@ export default function InferencePanel({
                     <div className="bar-track" style={{ marginTop: 3, height: 5 }}>
                       <div
                         className="bar-fill"
-                        style={{ width: `${(p.prob * 100).toFixed(1)}%`, background: "#38bdf8" }}
+                        style={{ width: `${(p.prob * 100).toFixed(1)}%`, background: "var(--text)" }}
                       />
                     </div>
                   </div>

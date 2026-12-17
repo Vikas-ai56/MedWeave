@@ -56,10 +56,10 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", fontSize: 11 }} className="mono">
-              <span className="badge badge-info">Cut Tensor (mTLS)</span>
+              <span className="badge badge-accent">Cut Tensor (mTLS)</span>
               <span className="badge badge-err">1-Hop Failover</span>
-              <span className="badge badge-warn">FL / etcd</span>
-              <span className="badge badge-ok">S3 Sync</span>
+              <span className="badge badge-info">FL / etcd</span>
+              <span className="badge">S3 Sync</span>
             </div>
           </div>
 
@@ -67,21 +67,21 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
             <svg viewBox="0 0 920 445" className="topo-svg">
               <defs>
                 <radialGradient id="glowCyan" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.45" />
-                  <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+                  <stop offset="0%" stopColor="var(--ok)" stopOpacity="0.14" />
+                  <stop offset="100%" stopColor="var(--ok)" stopOpacity="0" />
                 </radialGradient>
                 <radialGradient id="glowRose" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#f43f5e" stopOpacity="0.55" />
-                  <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
+                  <stop offset="0%" stopColor="var(--rose)" stopOpacity="0.18" />
+                  <stop offset="100%" stopColor="var(--rose)" stopOpacity="0" />
                 </radialGradient>
               </defs>
 
               {/* Grid backdrop lines */}
               {[110, 220, 330].map((y) => (
-                <line key={y} x1="0" y1={y} x2="920" y2={y} stroke="rgba(148,163,184,0.06)" />
+                <line key={y} x1="0" y1={y} x2="920" y2={y} stroke="var(--border)" strokeOpacity="0.6" />
               ))}
               {[230, 460, 690].map((x) => (
-                <line key={x} x1={x} y1="0" x2={x} y2="445" stroke="rgba(148,163,184,0.06)" />
+                <line key={x} x1={x} y1="0" x2={x} y2="445" stroke="var(--border)" strokeOpacity="0.6" />
               ))}
 
               {/* Witness links */}
@@ -90,7 +90,7 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                   key={`w-${h}`}
                   d={arcPath(COORDS.seoul, COORDS[h])}
                   fill="none"
-                  stroke="rgba(167, 139, 250, 0.16)"
+                  stroke="var(--faint)" strokeOpacity="0.55"
                   strokeWidth="1.2"
                   strokeDasharray="4 5"
                 />
@@ -105,7 +105,8 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                     key={`${u}-${v}`}
                     d={arcPath(COORDS[u], COORDS[v])}
                     fill="none"
-                    stroke={up ? "rgba(56, 189, 248, 0.25)" : "rgba(100, 116, 139, 0.16)"}
+                    stroke={up ? "var(--text)" : "var(--faint)"}
+                    strokeOpacity={up ? 0.35 : 0.3}
                     strokeWidth={up ? 1.8 : 1.1}
                     strokeDasharray={up ? "6 4" : "3 6"}
                   />
@@ -122,14 +123,14 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                 const pathD = arcPath(a, b);
                 const color =
                   anim.kind === "failover"
-                    ? "#f43f5e"
+                    ? "var(--rose)"
                     : anim.kind === "training"
-                    ? "#f59e0b"
+                    ? "var(--text)"
                     : anim.kind === "s3"
-                    ? "#10b981"
+                    ? "var(--muted)"
                     : anim.kind === "chaos"
-                    ? "#f43f5e"
-                    : "#38bdf8";
+                    ? "var(--rose)"
+                    : "var(--accent)";
 
                 return (
                   <g key={anim.id}>
@@ -137,7 +138,7 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                     <circle r="6" fill={color}>
                       <animateMotion dur="1.05s" repeatCount="1" path={pathD} fill="freeze" />
                     </circle>
-                    <circle r="11" fill={color} fillOpacity="0.25">
+                    <circle r="11" fill={color} fillOpacity="0.18">
                       <animateMotion dur="1.05s" repeatCount="1" path={pathD} fill="freeze" />
                     </circle>
                     {anim.label && (
@@ -146,7 +147,7 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                         y={(a.y + b.y) / 2 - 12}
                         fill={color}
                         fontSize="11"
-                        fontFamily="ui-monospace, monospace"
+                        fontFamily="var(--mono)"
                         textAnchor="middle"
                       >
                         {anim.label}
@@ -171,14 +172,14 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                 );
 
                 const stroke = !running
-                  ? "#475569"
+                  ? "var(--faint)"
                   : isWitness
-                  ? "#a78bfa"
+                  ? "var(--text)"
                   : gwHealthy && wkHealthy
-                  ? "#10b981"
+                  ? "var(--ok)"
                   : gwHealthy
-                  ? "#f59e0b"
-                  : "#f43f5e";
+                  ? "var(--amber)"
+                  : "var(--rose)";
 
                 return (
                   <g key={name} transform={`translate(${pos.x}, ${pos.y})`}>
@@ -191,23 +192,23 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                         cy="0"
                         r="24"
                         fill="none"
-                        stroke={activePulse.kind === "failover" || activePulse.kind === "chaos" ? "#f43f5e" : "#38bdf8"}
+                        stroke={activePulse.kind === "failover" || activePulse.kind === "chaos" ? "var(--rose)" : "var(--accent)"}
                         className="pulse-ring"
                       />
                     )}
                     <circle
                       r={isWitness ? 20 : 25}
-                      fill="#0b1322"
+                      fill="var(--bg)"
                       stroke={stroke}
                       strokeWidth="2.8"
                     />
                     <text
                       y="4"
                       textAnchor="middle"
-                      fill="#f8fafc"
+                      fill="var(--text)"
                       fontSize="11"
                       fontWeight="700"
-                      fontFamily="ui-monospace, monospace"
+                      fontFamily="var(--mono)"
                     >
                       {isWitness ? "ETCD" : name.slice(0, 3).toUpperCase()}
                     </text>
@@ -219,19 +220,19 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                       width="152"
                       height="38"
                       rx="7"
-                      fill="rgba(7,11,18,0.88)"
-                      stroke="rgba(148,163,184,0.22)"
+                      fill="var(--bg)"
+                      stroke="var(--border)"
                     />
-                    <text x="0" y="47" textAnchor="middle" fill="#e2e8f0" fontSize="11.5" fontWeight="700">
+                    <text x="0" y="47" textAnchor="middle" fill="var(--text)" fontSize="11.5" fontWeight="600" fontFamily="var(--sans)">
                       {pos.label}
                     </text>
                     <text
                       x="0"
                       y="62"
                       textAnchor="middle"
-                      fill={!running ? "#64748b" : gwHealthy ? "#6ee7b7" : isWitness ? "#c4b5fd" : "#fda4af"}
+                      fill={!running ? "var(--faint)" : gwHealthy ? "var(--ok)" : isWitness ? "var(--muted)" : "var(--rose)"}
                       fontSize="10"
-                      fontFamily="ui-monospace, monospace"
+                      fontFamily="var(--mono)"
                     >
                       {!running
                         ? `EC2 ${ec2?.state || "stopped"}`
@@ -288,11 +289,11 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
                       </td>
                       <td className="mono" style={{ fontSize: 11 }}>
                         {g.reachable ? (
-                          <span style={{ color: "#6ee7b7" }}>
+                          <span style={{ color: "var(--ok)" }}>
                             {(g.releases || []).map((r) => `${r.model}:${r.release_id.slice(0, 8)}`).join(", ") || "none"}
                           </span>
                         ) : (
-                          <span style={{ color: "#fda4af" }}>{g.error || "unreachable"}</span>
+                          <span style={{ color: "var(--rose)" }}>{g.error || "unreachable"}</span>
                         )}
                       </td>
                       <td className="mono" style={{ fontSize: 11 }}>
@@ -326,11 +327,11 @@ export default function TopologyMap({ ec2Data, gatewaysData, animations, events,
         <div className="log-box">
           {events.slice(0, 40).map((ev) => (
             <div key={ev.seq} className="log-row">
-              <span style={{ color: "#64748b", minWidth: 68 }}>
+              <span style={{ color: "var(--faint)", minWidth: 68 }}>
                 {new Date((ev.ts || 0) * 1000).toLocaleTimeString()}
               </span>
-              <span style={{ color: "#38bdf8", minWidth: 140 }}>{ev.kind}</span>
-              <span style={{ color: "#e2e8f0", overflowWrap: "anywhere" }}>
+              <span style={{ color: "var(--text)", minWidth: 140, fontWeight: 500 }}>{ev.kind}</span>
+              <span style={{ color: "var(--muted)", overflowWrap: "anywhere" }}>
                 {JSON.stringify(
                   Object.fromEntries(Object.entries(ev).filter(([k]) => !["seq", "ts", "kind"].includes(k)))
                 )}
@@ -354,7 +355,7 @@ function LatencyChart({ points }) {
           placeItems: "center",
           color: "var(--muted)",
           border: "1px dashed var(--border)",
-          borderRadius: 10,
+          borderRadius: 8,
           fontSize: 12,
         }}
       >
@@ -377,12 +378,12 @@ function LatencyChart({ points }) {
     .join(" ");
 
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: 125, background: "#050911", borderRadius: 10 }}>
-      <line x1={pad} y1={h - pad} x2={w - pad} y2={h - pad} stroke="rgba(148,163,184,0.2)" />
-      <text x={pad} y={14} fill="#8b9bb4" fontSize="10" fontFamily="ui-monospace, monospace">
+    <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: 125, background: "var(--surface-2)", borderRadius: 8 }}>
+      <line x1={pad} y1={h - pad} x2={w - pad} y2={h - pad} stroke="var(--border)" />
+      <text x={pad} y={14} fill="var(--muted)" fontSize="10" fontFamily="var(--mono)">
         max {max.toFixed(1)} ms • latest {vals[vals.length - 1].toFixed(1)} ms
       </text>
-      {points.length > 1 && <polyline fill="none" stroke="#38bdf8" strokeWidth="2.2" points={poly} />}
+      {points.length > 1 && <polyline fill="none" stroke="var(--accent)" strokeWidth="2" points={poly} />}
       {points.map((p, idx) => {
         const x = pad + idx * step;
         const y = h - pad - (p.ms / max) * (h - pad * 2);
@@ -392,7 +393,7 @@ function LatencyChart({ points }) {
             cx={x}
             cy={y}
             r="3.5"
-            fill={p.failover ? "#f43f5e" : "#10b981"}
+            fill={p.failover ? "var(--rose)" : "var(--accent)"}
           />
         );
       })}
