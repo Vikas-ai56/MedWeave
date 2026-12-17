@@ -50,6 +50,8 @@ def test_a_model_unlike_pathcnn_goes_through_import_and_assemble(tmp_path, toy_a
 
     assert backbone_report.passed
     assert backbone_report.check.samples == 64
+    with np.load(release / "smoke.npz", allow_pickle=False) as smoke:
+        assert len(smoke.files) == 16 * (len(manifest.contract.inputs) + len(manifest.contract.outputs))
     assert set(backbone_report.check.max_abs_diff) == {"backbone/backbone_output"}
     assert plug_report.passed
     [pair] = plug_report.pairs

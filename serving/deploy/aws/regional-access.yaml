@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Least-privilege inference access for one existing hospital EC2 node.
+
+Parameters:
+  ExistingInstanceRoleName:
+    Type: String
+    Description: IAM role already attached to this hospital's inference EC2 instance.
+  ExistingNodeSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+    Description: Security group already attached to this hospital EC2 instance.
+  SiteId:
+    Type: String
+    AllowedPattern: "^[a-z0-9][a-z0-9-]{0,62}$"
+  SharedBucketName:
+    Type: String
+  PrivateBucketName:
+    Type: String
+  PeerIp1:
+    Type: String
+    AllowedPattern: "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$"
+  PeerIp2:
+    Type: String
+    AllowedPattern: "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$"
+  PeerIp3:
+    Type: String
+    AllowedPattern: "^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$"
+  ArtifactPrefix:
+    Type: String
+    Default: medweave/inference
+  SharedKmsKeyArn:
+    Type: String
+    Default: ""
+    Description: Optional customer-managed KMS key for this region's shared bucket.
+  PrivateKmsKeyArn:
+    Type: String
+    Default: ""
+    Description: Optional customer-managed KMS key for this site's private bucket.
+
+Conditions:
+  HasSharedKmsKey: !Not [!Equals [!Ref SharedKmsKeyArn, ""]]
+  HasPrivateKmsKey: !Not [!Equals [!Ref PrivateKmsKeyArn, ""]]
+  HasAnyKmsKey: !Or [!Condition HasSharedKmsKey, !Condition HasPrivateKmsKey]
+
+Resources:
+  InferenceNodeReadPolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: MedWeaveInferenceReadExistingBuckets
+      Roles: [!Ref ExistingInstanceRoleName]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: ReadServingParameters
+            Effect: Allow
+            Action: [ssm:GetParameter, ssm:GetParameterHistory]
+            Resource:
+              - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/medweave/serving/manifest"
+              - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/medweave/serving/deny-list"
+              - !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/medweave/serving/worker-key"
+          - Sid: ReadThisRegionsBackboneAndIndex
+            Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${SharedBucketName}/${ArtifactPrefix}/models/*/*/artifact-index.json"
+              - !Sub "arn:${AWS::Partition}:s3:::${SharedBucketName}/${ArtifactPrefix}/models/*/*/shared/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${SharedBucketName}/${ArtifactPrefix}/bootstrap/source/*"
+          - Sid: ReadThisHospitalsPrivatePlugs
+            Effect: Allow
+            Action: s3:GetObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${PrivateBucketName}/${ArtifactPrefix}/models/*/*/sites/${SiteId}/*"
+              - !Sub "arn:${AWS::Partition}:s3:::${PrivateBucketName}/${ArtifactPrefix}/bootstrap/${SiteId}/*"
+
+  InferenceNodeKmsPolicy:
+    Type: AWS::IAM::Policy
+    Condition: HasAnyKmsKey
+    Properties:
+      PolicyName: MedWeaveInferenceDecryptExistingBucketKeys
+      Roles: [!Ref ExistingInstanceRoleName]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - !If
+            - HasSharedKmsKey
+            - Sid: DecryptRegionalSharedArtifacts
+              Effect: Allow
+              Action: kms:Decrypt
+              Resource: !Ref SharedKmsKeyArn
+            - !Ref AWS::NoValue
+          - !If
+            - HasPrivateKmsKey
+            - Sid: DecryptRegionalPrivateArtifacts
+              Effect: Allow
+              Action: kms:Decrypt
+              Resource: !Ref PrivateKmsKeyArn
+            - !Ref AWS::NoValue
+
+  PeerIngressFrom1:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ExistingNodeSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: !Sub "${PeerIp1}/32"
+      Description: Inference mTLS peering from one hospital region.
+  PeerIngressFrom2:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ExistingNodeSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: !Sub "${PeerIp2}/32"
+      Description: Inference mTLS peering from one hospital region.
+  PeerIngressFrom3:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref ExistingNodeSecurityGroupId
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      CidrIp: !Sub "${PeerIp3}/32"
+      Description: Inference mTLS peering from one hospital region.
+
+Outputs:
+  NodeSecurityGroupId:
+    Value: !Ref ExistingNodeSecurityGroupId

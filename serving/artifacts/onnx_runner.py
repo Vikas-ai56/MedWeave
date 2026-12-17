@@ -8,6 +8,7 @@ threads at once. A part whose card allows `max_batch` above 1 must declare its b
 run at most that many requests in one call; a part with `max_batch` 1 must declare it as exactly 1. Design: docs/inference/02-artifacts-and-importer.md.
 """
 
+import os
 from collections.abc import Iterator, Mapping, Sequence
 from typing import Self
 
@@ -44,7 +45,14 @@ class OnnxRunner:
         # Requests already run concurrently. Avoid a pool per model part competing for every core.
         options.intra_op_num_threads = 1
         options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
-        session = ort.InferenceSession(data, sess_options=options, providers=["CPUExecutionProvider"])
+        provider = os.environ.get("MEDWEAVE_ONNX_PROVIDER", "CPUExecutionProvider")
+        available = ort.get_available_providers()
+        if provider not in available:
+            raise ModelFileError(f"the configured ONNX provider {provider!r} is not available in this runtime")
+        providers = [provider]
+        if provider != "CPUExecutionProvider":
+            providers.append("CPUExecutionProvider")
+        session = ort.InferenceSession(data, sess_options=options, providers=providers)
         open_batch = max_batch > 1
         check_declared("inputs", declared(session.get_inputs(), open_batch), expected(inputs, open_batch))
         check_declared("outputs", declared(session.get_outputs(), open_batch), expected(outputs, open_batch))

@@ -10,7 +10,11 @@ a release can serve any request and a retry is safe. Parity with training was pr
 made; the file's SHA-256 ties this file to that proof. Design: docs/inference/03-deployed-path.md.
 """
 
+import hmac
+import json
+import logging
 import threading
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -29,6 +33,8 @@ from serving.worker.batching import Batcher
 
 PROTOBUF = "application/x-protobuf"
 GROUPING_TOLERANCE = 1e-4
+logger = logging.getLogger("medweave.worker")
+logger.setLevel(logging.INFO)
 
 
 class WorkerStartError(RuntimeError):
@@ -55,7 +61,7 @@ class Counter:
             return self.active, self.served
 
 
-def create_app(release_folder: Path) -> FastAPI:
+def create_app(release_folder: Path, worker_key: str | None = None) -> FastAPI:
     manifest = read_release(release_folder)
     backbone = read_backbone(release_folder, manifest)
     max_batch = manifest.backbone.max_batch
@@ -90,33 +96,192 @@ def create_app(release_folder: Path) -> FastAPI:
             "largest_batch": groups.largest,
         }
 
+    @app.get("/healthz")
+    def healthz() -> dict[str, object]:
+        # create_app only returns after the release is verified and the warm-up passes.
+        return {"ready": True, "release_id": manifest.release_id}
+
     @app.post("/v1/forward")
     async def forward(http_request: Request) -> Response:
+        request_id = ""
+        body_size = 0
+        if worker_key is not None and not hmac.compare_digest(
+            http_request.headers.get("x-medweave-worker-key", ""), worker_key
+        ):
+            response = refuse(401, "worker authentication failed")
+            log_request(request_id, response.status_code, body_size)
+            return response
+        max_request_bytes = sum(spec.nbytes for spec in manifest.contract.inputs) + 1024
+        body = bytearray()
+        async for chunk in http_request.stream():
+            if len(body) + len(chunk) > max_request_bytes:
+                response = refuse(400, "request exceeds the release size limit")
+                log_request(request_id, response.status_code, len(body) + len(chunk))
+                return response
+            body.extend(chunk)
+        body_size = len(body)
         request = pb.ForwardRequest()
         try:
-            request.ParseFromString(await http_request.body())
+            request.ParseFromString(body)
         except DecodeError:
-            return refuse(400, "not a ForwardRequest")
-        return await run_in_threadpool(run, request)
+            response = refuse(400, "not a ForwardRequest")
+            log_request(request_id, response.status_code, body_size)
+            return response
+        request_id = request.request_id
+        response, compute_ms = await run_in_threadpool(run, request)
+        log_request(request_id, response.status_code, body_size, compute_ms)
+        return response
 
-    def run(request: pb.ForwardRequest) -> Response:
+    def log_request(request_id: str, status: int, body_size: int, compute_ms: float = 0.0) -> None:
+        logger.info(
+            json.dumps(
+                {
+                    "request_id": request_id,
+                    "status": status,
+                    "bytes": body_size,
+                    "compute_ms": round(compute_ms, 3),
+                },
+                separators=(",", ":"),
+            )
+        )
+
+    def run(request: pb.ForwardRequest) -> tuple[Response, float]:
         if request.release_id != manifest.release_id:
-            return refuse(409, "this worker serves another release")
+            return refuse(409, "this worker serves another release"), 0.0
         try:
             arrays = from_bytes(request.tensors, manifest.contract.inputs)
         except TensorSizeError as error:
-            return refuse(400, str(error))
+            return refuse(400, str(error)), 0.0
         counter.enter()
         ok = False
         try:
+            compute_started = time.perf_counter()
             outputs = batcher.run(arrays)
+            compute_ms = (time.perf_counter() - compute_started) * 1000
             reply = make_reply(request, to_bytes(outputs, manifest.contract.outputs))
             ok = True
         finally:
             counter.leave(ok)
-        return Response(reply.SerializeToString(), media_type=PROTOBUF)
+        return Response(reply.SerializeToString(), media_type=PROTOBUF), compute_ms
 
     return app
+
+
+def create_multi_app(release_store: Path, worker_key: str | None = None) -> FastAPI:
+    """Serve every verified release installed under a store root at one stable local worker URL.
+
+    A release folder can also be passed directly. This lets an EC2 node keep the current and outgoing
+    releases loaded during a handover without assigning a different port to each model version.
+    """
+    folders = [release_store] if (release_store / "release.json").is_file() else sorted(
+        path for path in release_store.iterdir() if path.is_dir() and (path / "release.json").is_file()
+    ) if release_store.is_dir() else []
+    if not folders:
+        raise WorkerStartError(f"no installed releases found in {release_store}")
+    releases = {}
+    batchers = {}
+    for folder in folders:
+        manifest = read_release(folder)
+        if manifest.release_id in releases:
+            raise WorkerStartError(f"release {manifest.release_id} is installed more than once")
+        backbone = read_backbone(folder, manifest)
+        self_test(backbone, manifest.backbone.max_batch)
+        releases[manifest.release_id] = (manifest, backbone)
+        batchers[manifest.release_id] = Batcher(backbone, manifest.backbone.max_batch)
+    max_request_bytes = max(sum(spec.nbytes for spec in manifest.contract.inputs) + 1024 for manifest, _ in releases.values())
+    counter = Counter()
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        for batcher in batchers.values():
+            batcher.close()
+
+    app = FastAPI(title="MedWeave Backbone workers", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    def refuse(status: int, reason: str) -> Response:
+        return JSONResponse({"error": reason}, status_code=status)
+
+    @app.get("/healthz")
+    def healthz() -> dict[str, object]:
+        return {"ready": True, "release_ids": sorted(releases)}
+
+    @app.get("/v1/status")
+    def status() -> dict[str, object]:
+        active, served = counter.snapshot()
+        return {
+            "ready": True,
+            "release_ids": sorted(releases),
+            "active": active,
+            "served": served,
+            "max_batch": {release_id: manifest.backbone.max_batch for release_id, (manifest, _) in releases.items()},
+        }
+
+    @app.post("/v1/forward")
+    async def forward(http_request: Request) -> Response:
+        request_id = ""
+        if worker_key is not None and not hmac.compare_digest(
+            http_request.headers.get("x-medweave-worker-key", ""), worker_key
+        ):
+            response = refuse(401, "worker authentication failed")
+            log_multi_request(request_id, response.status_code, 0)
+            return response
+        body = bytearray()
+        async for chunk in http_request.stream():
+            if len(body) + len(chunk) > max_request_bytes:
+                response = refuse(400, "request exceeds the installed release size limit")
+                log_multi_request(request_id, response.status_code, len(body) + len(chunk))
+                return response
+            body.extend(chunk)
+        request = pb.ForwardRequest()
+        try:
+            request.ParseFromString(body)
+        except DecodeError:
+            response = refuse(400, "not a ForwardRequest")
+            log_multi_request(request_id, response.status_code, len(body))
+            return response
+        request_id = request.request_id
+        loaded = releases.get(request.release_id)
+        if loaded is None:
+            response = refuse(409, "this worker does not have the requested release installed")
+            log_multi_request(request_id, response.status_code, len(body))
+            return response
+        manifest, _ = loaded
+        if len(body) > sum(spec.nbytes for spec in manifest.contract.inputs) + 1024:
+            response = refuse(400, "request exceeds the release size limit")
+            log_multi_request(request_id, response.status_code, len(body))
+            return response
+        response, compute_ms = await run_in_threadpool(run_multi, request, manifest)
+        log_multi_request(request_id, response.status_code, len(body), compute_ms)
+        return response
+
+    def run_multi(request: pb.ForwardRequest, manifest) -> tuple[Response, float]:
+        try:
+            arrays = from_bytes(request.tensors, manifest.contract.inputs)
+        except TensorSizeError as error:
+            return refuse(400, str(error)), 0.0
+        counter.enter()
+        ok = False
+        try:
+            compute_started = time.perf_counter()
+            outputs = batchers[manifest.release_id].run(arrays)
+            compute_ms = (time.perf_counter() - compute_started) * 1000
+            reply = make_reply(request, to_bytes(outputs, manifest.contract.outputs))
+            ok = True
+        finally:
+            counter.leave(ok)
+        return Response(reply.SerializeToString(), media_type=PROTOBUF), compute_ms
+
+    return app
+
+
+def log_multi_request(request_id: str, status: int, body_size: int, compute_ms: float = 0.0) -> None:
+    logger.info(
+        json.dumps(
+            {"request_id": request_id, "status": status, "bytes": body_size, "compute_ms": round(compute_ms, 3)},
+            separators=(",", ":"),
+        )
+    )
 
 
 def self_test(backbone: Runner, max_batch: int = 1) -> None:

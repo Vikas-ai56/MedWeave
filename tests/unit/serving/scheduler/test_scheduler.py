@@ -175,6 +175,15 @@ def test_batch_never_takes_the_last_slot_so_urgent_starts_at_once(harness_for):
     assert harness.granted == ["batch-1", "urgent"]
 
 
+def test_critical_reserve_keeps_a_slot_open_for_urgent_work(harness_for):
+    harness = harness_for(capacity=2, max_queue=8, reserve_slots=0, reserve_critical_slots=1)
+    harness.submit("routine-1")
+    harness.submit("routine-2")
+    assert harness.granted == ["routine-1"]
+    harness.submit("urgent", effective=URGENT)
+    assert harness.granted == ["routine-1", "urgent"]
+
+
 def test_a_full_queue_displaces_batch_for_urgent_and_refuses_batch_for_routine(harness_for):
     harness = harness_for(capacity=1, max_queue=2)
     harness.submit("running")
@@ -226,6 +235,26 @@ def test_load_reports_running_and_queued_work_by_class(harness_for):
     assert load.queued == {URGENT: 0, ROUTINE: 1, BATCH: 1}
 
 
+def test_a_site_routine_cap_does_not_block_its_urgent_requests(harness_for):
+    harness = harness_for(capacity=2, reserve_slots=0, site_caps={ROUTINE: 1, URGENT: 2})
+    harness.submit("routine", site="a", effective=ROUTINE)
+    harness.submit("routine-over-cap", site="a", effective=ROUTINE)
+    harness.submit("urgent-same-site", site="a", effective=URGENT)
+    harness.finish_all()
+    assert harness.refused["routine-over-cap"].startswith("busy:the site's class limit is full")
+    assert "urgent-same-site" in harness.granted
+
+
+def test_a_measured_deadline_floor_refuses_before_queueing(harness_for):
+    harness = harness_for(capacity=1, deadline_floor={"m": 0.4}, deadline_margin=0.2)
+    with (
+        pytest.raises(Busy, match="measured forward-time floor"),
+        harness.scheduler.slot(site="a", key="m", effective=ROUTINE, deadline_at=harness.scheduler.clock() + 0.5),
+    ):
+        pass
+    assert harness.scheduler.waiting == []
+
+
 def test_many_threads_never_exceed_capacity_and_all_finish():
     scheduler = Scheduler(Policy(capacity=3, max_queue=100))
     active, peak, done = [0], [0], Counter()
@@ -252,7 +281,17 @@ def test_many_threads_never_exceed_capacity_and_all_finish():
     assert (scheduler.running, scheduler.urgent_open, scheduler.waiting) == (0, 0, [])
 
 
-@pytest.mark.parametrize("bad", [{"capacity": 0}, {"min_slots": 0}, {"smoothing": 0}, {"initial_service": 0}, {"max_queue": -1}])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"capacity": 0},
+        {"min_slots": 0},
+        {"smoothing": 0},
+        {"initial_service": 0},
+        {"max_queue": -1},
+        {"capacity": 1, "reserve_critical_slots": 1},
+    ],
+)
 def test_nonsense_policies_are_refused(bad):
     with pytest.raises(ValueError):
         Policy(**bad)

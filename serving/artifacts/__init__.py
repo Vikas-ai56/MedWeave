@@ -6,6 +6,8 @@ when its format is loaded, so a machine needs only the runtimes it serves.
 """
 
 from serving.artifacts.parts import load_backbone, load_head, load_tail
+from serving.artifacts.regional import Bucket, RegionalArtifactStore
+from serving.artifacts.registry import ArtifactRegistryError, S3ArtifactStore
 from serving.artifacts.release_folder import (
     Plugs,
     read_backbone,
@@ -15,9 +17,13 @@ from serving.artifacts.release_folder import (
 from serving.artifacts.runner import ModelFileError, Runner, load_runner
 
 __all__ = [
+    "ArtifactRegistryError",
+    "Bucket",
     "ModelFileError",
     "Plugs",
+    "RegionalArtifactStore",
     "Runner",
+    "S3ArtifactStore",
     "load_backbone",
     "load_head",
     "load_runner",

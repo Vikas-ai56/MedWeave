@@ -3,6 +3,7 @@ and "busy" turning into failover."""
 
 import threading
 import time
+import uuid
 
 import grpc
 import numpy as np
@@ -88,7 +89,7 @@ def test_a_routine_model_is_never_served_as_urgent_even_to_a_site_that_may_ask(s
 def test_a_request_that_names_no_class_is_routine(stack, live_release):
     address, _, _ = stack.node("node-a")
     stub, channel = raw(stack, "inst-1", address)
-    request = pb.ForwardRequest(request_id="r", release_id=live_release.manifest.release_id, tensors=cut_payloads(live_release))
+    request = pb.ForwardRequest(request_id=str(uuid.uuid4()), release_id=live_release.manifest.release_id, tensors=cut_payloads(live_release))
     _, call = stub.Forward.with_call(request, timeout=5)
     channel.close()
     assert dict(call.trailing_metadata())[CLASS_HEADER] == "routine"
@@ -178,7 +179,7 @@ def test_a_refusal_carries_the_retry_after_in_milliseconds(stack, live_release):
     sender.send("occupant", "inst-1", ROUTINE, deadline=5.0)
     wait_for(lambda: stack.schedulers["node-a"].load().running == 1)
     stub, channel = raw(stack, "inst-1", address)
-    request = pb.ForwardRequest(request_id="r", release_id=live_release.manifest.release_id, tensors=cut_payloads(live_release))
+    request = pb.ForwardRequest(request_id=str(uuid.uuid4()), release_id=live_release.manifest.release_id, tensors=cut_payloads(live_release))
     with pytest.raises(grpc.RpcError) as refused:
         stub.Forward(request, timeout=0.5)
     channel.close()

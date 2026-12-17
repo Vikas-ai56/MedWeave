@@ -1,0 +1,12 @@
+{
+  "untrusted_ca_rejected": "NotAnswered",
+  "deny_list_hot_revocation": "PERMISSION_DENIED: device certificate is denied",
+  "ec2_ssm_write_denied_least_privilege": true,
+  "restored_after_unblock": true,
+  "log_privacy_leak_hits": 0,
+  "durable_queue": {
+    "submitted_while_gateway_down": 12,
+    "answered_after_restart_and_recovery": 12,
+    "collection_ms": 63.72
+  }
+}

@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  Least-privilege IAM policy attached to Mumbai EC2 role so the MedWeave Control Plane
+  can manage the 5 MedWeave EC2 nodes, SSM manifests/deny-lists/commands, and S3 artifacts.
+
+Parameters:
+  ExistingInstanceRoleName:
+    Type: String
+    Default: medweave-mumbai-ec2-role
+
+Resources:
+  MedWeaveControlPlanePolicy:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: MedWeaveControlPlaneOrchestration
+      Roles:
+        - !Ref ExistingInstanceRoleName
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DescribeAllInstancesAndSsmStatus
+            Effect: Allow
+            Action:
+              - ec2:DescribeInstances
+              - ssm:GetCommandInvocation
+              - ssm:ListCommandInvocations
+              - ssm:DescribeInstanceInformation
+            Resource: '*'
+          - Sid: PowerControlMedWeaveNodesOnly
+            Effect: Allow
+            Action:
+              - ec2:StartInstances
+              - ec2:StopInstances
+              - ec2:RebootInstances
+            Resource:
+              - !Sub arn:aws:ec2:ap-south-1:${AWS::AccountId}:instance/i-0f85b145c681df193
+              - !Sub arn:aws:ec2:ap-southeast-1:${AWS::AccountId}:instance/i-014aa080134b2a7ad
+              - !Sub arn:aws:ec2:ap-northeast-1:${AWS::AccountId}:instance/i-0c54815783eac6f15
+              - !Sub arn:aws:ec2:ap-southeast-2:${AWS::AccountId}:instance/i-046e3825736e43ddf
+              - !Sub arn:aws:ec2:ap-northeast-2:${AWS::AccountId}:instance/i-01a186338c14659b3
+          - Sid: RunShellCommandsOnHospitalNodes
+            Effect: Allow
+            Action:
+              - ssm:SendCommand
+            Resource:
+              - arn:aws:ssm:*:*:document/AWS-RunShellScript
+              - !Sub arn:aws:ec2:ap-south-1:${AWS::AccountId}:instance/i-0f85b145c681df193
+              - !Sub arn:aws:ec2:ap-southeast-1:${AWS::AccountId}:instance/i-014aa080134b2a7ad
+              - !Sub arn:aws:ec2:ap-northeast-1:${AWS::AccountId}:instance/i-0c54815783eac6f15
+              - !Sub arn:aws:ec2:ap-southeast-2:${AWS::AccountId}:instance/i-046e3825736e43ddf
+              - !Sub arn:aws:ec2:ap-northeast-2:${AWS::AccountId}:instance/i-01a186338c14659b3
+          - Sid: ManageServingSsmParameters
+            Effect: Allow
+            Action:
+              - ssm:GetParameter
+              - ssm:GetParameters
+              - ssm:GetParameterHistory
+              - ssm:PutParameter
+            Resource:
+              - !Sub arn:aws:ssm:*:${AWS::AccountId}:parameter/medweave/*
+          - Sid: ManageMedWeaveBuckets
+            Effect: Allow
+            Action:
+              - s3:ListBucket
+              - s3:ListBucketVersions
+              - s3:GetObject
+              - s3:GetObjectVersion
+              - s3:PutObject
+              - s3:DeleteObject
+              - s3:DeleteObjectVersion
+            Resource:
+              - arn:aws:s3:::medweave-mumbai-bucket-shared
+              - arn:aws:s3:::medweave-mumbai-bucket-shared/*
+              - arn:aws:s3:::medweave-mumbai-bucket-private
+              - arn:aws:s3:::medweave-mumbai-bucket-private/*
+              - arn:aws:s3:::medweave-singapore-bucket-shared
+              - arn:aws:s3:::medweave-singapore-bucket-shared/*
+              - arn:aws:s3:::medweave-singapore-bucket-private
+              - arn:aws:s3:::medweave-singapore-bucket-private/*
+              - arn:aws:s3:::medweave-tokyo-bucket-shared
+              - arn:aws:s3:::medweave-tokyo-bucket-shared/*
+              - arn:aws:s3:::medweave-tokyo-bucket-private
+              - arn:aws:s3:::medweave-tokyo-bucket-private/*
+              - arn:aws:s3:::medweave-sydney-bucket-shared
+              - arn:aws:s3:::medweave-sydney-bucket-shared/*
+              - arn:aws:s3:::medweave-sydney-bucket-private
+              - arn:aws:s3:::medweave-sydney-bucket-private/*
+          - Sid: DecryptAndEncryptPrivateBucketKeys
+            Effect: Allow
+            Action:
+              - kms:Decrypt
+              - kms:Encrypt
+              - kms:GenerateDataKey
+              - kms:DescribeKey
+            Resource:
+              - !Sub arn:aws:kms:ap-south-1:${AWS::AccountId}:key/074d2ea8-932e-4c5d-a090-1f91de1b4c7d
+              - !Sub arn:aws:kms:ap-southeast-1:${AWS::AccountId}:key/91fe22bf-cc26-4d5a-b46d-f6335fdf9f2f
+              - !Sub arn:aws:kms:ap-northeast-1:${AWS::AccountId}:key/1bf732f4-0a8b-4642-9558-107fcb29b063
+              - !Sub arn:aws:kms:ap-southeast-2:${AWS::AccountId}:key/3ca1cb5b-1688-48b1-9a55-af24f1d10012

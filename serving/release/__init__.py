@@ -1,5 +1,6 @@
-"""Operator tool for releases: `assemble` builds `release.json` (02); publish and withdraw come in 06. No torch."""
+"""Operator tools for assembling releases and transitioning a local serving manifest. No torch."""
 
 from serving.release.assemble import ReleaseError, assemble
+from serving.release.transitions import TransitionError, expire, publish, withdraw
 
-__all__ = ["ReleaseError", "assemble"]
+__all__ = ["ReleaseError", "TransitionError", "assemble", "expire", "publish", "withdraw"]

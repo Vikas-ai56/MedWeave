@@ -1,0 +1,3 @@
+# Used only by the operator that deploys Modal workers; never installed on the gateway or hospital PC.
+-r worker.txt
+modal==1.7.0

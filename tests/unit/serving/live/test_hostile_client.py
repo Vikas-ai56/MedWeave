@@ -4,6 +4,7 @@ with a bare gRPC stub instead of the well-behaved client."""
 
 import threading
 import time
+import uuid
 
 import grpc
 import pytest
@@ -25,9 +26,12 @@ def channel_credentials(stack, site):
     )
 
 
-def forward_request(live_release, request_id="r", **fields):
+def forward_request(live_release, request_id=None, **fields):
     return pb.ForwardRequest(
-        request_id=request_id, release_id=live_release.manifest.release_id, tensors=cut_payloads(live_release), **fields
+        request_id=request_id or str(uuid.uuid4()),
+        release_id=live_release.manifest.release_id,
+        tensors=cut_payloads(live_release),
+        **fields,
     )
 
 
@@ -49,7 +53,7 @@ class Flood:
         channel = grpc.secure_channel(address, credentials)
         stub = rpc.InferenceStub(channel)
         try:
-            stub.Forward(forward_request(live_release, f"{site}-{index}", request_class=request_class), timeout=timeout)
+            stub.Forward(forward_request(live_release, str(uuid.uuid4()), request_class=request_class), timeout=timeout)
             code = "OK"
         except grpc.RpcError as error:
             code = error.code().name
@@ -140,14 +144,15 @@ def test_a_message_over_the_size_limit_is_refused_and_the_node_keeps_serving(sta
 def test_a_request_given_up_on_while_waiting_never_reaches_the_worker(stack, live_release):
     address, recorder, _ = stack.node("node-a", Policy(capacity=1, max_queue=20, initial_service=0.3))
     recorder.delay = 0.3
+    occupant_id = str(uuid.uuid4())
     occupant_stub, occupant_channel = raw(stack, "inst-2", address)
-    occupant = threading.Thread(target=lambda: occupant_stub.Forward(forward_request(live_release, "occupant"), timeout=10), daemon=True)
+    occupant = threading.Thread(target=lambda: occupant_stub.Forward(forward_request(live_release, occupant_id), timeout=10), daemon=True)
     occupant.start()
     wait_for(lambda: stack.schedulers["node-a"].load().running == 1)
     abandoned = []
     for index in range(8):
         stub, channel = raw(stack, "inst-2", address)
-        abandoned.append((channel, stub.Forward.future(forward_request(live_release, f"gone-{index}"), timeout=10)))
+        abandoned.append((channel, stub.Forward.future(forward_request(live_release, str(uuid.uuid4())), timeout=10)))
     wait_for(lambda: stack.schedulers["node-a"].load().queued[RequestClass.ROUTINE] >= 6)
     for channel, call in abandoned:
         call.cancel()
@@ -156,4 +161,4 @@ def test_a_request_given_up_on_while_waiting_never_reaches_the_worker(stack, liv
     occupant.join(timeout=10)
     occupant_channel.close()
     time.sleep(0.5)
-    assert [seen.request_id for seen in recorder.requests] == ["occupant"]
+    assert [seen.request_id for seen in recorder.requests] == [occupant_id]

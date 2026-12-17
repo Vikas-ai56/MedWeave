@@ -59,16 +59,32 @@ class Policy:
     max_queue: int = 32
     urgent_cap: int | None = None
     reserve_slots: int = 1
+    reserve_critical_slots: int = 0
     min_slots: int = 1
     initial_service: float = 0.05
     smoothing: float = 0.3
     deadline_caps: Mapping[RequestClass, float] = field(default_factory=default_deadline_caps)
+    site_caps: Mapping[RequestClass, int] = field(default_factory=dict)
+    deadline_floor: Mapping[str, float] = field(default_factory=dict)
+    deadline_margin: float = 0.2
 
     def __post_init__(self) -> None:
-        if self.capacity < 1 or self.max_queue < 0 or self.reserve_slots < 0 or self.min_slots < 1:
+        if (
+            self.capacity < 1
+            or self.max_queue < 0
+            or self.reserve_slots < 0
+            or self.reserve_critical_slots < 0
+            or self.min_slots < 1
+        ):
             raise ValueError("capacity and min_slots must be at least 1; max_queue and reserve_slots cannot be negative")
+        if self.reserve_critical_slots >= self.capacity:
+            raise ValueError("critical reserve must be smaller than capacity")
         if not 0 < self.smoothing <= 1 or self.initial_service <= 0:
             raise ValueError("smoothing must be in (0, 1] and initial_service positive")
+        if any(cap < 1 for cap in self.site_caps.values()):
+            raise ValueError("per-site class caps must be positive")
+        if any(seconds < 0 for seconds in self.deadline_floor.values()) or self.deadline_margin < 0:
+            raise ValueError("deadline floors and margin cannot be negative")
 
     @property
     def urgent_limit(self) -> int:
@@ -120,7 +136,9 @@ class Scheduler:
         self.waiting: list[Ticket] = []
         self.running = 0
         self.running_batch = 0
+        self.running_urgent = 0
         self.running_by_site: Counter[str] = Counter()
+        self.running_by_site_class: Counter[tuple[str, RequestClass]] = Counter()
         self.urgent_open = 0
         self.service: dict[str, float] = {}
         self.overall = self.policy.initial_service
@@ -178,6 +196,15 @@ class Scheduler:
                 tier, demoted = RequestClass.ROUTINE, True
             self.sequence += 1
             ticket = Ticket(site, key, tier, deadline_at, self.sequence, now)
+            cap = self.policy.site_caps.get(tier)
+            site_class_open = self.running_by_site_class[(site, tier)] + sum(
+                queued.site == site and queued.tier is tier for queued in self.waiting
+            )
+            if cap is not None and site_class_open >= cap:
+                raise Busy(0.0, "the site's class limit is full")
+            floor = self.policy.deadline_floor.get(key, 0.0) + (self.policy.deadline_margin if key in self.policy.deadline_floor else 0.0)
+            if deadline_at - now < floor:
+                raise Busy(0.0, "the remaining deadline is below the measured forward-time floor")
             wait = self.estimate_wait(ticket)
             if wait + self.service_of(key) > deadline_at - now:
                 raise Busy(wait, "the expected wait exceeds the deadline")
@@ -207,9 +234,11 @@ class Scheduler:
         with self.condition:
             self.running -= 1
             self.running_by_site[ticket.site] -= 1
+            self.running_by_site_class[(ticket.site, ticket.tier)] -= 1
             if ticket.tier is RequestClass.BATCH:
                 self.running_batch -= 1
             if ticket.tier is RequestClass.URGENT:
+                self.running_urgent -= 1
                 self.urgent_open -= 1
             if measured:
                 smoothing = self.policy.smoothing
@@ -235,8 +264,11 @@ class Scheduler:
             ticket.state, ticket.granted_at = GRANTED, now
             self.running += 1
             self.running_by_site[ticket.site] += 1
+            self.running_by_site_class[(ticket.site, ticket.tier)] += 1
             if ticket.tier is RequestClass.BATCH:
                 self.running_batch += 1
+            if ticket.tier is RequestClass.URGENT:
+                self.running_urgent += 1
             granted = True
         if granted:
             self.condition.notify_all()
@@ -245,7 +277,15 @@ class Scheduler:
         if self.running >= self.policy.capacity:
             return None
         batch_open = self.running_batch < self.policy.batch_limit
-        candidates = [ticket for ticket in self.waiting if batch_open or ticket.tier is not RequestClass.BATCH]
+        noncritical_open = (
+            self.running - self.running_urgent < self.policy.capacity - self.policy.reserve_critical_slots
+        )
+        candidates = [
+            ticket
+            for ticket in self.waiting
+            if (batch_open or ticket.tier is not RequestClass.BATCH)
+            and (noncritical_open or ticket.tier is RequestClass.URGENT)
+        ]
         if not candidates:
             return None
         shares = self.shares()
@@ -264,7 +304,10 @@ class Scheduler:
 
     def estimate_wait(self, ticket: Ticket) -> float:
         ahead = [other for other in self.waiting if RANK[other.tier] <= RANK[ticket.tier]]
-        full = self.running >= self.policy.capacity
+        full = self.running >= self.policy.capacity or (
+            ticket.tier is not RequestClass.URGENT
+            and self.running - self.running_urgent >= self.policy.capacity - self.policy.reserve_critical_slots
+        )
         if not full and not ahead:
             return 0.0
         queued = sum(self.service_of(other.key) for other in ahead) / self.policy.capacity

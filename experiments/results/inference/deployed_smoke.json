@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-12-16T16:54:21.157631+00:00",
+  "model": "pathcnn",
+  "release_id": "852e3c4a709291f53aadba235181543a54025c5c6acd7d45afe15364127fb5d0",
+  "site_id": "inst-1",
+  "endpoint_count": 4,
+  "requested": 100,
+  "passed": 100,
+  "failed": 0,
+  "tolerance": 0.001,
+  "cold_first_request_ms": 41.746415000034176,
+  "warm_latency_ms": {
+    "p50_ms": 2.41,
+    "p95_ms": 2.84,
+    "p99_ms": 3.448
+  }
+}

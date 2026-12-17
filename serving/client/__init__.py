@@ -3,6 +3,8 @@
 from serving.client.client import (
     Credentials,
     InferenceClient,
+    InvalidOutput,
+    MissingReleasePlugs,
     NotAnswered,
     Prediction,
     Rejected,
@@ -19,6 +21,8 @@ __all__ = [
     "Credentials",
     "DurableClient",
     "InferenceClient",
+    "InvalidOutput",
+    "MissingReleasePlugs",
     "NotAnswered",
     "Prediction",
     "QueuePolicy",

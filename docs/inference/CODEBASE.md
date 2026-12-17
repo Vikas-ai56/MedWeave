@@ -162,6 +162,21 @@ Skip [`wire/inference_pb2.py`](../../serving/wire/inference_pb2.py): it is gener
 | [`protos/README.md`](../../protos/README.md) | The command that regenerates `inference_pb2.py` |
 | [`requirements.txt`](../../requirements.txt) | `pydantic`, `onnxruntime`, `onnx`, `onnxscript`, each with a reason line. `tensorrt`, `cuda-python` and `torch-tensorrt` are pinned in the GPU worker image (03), not here: they do not install on macOS |
 
+### `control_plane/`: batch inference (2026-12-17)
+
+The control plane itself (FastAPI app, AWS, training and registry operations, the React page) is Udit's build and
+is not mapped here yet; these rows cover only batch inference and the page's look.
+
+| File | What it does | Key names |
+|---|---|---|
+| [`batch_inference.py`](../../control_plane/batch_inference.py) | Loads a batch (PathMNIST test set, uploaded images with an optional `file,label` CSV, or an `.npz`), runs one request per image several at a time, keeps every prediction, computes the batch metrics; jobs in memory | `load_batch`, `BatchJobs`, `RunningJob`, `metrics_of`, `quality_of`, `BatchInputError` |
+| [`inference_ops.py`](../../control_plane/inference_ops.py) | Builds the hospital client for a batch the same way single inference does (release from the regional manifest, site certificate, own node first) | `start_batch_inference`, `BATCH_JOBS` |
+| [`app.py`](../../control_plane/app.py) | `POST /api/infer/batch`, `GET /api/infer/batch/latest`, `GET /api/infer/batch/{id}?rows=true`, `POST /api/infer/batch/{id}/cancel` | `BatchInferRequest` |
+| [`web/src/components/BatchInference.jsx`](../../control_plane/web/src/components/BatchInference.jsx) | The batch card on the Inference tab: inputs, progress, timing per class, served-by, predicted classes, accuracy, recall per class, confusion matrix, images worth a look, every row, CSV download | `BatchInference` |
+| [`web/src/components/PowerBar.jsx`](../../control_plane/web/src/components/PowerBar.jsx) | Dashboard header, bundled [MedWeave logo](../../control_plane/web/src/assets/medweave-logo.png), EC2 status and power controls. See [Control plane dashboard](../features/control-plane.md). | `PowerBar` |
+| [`web/src/styles.css`](../../control_plane/web/src/styles.css) | The Fenon look: white paper, ink, stone greys, orange as the one accent, square corners; Funnel Display, Inter, Fira Code | — |
+| [`tests/unit/serving/live/test_control_plane_batch.py`](../../tests/unit/serving/live/test_control_plane_batch.py) | Batch jobs against a live node and worker | — |
+
 ---
 
 ## 5. Who writes what

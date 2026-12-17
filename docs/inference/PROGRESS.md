@@ -9,6 +9,17 @@ commit as the work.
 2. **Proposal** — all four members review [proposal.md](proposal.md).
 3. **01, 02** — built and committed on `feature/inference`; CI not yet run. Next: **03**, the deployed path (needs the AWS and Modal go-ahead).
 
+## Control plane: batch inference and the Fenon look (2026-12-17, `ui/control-plane-theme`, not committed)
+
+Off `feature/inference-node` `f1563f7`. Batch inference added to the control plane (DECISIONS 2026-12-17): one
+request per image, every prediction kept, timing per class, accuracy and confusion matrix with labels, CSV
+download. Evidence: 6 live tests pass (`test_control_plane_batch.py`, real node and worker) plus the 5 existing
+control-plane tests; breaking each of 6 rules (confusion orientation, cancel, class mix, refusal, byte count,
+CSV rows) made a test fail; ruff clean; page builds. Local end-to-end run with the trained release
+`b6d5790d7a44`: 300 PathMNIST test images at `inst-1`, all answered, accuracy 83.3% (training recorded 81.7% on
+all 7,180), mixed classes p50 2.3 / 2.2 / 4.6 ms for urgent / routine / batch on loopback. Not yet run on AWS.
+Page restyled in the Fenon look, components unchanged.
+
 ## Integration on Windows (2026-12-16)
 
 The node work through `66532ec` includes the harness and neighbouring regions. The duplicate database
