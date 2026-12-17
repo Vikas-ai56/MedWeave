@@ -2874,3 +2874,38 @@ Inter-region transfer was not metered by the run. The account's Cost Explorer fi
 - Not applied: awaiting approval.
 - Estimate: about 1 h, $1.5 (compute about $0.87/h for the five hosts, about 4.6 GB between regions).
   At most $3 if the 3-hour watchdog has to destroy the stage.
+
+## 2026-12-17 — Console behind a Mumbai load balancer, phase 1 (D10)
+
+Branch `feature/console` from `origin/main` (3406709). Nothing applied on AWS; nothing started or changed
+on any host.
+
+**Built.**
+- `console/`: `auth.py` (scrypt password, signed session, login throttle), `fleet.py` (read-only
+  probes of every site agent and the etcd leader; `ReadOnlySite`), `runs.py` (one coordinator child
+  process, report tail, stop), `app.py` (FastAPI), `web/index.html` (one file, no build), `deploy/`
+  (systemd unit, installer), `passwd.py` (hash and session secret generator).
+- `infra/tofu/console/`: ALB, two public subnets, route table, security groups, target group,
+  listeners, one ingress rule on the host's group. `infra/pki/make_console_cert.sh`: self-signed
+  certificate; `--import` (not run) would create the ACM certificate.
+
+**Checked.**
+- `tests/unit/console`: 35 passed. Includes the fleet view against a real site agent over mutual TLS
+  (live agent up, closed port down) and a check that the console's wrapper cannot reach `provide`,
+  `own`, `deliver_update` or `reconcile`.
+- `ruff check console tests/unit/console`: clean.
+- Real-process smoke (uvicorn on loopback, stub fleet): `/healthz` 200, page 200, `/api/fleet` 401 without
+  login, wrong password 401, right password sets `HttpOnly; Secure; SameSite=Strict`, `/docs` 404.
+- `tofu validate`: valid. `tofu plan` with the live Mumbai VPC, host and security group (read-only
+  describe calls; placeholder allowed network and certificate): 16 to add, 0 to change, 0 to destroy.
+
+**Found, not acted on.**
+- The leader candidate of the `g3` runs is `inst-3`, so a Mumbai console cannot start those runs. The button
+  is disabled with the reason when `deployment.leader` is not this host.
+- Four hospital hosts are running (started 2026-12-17 04:38Z); only the Seoul witness is stopped. Not
+  started by this work.
+- The Mumbai host's security group admits `0.0.0.0/0` on several ports (see DECISIONS); the host has no
+  public address.
+
+**Waiting for approval.** `tofu apply` of the console stack; ACM certificate import; installing the
+service on the host (SSM); the SSM permission for training control on other hosts; the allowed networks.

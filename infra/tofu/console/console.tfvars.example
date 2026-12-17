@@ -1,0 +1,11 @@
+# Copy to console.auto.tfvars (ignored by Git) and fill in. Nothing here is a secret, but the allowed
+# networks and ids are specific to the account, so they stay out of the repository.
+vpc_id                     = "vpc-0123456789abcdef0"
+instance_id                = "i-0123456789abcdef0"
+instance_security_group_id = "sg-0123456789abcdef0"
+public_subnet_cidrs        = ["10.10.200.0/24", "10.10.201.0/24"]
+availability_zone_ids      = ["aps1-az1", "aps1-az2"]
+allowed_cidrs              = ["203.0.113.7/32"]
+certificate_arn            = "arn:aws:acm:ap-south-1:000000000000:certificate/00000000-0000-0000-0000-000000000000"
+expires_at                 = "2026-12-20T18:00:00Z"
+owner                      = "kartik-sc"

@@ -1,0 +1,18 @@
+[Unit]
+Description=MedWeave console
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Same layout as the other MedWeave services on the host: source under /opt/medweave/app, venv in /opt/medweave/venv.
+WorkingDirectory=/opt/medweave/app
+Environment=PYTHONPATH=/opt/medweave/app
+EnvironmentFile=/etc/medweave-console.env
+ExecStart=/opt/medweave/venv/bin/python -m console
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

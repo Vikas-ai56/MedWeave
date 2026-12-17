@@ -2562,3 +2562,37 @@ costs seconds of compute.
   regions were reached and still could not publish.
 - The Compose harness and coordinator death with voter loss are outside G2's exit criteria. They stay
   as later hardening.
+
+## [2026-12-17] A web console behind a Mumbai load balancer, read-only first
+
+**Decision:** The console (`console/`) runs on the existing Mumbai hospital host, behind an internet-facing
+ALB in two new public subnets of the existing Mumbai VPC (`infra/tofu/console/`). Phase 1:
+- login by one shared password (scrypt) and a signed `HttpOnly`, `Secure`, `SameSite=Strict` cookie;
+- a fleet view: each site agent's `Clock` and `Describe`, and etcd's leader, epoch and published version;
+- start and stop of one coordinator run, only on the deployment's leader candidate.
+The console calls agents through `ReadOnlySite`, which exposes `describe` and `clock` only.
+The ALB admits only `allowed_cidrs` (required, no default, never `0.0.0.0/0`), serves HTTPS with a
+self-signed certificate imported into ACM (no domain), and carries browser traffic only. `expires_at` tags
+it for the teardown inventory.
+**Why:** The console needs a stable public address and TLS; an ALB gives both and health checks. The
+host already holds a hospital certificate, so it can read every agent without a new identity (a new
+identity needs a spec change, SPEC §3.5). Read-only wrapping stops that certificate being used for
+leader-only training calls.
+**Rejected alternatives:**
+- L7 balancer in front of the hospital mTLS ports: breaks certificate identity (2026-12-01 trust model).
+- A separate console instance: more cost; added only if the console disturbs timings on the host.
+- Console starting training on other hosts through SSM: changes an existing IAM role, so it needs the
+  project owner's approval; left to phase 2.
+- CloudFront and S3 only: cannot control anything.
+**Risks / edge cases found:**
+- `coordinator_main` runs only on `deployment.leader`; the `g3` runs use `inst-3` (Tokyo). A Mumbai
+  console can start a run only if the deployment names `inst-1`; otherwise the button is disabled with
+  the reason.
+- Runs started here have no clock calibration (the AWS run script starts `mw-calibrate` first), so they
+  are demonstrations, not paper measurements.
+- The existing host's security group already admits `0.0.0.0/0` on the agent, split-step, etcd peer and SSH
+  ports and all traffic; the hosts have no public address, which is what keeps them unreachable. The
+  console's own ingress rule on that group is therefore redundant today and becomes necessary only if the
+  group is tightened. Not changed here.
+- The four hospital hosts were found running on 2026-12-17 (started 04:38Z by someone else); they
+  bill by the hour. The console does not start or stop hosts.

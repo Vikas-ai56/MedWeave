@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedWeave console</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5d6b7b; --line:#dfe4ea; --bg:#f6f8fa; --ok:#1a7f4b; --bad:#b42318; --accent:#1f4f8f; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 24px; background:#fff; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; }
+  main { max-width:960px; margin:24px auto; padding:0 24px; display:grid; gap:20px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px 20px; }
+  h2 { font-size:15px; margin:0 0 12px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); font-size:14px; }
+  th { color:var(--muted); font-weight:600; }
+  .up { color:var(--ok); font-weight:600; } .down { color:var(--bad); font-weight:600; }
+  .muted { color:var(--muted); } .mono { font:13px ui-monospace, monospace; }
+  button { font:inherit; padding:7px 14px; border:1px solid var(--accent); background:var(--accent); color:#fff; border-radius:6px; cursor:pointer; }
+  button.quiet { background:#fff; color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  input { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; width:100%; }
+  .login { max-width:340px; margin:80px auto; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  pre { margin:12px 0 0; padding:10px; background:var(--bg); border-radius:6px; max-height:260px; overflow:auto; font-size:12.5px; }
+  .err { color:var(--bad); min-height:1.4em; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <section>
+    <h2>MedWeave console</h2>
+    <form id="login-form">
+      <p><input id="password" type="password" placeholder="Password" autocomplete="current-password" required></p>
+      <p class="err" id="login-error" role="alert"></p>
+      <button type="submit">Sign in</button>
+    </form>
+  </section>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <h1>MedWeave console</h1>
+    <button class="quiet" id="logout">Sign out</button>
+  </header>
+  <main>
+    <section aria-labelledby="fleet-title">
+      <h2 id="fleet-title">Hospitals</h2>
+      <table>
+        <thead><tr><th>Site</th><th>Agent</th><th>Round trip</th><th>Region</th></tr></thead>
+        <tbody id="sites"><tr><td colspan="4" class="muted">Checking…</td></tr></tbody>
+      </table>
+      <p class="muted" id="control"></p>
+    </section>
+
+    <section aria-labelledby="run-title">
+      <h2 id="run-title">Training run</h2>
+      <div class="row">
+        <button id="start">Start run</button>
+        <button class="quiet" id="stop" disabled>Stop</button>
+        <span id="run-state" class="muted">idle</span>
+      </div>
+      <p class="muted" id="run-note"></p>
+      <p class="err" id="run-error" role="alert"></p>
+      <pre id="events" hidden></pre>
+    </section>
+
+    <section>
+      <h2>Inference</h2>
+      <p class="muted">Not connected yet. The inference nodes belong to the serving owner; the interface is agreed before this page calls them.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let timers = [];
+
+async function api(path, options = {}) {
+  const response = await fetch(path, { credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, ...options });
+  if (response.status === 401 && path !== '/api/login') { show(false); throw new Error('signed out'); }
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(body.detail || response.statusText);
+  return body;
+}
+
+function show(signedIn) {
+  $('login').hidden = signedIn;
+  $('app').hidden = !signedIn;
+  timers.forEach(clearInterval);
+  timers = [];
+  if (signedIn) { refreshFleet(); refreshRun(); timers.push(setInterval(refreshFleet, 10000), setInterval(refreshRun, 3000)); }
+}
+
+function cell(text, className) {
+  const td = document.createElement('td');
+  td.textContent = text;
+  if (className) td.className = className;
+  return td;
+}
+
+async function refreshFleet() {
+  try {
+    const fleet = await api('/api/fleet');
+    $('sites').replaceChildren(...fleet.sites.map((site) => {
+      const tr = document.createElement('tr');
+      tr.append(cell(site.site), cell(site.up ? 'up' : site.detail, site.up ? 'up' : 'down'),
+                cell(site.up ? `${site.rtt_ms} ms` : '–'), cell(site.up ? site.region : '–', 'mono'));
+      return tr;
+    }));
+    const control = fleet.control;
+    $('control').textContent = !control.reachable ? 'Control store: not answering'
+      : control.leader ? `Coordinator: ${control.leader.holder}, epoch ${control.leader.epoch}. Published version: ${control.version ?? 'none'}.`
+      : `No coordinator holds the lease. Published version: ${control.version ?? 'none'}.`;
+  } catch (error) { if (error.message !== 'signed out') $('control').textContent = error.message; }
+}
+
+async function refreshRun() {
+  try {
+    const run = await api('/api/run');
+    const running = run.state === 'running';
+    $('run-state').textContent = run.state === 'idle' ? 'idle' : `${run.state} (${run.run})`;
+    $('start').disabled = running || !run.can_start;
+    $('run-note').textContent = run.can_start ? '' : run.reason;
+    $('stop').disabled = !running;
+    $('events').hidden = run.events.length === 0;
+    $('events').textContent = run.events.map((e) => JSON.stringify(e)).join('\n');
+  } catch (error) { if (error.message !== 'signed out') $('run-error').textContent = error.message; }
+}
+
+$('login-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  $('login-error').textContent = '';
+  try { await api('/api/login', { method: 'POST', body: JSON.stringify({ password: $('password').value }) }); $('password').value = ''; show(true); }
+  catch (error) { $('login-error').textContent = error.message; }
+});
+$('logout').addEventListener('click', async () => { await api('/api/logout', { method: 'POST' }); show(false); });
+$('start').addEventListener('click', async () => {
+  if (!confirm('Start a training run? It moves training traffic between the regions and bills inter-region transfer.')) return;
+  $('run-error').textContent = '';
+  try { await api('/api/run/start', { method: 'POST', body: JSON.stringify({ confirm: true }) }); refreshRun(); }
+  catch (error) { $('run-error').textContent = error.message; }
+});
+$('stop').addEventListener('click', async () => {
+  $('run-error').textContent = '';
+  try { await api('/api/run/stop', { method: 'POST' }); refreshRun(); }
+  catch (error) { $('run-error').textContent = error.message; }
+});
+
+api('/api/session').then((session) => show(session.authenticated)).catch(() => show(false));
+</script>
+</body>
+</html>
