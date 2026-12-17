@@ -1,6 +1,6 @@
 import { useAction, useLabState } from "../../api/lab";
-import { Feed, LabGate } from "../../components/lab";
-import { ErrorLine, Figure, Provenance, Status } from "../../components/ui";
+import { Feed, LabGate, LabProvenance } from "../../components/lab";
+import { ErrorLine, Figure, Status } from "../../components/ui";
 import { letterOf } from "../../domain/sites";
 
 function Live() {
@@ -105,7 +105,7 @@ export default function Cluster() {
       <header className="stage-head">
         <div className="row">
           <span className="label">Resilience › Cluster</span>
-          <Provenance kind="live-local" detail="Five etcd voters and four hospital processes on this machine, not in separate regions" />
+          <LabProvenance detail="Five etcd voters and four hospital processes on this machine, not in separate regions" />
         </div>
         <h1>Four hospitals, one witness, no fixed server.</h1>
         <p className="lede">

@@ -1,6 +1,7 @@
 import { useFetch, useLabState } from "../../api/lab";
 import type { EvidenceData } from "../../api/types";
-import { Empty, Provenance, Status } from "../../components/ui";
+import { Empty, Status } from "../../components/ui";
+import { LabProvenance } from "../../components/lab";
 import { ms } from "../../lib/format";
 
 export default function SessionEvidence() {
@@ -26,7 +27,7 @@ export default function SessionEvidence() {
       <header className="stage-head">
         <div className="row">
           <span className="label">Evidence › This session</span>
-          <Provenance kind="live-local" />
+          <LabProvenance />
         </div>
         <h1>What this session has shown so far.</h1>
         <p className="lede">Results of the live runs started from this page since the backend started. Each row fills in once its scenario has run.</p>

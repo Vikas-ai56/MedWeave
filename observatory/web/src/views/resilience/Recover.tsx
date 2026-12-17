@@ -1,5 +1,5 @@
 import { useAction, useLabState } from "../../api/lab";
-import { Feed, LabGate } from "../../components/lab";
+import { Feed, LabGate, LabProvenance } from "../../components/lab";
 import { ErrorLine, Explain, Figure, Kv, Provenance, Status } from "../../components/ui";
 import { recorded } from "../../records/recorded";
 import { useDemoProgress } from "../../demo/store";
@@ -189,7 +189,7 @@ export default function Recover() {
       <section className="stack" style={{ gap: 12 }}>
         <div className="row">
           <h2>Run it here</h2>
-          <Provenance kind="live-local" />
+          <LabProvenance />
         </div>
         <LabGate what="The recovery scenario">
           <Live />

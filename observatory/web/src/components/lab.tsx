@@ -19,7 +19,7 @@ export function Feed({ screens, title = "What just happened" }: { screens?: stri
     <section className="feed" aria-label={title}>
       <div className="spread">
         <span className="label">{title}</span>
-        <Provenance kind="live-local" detail="Read from the lab processes as they run" />
+        <LabProvenance detail="Read from the lab processes as they run" />
       </div>
       {shown.length === 0 ? (
         <p className="small muted">Nothing yet. Each step appears here in plain words, with the record it came from.</p>
@@ -97,4 +97,10 @@ export function LabGate({ what, children }: { what: string; children: ReactNode 
       </div>
     );
   return <>{children}</>;
+}
+
+/** Live only while /api/state answers; otherwise the label says the lab is offline instead of implying live data. */
+export function LabProvenance({ detail }: { detail?: string }) {
+  const online = useLabConnection() === "online";
+  return <Provenance kind={online ? "live-local" : "offline"} detail={online ? detail : "The lab backend is not answering"} />;
 }

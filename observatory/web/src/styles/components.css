@@ -213,7 +213,8 @@
   border-style: dashed;
 }
 
-.prov.pending {
+.prov.pending,
+.prov.offline {
   color: var(--faint);
   border-style: dashed;
 }

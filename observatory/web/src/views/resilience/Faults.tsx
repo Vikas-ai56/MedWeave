@@ -2,7 +2,8 @@ import { useState } from "react";
 
 import { ApiError, postJson } from "../../api/http";
 import type { FaultEvent, FaultResult } from "../../api/types";
-import { ErrorLine, Figure, Provenance, Segmented } from "../../components/ui";
+import { ErrorLine, Figure, Segmented } from "../../components/ui";
+import { LabProvenance } from "../../components/lab";
 
 type FaultName = "drop-reply" | "duplicate" | "delay" | "reorder" | "exhaust";
 
@@ -122,7 +123,7 @@ export default function Faults() {
       <header className="stage-head">
         <div className="row">
           <span className="label">Resilience › Message faults</span>
-          <Provenance kind="live-local" detail="A real five-batch turn through the production client, server and fault injector over mutual TLS" />
+          <LabProvenance detail="A real five-batch turn through the production client, server and fault injector over mutual TLS" />
         </div>
         <h1>{copy.title}</h1>
         {copy.body.map((p) => (

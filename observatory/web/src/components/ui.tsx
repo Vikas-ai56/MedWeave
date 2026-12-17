@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-export type ProvenanceKind = "live-local" | "live-cloud" | "recorded-aws" | "recorded-local" | "simulation" | "explanation" | "pending";
+export type ProvenanceKind = "live-local" | "live-cloud" | "recorded-aws" | "recorded-local" | "simulation" | "explanation" | "pending" | "offline";
 
 const PROVENANCE: Record<ProvenanceKind, string> = {
   "live-local": "Live · this machine",
@@ -10,6 +10,7 @@ const PROVENANCE: Record<ProvenanceKind, string> = {
   simulation: "Simulation",
   explanation: "Explanation",
   pending: "Not measured",
+  offline: "Lab offline",
 };
 
 export function Provenance({ kind, detail }: { kind: ProvenanceKind; detail?: string }) {

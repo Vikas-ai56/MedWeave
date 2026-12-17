@@ -4,7 +4,7 @@ import { useAction, useLabState } from "../../api/lab";
 import type { ReportLine } from "../../api/types";
 import { ChartCard } from "../../components/charts/ChartCard";
 import { LineChart } from "../../components/charts/LineChart";
-import { Feed, LabGate } from "../../components/lab";
+import { Feed, LabGate, LabProvenance } from "../../components/lab";
 import { ErrorLine, Explain, Provenance, Status } from "../../components/ui";
 import { recorded } from "../../records/recorded";
 import { useDemoProgress } from "../../demo/store";
@@ -289,7 +289,7 @@ export default function Publish() {
       <section className="stack" style={{ gap: 12 }}>
         <div className="row">
           <h2>Run a round here</h2>
-          <Provenance kind="live-local" />
+          <LabProvenance />
         </div>
         <p className="small muted" style={{ maxWidth: "70ch" }}>
           Starts a coordinator process on this machine. It opens a window on the current version, lets all four local hospitals train at once, then
