@@ -2725,7 +2725,7 @@ It merged as `9e9293b`. The earlier burst refusal's cause was still unconfirmed.
 
 ## 2026-12-16 — Four-region AWS run `g3-1216` (D6, T5.5)
 
-The stage was a new `full-4r` OpenTofu workspace in account `296368270626`, operated by the `medweave`
+The stage was a new `full-4r` OpenTofu workspace in the project account, operated by the `medweave`
 profile:
 
 | Site | Region | Instance |
