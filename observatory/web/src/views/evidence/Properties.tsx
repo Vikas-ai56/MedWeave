@@ -1,15 +1,18 @@
 import { useState } from "react";
 
 import { Provenance, Status, type Tone } from "../../components/ui";
+import { sec } from "../../lib/format";
 import { recorded } from "../../records/recorded";
 
 const TONE: Record<string, Tone> = { Shown: "ok", Built: "info", Partial: "warn", Pending: "off" };
 
+const SLOWEST = recorded.g3.rounds.filter((r) => r.run === "g3-train").map((r) => r.slowest_owner_s);
+
 /** Evidence recorded after observatory/recorded.py was written, shown beside its status instead of silently changing it. */
 const SINCE: Record<string, string> = {
-  Concurrency: "AWS run g3-1216: all four owners overlapped for at least 66.7 s in every round across four regions (CL-02).",
+  Concurrency: `AWS run g3-1216: all four owners overlapped for at least ${sec(Math.min(...recorded.g3.rounds.map((r) => r.overlap_lower_bound_s)), 2)} in every round across four regions (CL-02).`,
   Availability: "Still one machine for etcd failover (CL-15). On AWS, inference survived a worker and a node failure with client failover.",
-  "Load balancing": "The coordinator's adaptive placement moved to nearby pairs across the five AWS rounds; the slowest owner fell from 136.8 s to 103.6 s.",
+  "Load balancing": `The coordinator's adaptive placement moved to nearby pairs across the five AWS rounds; the slowest owner fell from ${sec(SLOWEST[0])} to ${sec(Math.min(...SLOWEST))}.`,
   "Scale out": "Measured for inference on AWS (one to four nodes). Not yet for training owners.",
   "Scale up": "Measured for inference on AWS (one to eight model slots). Not yet for training.",
 };
@@ -44,16 +47,19 @@ export default function Properties() {
             <button type="button" aria-expanded={open === p.property} onClick={() => setOpen(open === p.property ? null : p.property)}>
               <span className="name">{p.property}</span>
               <Status tone={TONE[p.status] ?? "off"}>{p.status}</Status>
-              <span className="ev">{p.evidence}</span>
+              <span className="ev">
+                {p.evidence}
+                {SINCE[p.property] && (
+                  <span className="since small">
+                    <b>Since then:</b> {SINCE[p.property]}
+                  </span>
+                )}
+              </span>
+              <span className="chev" aria-hidden="true">{open === p.property ? "−" : "+"}</span>
             </button>
             {open === p.property && (
               <div className="more">
                 <span className="small muted">Work items: {p.items}</span>
-                {SINCE[p.property] && (
-                  <span className="small">
-                    <b>Since then:</b> {SINCE[p.property]}
-                  </span>
-                )}
               </div>
             )}
           </li>

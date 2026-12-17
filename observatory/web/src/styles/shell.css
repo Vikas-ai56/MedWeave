@@ -301,7 +301,7 @@
   left: var(--s5);
   right: var(--s5);
   bottom: var(--s4);
-  background: color-mix(in srgb, var(--raised) 96%, transparent);
+  background: var(--raised);
   border: 1px solid var(--line);
   border-radius: var(--r3);
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);

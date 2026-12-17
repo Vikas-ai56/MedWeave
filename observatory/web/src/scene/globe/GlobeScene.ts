@@ -56,6 +56,9 @@ const KIND_HEX: Record<FlowKind, number> = {
 
 const MAX_PACKETS = 320;
 const HOME = { lat: 12, lon: 112, distance: 3.25 };
+const BASE_FOV = 32;
+/** tan of the smallest horizontal half-angle: about 27°, room for the globe (18° at HOME) plus its labels. */
+const MIN_HALF_WIDTH_TAN = 0.51;
 
 interface Arc {
   key: string;
@@ -209,7 +212,7 @@ export class GlobeScene {
     this.renderer.domElement.className = "globe-canvas";
     host.prepend(this.renderer.domElement);
 
-    this.camera = new PerspectiveCamera(32, 1, 0.1, 100);
+    this.camera = new PerspectiveCamera(BASE_FOV, 1, 0.1, 100);
     this.camera.position.copy(toVector(HOME.lat, HOME.lon, HOME.distance));
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
@@ -414,8 +417,9 @@ export class GlobeScene {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    // Keep the globe inside narrow frames.
-    this.camera.fov = w / h < 1 ? 32 / Math.max(0.62, w / h) : 32;
+    // Widen the view in narrower frames so the globe and the labels beside its limb stay inside.
+    const verticalFov = 2 * Math.atan(MIN_HALF_WIDTH_TAN / (w / h)) * (180 / Math.PI);
+    this.camera.fov = Math.max(BASE_FOV, verticalFov);
     this.camera.updateProjectionMatrix();
     this.packetMaterial.uniforms.scale!.value = h * 0.5 * Math.min(window.devicePixelRatio, 2);
   }

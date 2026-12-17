@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { stepsFor } from "../demo/script";
+import { stepSeconds, stepsFor } from "../demo/script";
 import { jump, nextStep, prevStep, setSpeed, stopDemo, togglePlay, useDemo } from "../demo/store";
 import { Provenance } from "../components/ui";
 
@@ -26,7 +26,7 @@ export function DemoDock() {
   }, [demo.active]);
 
   if (!demo.active || !step) return null;
-  const progress = Math.min(1, demo.elapsed / step.seconds);
+  const progress = Math.min(1, demo.elapsed / stepSeconds(step, demo.mode));
   const done = demo.index === steps.length - 1 && progress >= 1;
 
   return (
@@ -48,12 +48,12 @@ export function DemoDock() {
             <span className="label">
               Step {demo.index + 1} of {steps.length}
             </span>
-            <Provenance kind="recorded-aws" detail="Guided demo replays recorded evidence; it starts nothing" />
+            <Provenance kind={step.kind} detail="Guided demo replays recorded evidence; it starts nothing" />
           </div>
           <p className="say" key={step.id}>
             {step.say}
           </p>
-          <p className="small muted detail">{step.detail}</p>
+          {demo.mode === "full" && <p className="small muted detail">{step.detail}</p>}
         </div>
         <div className="dock-controls">
           <button type="button" className="btn icon" onClick={prevStep} disabled={demo.index === 0} aria-label="Previous step">

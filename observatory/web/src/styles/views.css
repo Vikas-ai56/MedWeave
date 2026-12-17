@@ -56,6 +56,11 @@
   max-width: 1480px;
 }
 
+.main > .stage {
+  margin-inline: auto;
+  width: 100%;
+}
+
 .stage-head {
   display: grid;
   gap: var(--s3);
@@ -74,7 +79,7 @@
 }
 
 .two.even {
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .note {
@@ -296,9 +301,9 @@
 }
 
 .follow-picker {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
   gap: 6px;
-  flex-wrap: wrap;
 }
 
 .follow-picker button {
@@ -313,7 +318,7 @@
   font: inherit;
   font-size: 12.5px;
   cursor: pointer;
-  max-width: 170px;
+  min-width: 0;
 }
 
 .follow-picker button span {
@@ -1396,8 +1401,13 @@
 .heat {
   border-collapse: separate;
   border-spacing: 3px;
+  table-layout: fixed;
   width: 100%;
   font-size: 13px;
+}
+
+.heat th:first-child {
+  width: 22%;
 }
 
 .heat th {
@@ -1464,9 +1474,29 @@
   border-color: var(--line);
 }
 
+.props button {
+  grid-template-columns: 160px 120px 1fr 16px;
+}
+
 .props .name {
   font-weight: 600;
   color: var(--text);
+}
+
+.props .since {
+  display: block;
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.props .since b {
+  color: var(--text-2);
+  font-weight: 500;
+}
+
+.props .chev {
+  color: var(--faint);
+  font-family: var(--mono);
 }
 
 .props .more {

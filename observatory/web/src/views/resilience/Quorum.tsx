@@ -11,6 +11,8 @@ import { sec } from "../../lib/format";
 /** The demo walks through these voter sets; outside the demo the visitor toggles voters freely. */
 const DEMO_STATES: string[][] = [[], ["inst-4"], ["inst-4", "inst-2"], ["inst-4", "inst-2", "inst-1"], ["inst-4", "inst-2"]];
 
+
+const nodeLetters = (nodes: string) => nodes.split("+").map((n) => n.split("-").pop()?.toUpperCase()).join("+");
 export default function Quorum() {
   const demo = useDemoProgress("quorum");
   const [down, setDown] = useState<string[]>([]);
@@ -95,7 +97,7 @@ export default function Quorum() {
         <Bars
           bars={rows.map((r, i) => ({
             key: `${r.run}-${i}`,
-            label: `${r.kind} · ${r.stopped}`,
+            label: `${r.run.split("/")[1]?.replace("-", " ")} · ${nodeLetters(r.stopped)} stopped · ${nodeLetters(r.leader_during)} led`,
             value: r.write_committed_s,
             color: "var(--blue)",
             tooltip: (
@@ -111,7 +113,7 @@ export default function Quorum() {
             ),
           }))}
           format={(v) => `${v.toFixed(2)} s`}
-          labelWidth={240}
+          labelWidth={260}
           ariaLabel="Seconds until a write committed after two voters stopped"
         />
       </ChartCard>

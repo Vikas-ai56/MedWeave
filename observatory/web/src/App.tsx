@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from "react";
 
 import { EvidenceInspector } from "./components/EvidenceInspector";
+import { ViewBoundary } from "./components/ViewBoundary";
 import { pauseIfOffRoute, useDemo } from "./demo/store";
 import { CommandPalette } from "./shell/CommandPalette";
 import { DemoDock } from "./shell/DemoDock";
@@ -41,15 +42,17 @@ export function App() {
       </a>
       <TopBar route={route} onPalette={() => setPalette(true)} />
       <main id="main" className={`main area-${route.area}`} tabIndex={-1}>
-        <Suspense
-          fallback={
-            <div className="view-loading">
-              <span className="spinner" /> Loading
-            </div>
-          }
-        >
-          <View key={route.area} sub={route.sub} />
-        </Suspense>
+        <ViewBoundary key={route.area}>
+          <Suspense
+            fallback={
+              <div className="view-loading">
+                <span className="spinner" /> Loading
+              </div>
+            }
+          >
+            <View sub={route.sub} />
+          </Suspense>
+        </ViewBoundary>
       </main>
       <DemoDock />
       <EvidenceInspector />

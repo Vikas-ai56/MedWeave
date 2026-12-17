@@ -40,10 +40,16 @@ export default function Overview() {
   const accuracy = meanAccuracy(view);
   const latest = events[events.length - 1];
   const live = lab && (lab.phase === "ready" || lab.phase === "busy");
+  const latestText = latest && (latest.who === "lab" ? latest.text : `${latest.who}: ${latest.text}`);
+  const labLine = live
+    ? (latestText ?? "running, nothing recorded yet")
+    : lab
+      ? "off · start it under Resilience › Cluster"
+      : "backend unreachable";
 
   return (
     <div className="overview">
-      <div className="overview-map">
+      <div className="overview-map night">
         {flat ? (
           <FlatMap flows={flows} captions={captions} ariaLabel="Map of the four hospitals and the witness" />
         ) : (
@@ -170,7 +176,7 @@ export default function Overview() {
         </div>
         <div>
           <span className="k">Backbone</span>
-          <span className="v mono">v{phase === "publish" ? view.version : view.version - 1} → v{view.version}</span>
+          <span className="v mono">{phase === "publish" ? `v${view.version} published` : `v${view.version - 1} → v${view.version}`}</span>
         </div>
         <div>
           <span className="k">participants</span>
@@ -178,7 +184,7 @@ export default function Overview() {
         </div>
         <div className="latest">
           <span className="k">{live ? "local lab, latest" : "local lab"}</span>
-          <span className="v">{live && latest ? `${latest.who}: ${latest.text}` : lab ? `off · start it under Resilience › Cluster` : "backend unreachable"}</span>
+          <span className="v">{labLine}</span>
         </div>
       </footer>
     </div>

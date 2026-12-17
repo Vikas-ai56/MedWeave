@@ -163,3 +163,8 @@ hr,
 ::-webkit-scrollbar-track {
   background: transparent;
 }
+
+.night {
+  color: var(--text);
+  color-scheme: dark;
+}

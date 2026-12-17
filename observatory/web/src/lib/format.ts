@@ -11,3 +11,6 @@ export function bytes(value: number | null | undefined): string {
   if (value < 1024 ** 3) return `${(value / 1024 / 1024).toFixed(2)} MiB`;
   return `${(value / 1024 ** 3).toFixed(2)} GiB`;
 }
+
+export const clock = (at: string | number | Date) =>
+  new Date(at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });

@@ -257,12 +257,12 @@ export default function Experiments() {
             file="t21-averaging-vs-sequential.csv"
             rows={recorded.t21.rows.map((r) => ({ ...r }))}
             evidence={{ statement: recorded.observatory.honest.text, source: recorded.t21.source, claims: ["CL-09", "CL-10"] }}
-            means={`At equal work, averaging four concurrent updates scored ${Math.abs(Number(d("t21/difference_pp_mean")?.value)).toFixed(2)} points below sequential turns (${d("t21/difference_pp_mean")?.detail}). Owners in one round also trained at different learning rates; that is observed, not proven to be the cause. Concurrency is shown here as a systems property, not as better accuracy.`}
+            means={`At equal work, averaging four concurrent updates scored ${Math.abs(Number(d("t21/difference_pp_mean")?.value)).toFixed(2)} points below sequential turns (per seed: ${recorded.t21.rows.map((r) => ((r.macro_averaging - r.macro_sequential) * 100).toFixed(1)).join(", ")} points). Owners in one round also trained at different learning rates; that is observed, not proven to be the cause. Concurrency is shown here as a systems property, not as better accuracy.`}
           >
             <Bars
               bars={recorded.t21.rows.flatMap((r) => [
                 { key: `s${r.seed}`, label: `seed ${r.seed} sequential`, value: r.macro_sequential, color: "var(--line-strong)" },
-                { key: `a${r.seed}`, label: `seed ${r.seed} averaging`, value: r.macro_averaging, color: "var(--fail)" },
+                { key: `a${r.seed}`, label: `seed ${r.seed} averaging`, value: r.macro_averaging, color: "var(--blue)" },
               ])}
               format={(v) => pct(v)}
               max={1}

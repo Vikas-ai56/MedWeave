@@ -6,7 +6,7 @@ import { Empty, ErrorLine, Kv, Provenance, Segmented, Status, type Tone } from "
 import { simulateSnapshot } from "../../records/simulateSession";
 import { cityOf, letterOf, site } from "../../domain/sites";
 import { download, toCsv } from "../../lib/csv";
-import { pct } from "../../lib/format";
+import { clock, pct } from "../../lib/format";
 
 type Source = "database" | "simulation";
 
@@ -306,7 +306,7 @@ export default function Session() {
             <ol>
               {snapshot.events.map((e, i) => (
                 <li key={i} className={e.type === "failure" ? "bad" : ""}>
-                  <span className="t mono">{new Date(e.at).toLocaleTimeString()}</span>
+                  <span className="t mono">{clock(e.at)}</span>
                   <div>{e.message}</div>
                 </li>
               ))}

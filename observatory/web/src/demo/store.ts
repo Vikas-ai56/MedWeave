@@ -1,6 +1,6 @@
 import { navigate } from "../state/route";
 import { createStore, useStore } from "../state/store";
-import { stepsFor, type DemoMode, type DemoStep } from "./script";
+import { stepSeconds, stepsFor, type DemoMode, type DemoStep } from "./script";
 
 export interface DemoState {
   active: boolean;
@@ -29,12 +29,13 @@ function tick(): void {
   const step = steps()[state.index];
   if (!step) return;
   const elapsed = state.elapsed + dt * state.speed;
-  if (elapsed < step.seconds) {
+  const length = stepSeconds(step, state.mode);
+  if (elapsed < length) {
     demoStore.set({ ...state, elapsed });
     return;
   }
   if (state.index + 1 >= steps().length) {
-    demoStore.set({ ...state, elapsed: step.seconds, playing: false });
+    demoStore.set({ ...state, elapsed: length, playing: false });
     return;
   }
   demoStore.set({ ...state, index: state.index + 1, elapsed: 0 });
@@ -63,7 +64,7 @@ export function togglePlay(): void {
   last = performance.now();
   demoStore.set((s) => {
     const step = steps()[s.index];
-    const finished = step && s.index === steps().length - 1 && s.elapsed >= step.seconds;
+    const finished = step && s.index === steps().length - 1 && s.elapsed >= stepSeconds(step, s.mode);
     return finished ? { ...s, index: 0, elapsed: 0, playing: true } : { ...s, playing: !s.playing };
   });
   if (demoStore.get().index === 0 && demoStore.get().elapsed === 0) go(steps()[0]);
@@ -98,6 +99,6 @@ export function useDemoProgress(id: string): number | null {
     if (!s.active) return null;
     const step = stepsFor(s.mode)[s.index];
     if (!step || step.id !== id) return null;
-    return Math.round((s.elapsed / step.seconds) * 100) / 100;
+    return Math.round(Math.min(1, s.elapsed / step.seconds) * 100) / 100;
   });
 }
