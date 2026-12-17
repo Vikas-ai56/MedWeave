@@ -1,0 +1,106 @@
+:root {
+  --bg: #080b0e;
+  --bg-2: #0d1116;
+  --raised: #14191f;
+  --raised-2: #1a2028;
+  --line: #252d35;
+  --line-soft: #1a2027;
+  --line-strong: #34404b;
+  --text: #f2f5f4;
+  --text-2: #c9d1d6;
+  --muted: #a0abb4;
+  --faint: #6c7883;
+
+  --accent: #63e6be;
+  --accent-ink: #062018;
+  --accent-soft: rgba(99, 230, 190, 0.12);
+  --blue: #73b8f6;
+  --blue-soft: rgba(115, 184, 246, 0.12);
+  --warn: #e9b65c;
+  --warn-soft: rgba(233, 182, 92, 0.12);
+  --fail: #f07178;
+  --fail-soft: rgba(240, 113, 120, 0.12);
+
+  --site-a: #2fb08c;
+  --site-b: #5b95dd;
+  --site-c: #cc6ea2;
+  --site-d: #bf8a36;
+  --site-w: #8b96a0;
+
+  --forward: #73b8f6;
+  --backward: #e9b65c;
+  --control: #a0abb4;
+  --artifact: #63e6be;
+
+  --sans: "Geist Variable", "Segoe UI", system-ui, sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --s8: 64px;
+
+  --r1: 4px;
+  --r2: 8px;
+  --r3: 12px;
+
+  --fast: 160ms;
+  --panel: 280ms;
+  --major: 720ms;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  --bar-h: 56px;
+  --strip-h: 64px;
+  color-scheme: dark;
+}
+
+:root[data-theme="paper"] {
+  --bg: #f4f2ed;
+  --bg-2: #ebe8e1;
+  --raised: #ffffff;
+  --raised-2: #f7f5f1;
+  --line: #d9d5cb;
+  --line-soft: #e6e2d9;
+  --line-strong: #bdb7aa;
+  --text: #15191d;
+  --text-2: #2e353c;
+  --muted: #59626b;
+  --faint: #838b92;
+  --accent: #0f8a66;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(15, 138, 102, 0.1);
+  --blue: #2667a8;
+  --blue-soft: rgba(38, 103, 168, 0.1);
+  --warn: #9a6200;
+  --warn-soft: rgba(154, 98, 0, 0.1);
+  --fail: #b8323b;
+  --fail-soft: rgba(184, 50, 59, 0.1);
+  --site-a: #0f8a66;
+  --site-b: #2667a8;
+  --site-c: #b0407a;
+  --site-d: #9a6200;
+  --site-w: #6c757d;
+  --forward: #2667a8;
+  --backward: #9a6200;
+  --artifact: #0f8a66;
+  color-scheme: light;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --fast: 0ms;
+    --panel: 0ms;
+    --major: 0ms;
+  }
+}
+
+:root[data-motion="reduced"] {
+  --fast: 0ms;
+  --panel: 0ms;
+  --major: 0ms;
+}
