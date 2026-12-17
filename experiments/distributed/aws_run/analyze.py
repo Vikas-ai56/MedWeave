@@ -16,7 +16,6 @@ import re
 from pathlib import Path
 from typing import Any
 
-import boto3
 import torch
 
 from coordinator.engine.fingerprint import fingerprint
@@ -87,6 +86,8 @@ def overlap(records: Path, round_number: int) -> dict[str, Any]:
 
 
 def region_object(nodes: dict[str, Any], run: str, digest: str, site: str = LEADER) -> bytes:
+    import boto3  # the operator's machine only: pip install -r infra/requirements-operator.txt
+
     node = nodes[site]
     s3 = boto3.client("s3", region_name=node["region"])
     return s3.get_object(Bucket=node["shared_bucket"], Key=f"runs/{run}/objects/sha256/{digest}")["Body"].read()

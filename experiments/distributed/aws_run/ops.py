@@ -26,7 +26,6 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-import boto3
 import numpy as np
 
 from coordinator.agent.deployment import Deployment, Host
@@ -146,12 +145,18 @@ def as_bash(script: str) -> str:
     return f"f=$(mktemp)\ncat > \"$f\" <<'MEDWEAVE_SCRIPT'\n{script}\nMEDWEAVE_SCRIPT\nbash \"$f\"; code=$?\nrm -f \"$f\"\nexit $code"
 
 
+def aws_client(service: str, region: str) -> Any:
+    import boto3  # the operator's machine only: pip install -r infra/requirements-operator.txt
+
+    return boto3.client(service, region_name=region)
+
+
 class Fleet:
     """SSM commands to the run's hosts, several at once, each waited for."""
 
     def __init__(self, nodes: dict[str, dict[str, Any]], log: Path) -> None:
         self.nodes, self.log = nodes, log
-        self.clients = {site: boto3.client("ssm", region_name=node["region"]) for site, node in nodes.items()}
+        self.clients = {site: aws_client("ssm", node["region"]) for site, node in nodes.items()}
 
     def run_one(self, site: str, script: str, timeout: int = 1800) -> dict[str, Any]:
         client, node = self.clients[site], self.nodes[site]
@@ -184,7 +189,7 @@ class Fleet:
 
 def upload(nodes: dict[str, dict[str, Any]], work: Path) -> None:
     for site in HOSPITALS:
-        s3 = boto3.client("s3", region_name=nodes[site]["region"])
+        s3 = aws_client("s3", nodes[site]["region"])
         bucket = nodes[site]["private_bucket"]
         s3.upload_file(str(work / "source.tar.gz"), bucket, "bootstrap/source.tar.gz")
         s3.upload_file(str(work / "bundles" / f"{site}.tar.gz"), bucket, "bootstrap/site.tar.gz")
@@ -360,7 +365,7 @@ def fetch(nodes: dict[str, dict[str, Any]], work: Path, run: str) -> Path:
     """Copy every hospital's `records/<run>/` from its private bucket to `work/records/<run>/<site>/`."""
     target = work / "records" / run
     for site in HOSPITALS:
-        s3 = boto3.client("s3", region_name=nodes[site]["region"])
+        s3 = aws_client("s3", nodes[site]["region"])
         listed = s3.list_objects_v2(Bucket=nodes[site]["private_bucket"], Prefix=f"records/{run}/").get("Contents", [])
         for item in listed:
             destination = target / site / Path(item["Key"]).name
