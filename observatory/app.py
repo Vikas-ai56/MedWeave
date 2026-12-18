@@ -1,10 +1,12 @@
 """HTTP surface of the Observatory: lab control, live state, the transport and serving scenarios, the record.
 
-Everything is local (127.0.0.1). Long scenarios run in FastAPI's thread pool; the lab runs its own
+Everything is served on 127.0.0.1. With --cloud the backend also reads the AWS deployment over SSM,
+read-only, with this machine's AWS credentials; the browser never receives them. Long scenarios run in FastAPI's thread pool; the lab runs its own
 operations in the background and is read through `/api/state`.
 """
 
 import json
+import os
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -15,18 +17,23 @@ from fastapi.staticfiles import StaticFiles
 
 from dashboard.backend.app import create_app as create_session_app
 from observatory import recorded, serving, transport
+from observatory.cloud import CloudView
 from observatory.environment import environment
 from observatory.lab import Busy, Lab
 
 WEB = Path(__file__).resolve().parent / "web" / "dist"
 lab = Lab()
+cloud = CloudView()
 _scenario_lock = threading.Lock()
 _cache: dict[str, dict] = {}
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    if os.environ.get("MEDWEAVE_CLOUD") == "1":
+        cloud.start()
     yield
+    cloud.shutdown()
     lab.shutdown()
 
 
@@ -86,6 +93,12 @@ def arm() -> dict:
 @app.post("/api/recover/kill")
 def kill() -> dict:
     return _guard(lab.kill_coordinator)
+
+
+@app.get("/api/cloud")
+def cloud_state() -> dict:
+    """The AWS deployment as the backend last read it over SSM; `enabled: false` unless started with --cloud."""
+    return cloud.snapshot()
 
 
 @app.get("/api/replay")

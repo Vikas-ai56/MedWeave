@@ -118,3 +118,53 @@ test("claims export as CSV and open their evidence", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+const host = (site: string, name: string, region: string, member: string, units: Record<string, string>) => ({
+  site,
+  name,
+  region,
+  role: site === "witness-w" ? "witness" : "hospital",
+  ec2: "running",
+  reachable: true,
+  units,
+  etcd: { answering: true, member, leader: "hospital-c", raft_term: 8, raft_index: 68, version: "3.6.17", members: 5 },
+});
+const HOSPITAL_UNITS = { etcd: "active", "site-agent": "active", "inference-worker": "active", inference: "active", "control-plane": "inactive" };
+const CLOUD = {
+  enabled: true,
+  at: 1,
+  age_s: 4,
+  hourly_usd: 0.8101,
+  leader: "hospital-c",
+  leaders_seen: ["hospital-c"],
+  hosts: [
+    host("inst-1", "medweave-mumbai-node-01", "ap-south-1", "hospital-a", { ...HOSPITAL_UNITS, "control-plane": "active" }),
+    host("inst-2", "medweave-singapore-node-01", "ap-southeast-1", "hospital-b", HOSPITAL_UNITS),
+    host("inst-3", "medweave-tokyo-node-01", "ap-northeast-1", "hospital-c", HOSPITAL_UNITS),
+    host("inst-4", "medweave-sydney-node-02", "ap-southeast-2", "hospital-d", HOSPITAL_UNITS),
+    host("witness-w", "medweave-seoul-witness-01", "ap-northeast-2", "witness-w", { etcd: "active" }),
+  ],
+  record: { namespaces: [{ namespace: "aws-full-4r", epoch: "1", coordinator: null, runs: [{ run: "aws-full-4r-20261212-01", latest_version: 1 }] }] },
+};
+
+test("cloud mode shows the five AWS hosts read by the backend", async ({ page }) => {
+  await offline(page);
+  await page.route("**/api/cloud", (route) => route.fulfill({ json: CLOUD }));
+  await page.goto("/#/overview");
+  await page.getByRole("link", { name: "AWS · 5/5 up" }).click();
+  await expect(page).toHaveURL(/#\/resilience\/aws/);
+  await expect(page.getByText("Live · cloud")).toBeVisible();
+  await expect(page.getByLabel("AWS hosts").locator(".site-card")).toHaveCount(5);
+  await expect(page.getByText("Raft leader, term 8")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "aws-full-4r-20261212-01" })).toBeVisible();
+  await expect(page.getByText("nobody holds the lease")).toBeVisible();
+});
+
+test("without --cloud the AWS view says how to turn it on and no chip appears", async ({ page }) => {
+  await offline(page);
+  await page.route("**/api/cloud", (route) => route.fulfill({ json: { enabled: false } }));
+  await page.goto("/#/resilience/aws");
+  await expect(page.getByRole("heading", { name: "Cloud reading is off" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /^AWS ·/ })).toHaveCount(0);
+  await expect(page.getByText("Live · cloud")).toHaveCount(0);
+});

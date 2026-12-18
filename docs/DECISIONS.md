@@ -2723,3 +2723,23 @@ in the paper's tables, tied to a commit.
 - The root `.gitignore` ignores every `data/` folder, so the bundle lives in `src/records/`, not
   `src/data/`.
 - The bundle is a snapshot: newer evidence needs a regeneration commit.
+
+## [2026-12-18] The Observatory reads the live AWS deployment, server-side and read-only
+
+**Decision:** `python -m observatory --cloud` starts a background poller (`observatory/cloud.py`) that every
+15 s runs one SSM shell command per host: `systemctl is-active` for the `medweave-*` units, and etcd status
+and member list through the local voter's JSON gateway with curl. Mumbai also lists the `/medweave/` keys
+for epoch, coordinator lease and latest version. `GET /api/cloud` returns that snapshot; the page shows it
+under Resilience › AWS. This replaces the 2026-12-17 rule that the page never reaches AWS, at the owner's
+explicit request; the rest of that rule holds: no credentials in the browser, no writes.
+**Why:** the owner asked to wire the AWS SSM credentials to the site so it shows the deployment as it runs.
+**Rejected alternatives:**
+- Calling each voter's client port 2379 from one host: it is not reachable across regions (peer port 2380 is).
+- `etcdctl` on every host: only Mumbai has it; curl is everywhere.
+- Hosting the backend on AWS: needs new resources (load balancer, security groups), which need their own approval.
+- Start/stop buttons: spending and destructive actions stay outside the page.
+**Risks / edge cases found:**
+- boto errors carry ARNs with the account id; `scrub()` removes 12-digit ids, instance ids and IPv4 before
+  an error reaches the page. `poll()` never forwards instance ids or private IPs.
+- The gateway returns uint64 ids as strings while etcdctl returns numbers; the parser compares them as strings.
+- A host whose command exits non-zero looked unreachable; each script ends with `true` so the parsed sections decide.

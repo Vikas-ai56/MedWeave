@@ -2970,3 +2970,27 @@ screens and the session dashboard map onto it (table in `observatory/README.md`)
 
 **Not done.** Pushing and a team review; removing `dashboard/frontend` (its owners' call); the page is not
 connected to the inference deployment, so it shows no predictions.
+
+
+## D13 — 2026-12-18 — Observatory reads the live AWS deployment
+
+**Asked.** Wire the AWS SSM credentials to the site so the backend shows the deployment as it runs; start
+all five servers (owner approved starting the five MedWeave instances).
+
+**Done.** Started the five instances (all were stopped); SSM online on all five. `observatory/cloud.py`
+polls each host over SSM every 15 s (unit states, etcd status and members through the local JSON gateway;
+Mumbai also reads epoch, lease and latest version). `python -m observatory --cloud` turns it on;
+`GET /api/cloud` serves the snapshot; Resilience › AWS shows it, with an "AWS · n/5 up" chip in the top bar.
+Credentials stay in the backend; errors are scrubbed of account ids, instance ids and IPs.
+
+**Checked.**
+- Live: 5/5 running and reachable, 5/5 etcd answering, Raft leader hospital-c (Tokyo), term 8; etcd,
+  site-agent, inference-worker, inference active on all four hospitals, control-plane on Mumbai, etcd on
+  the witness; namespace aws-full-4r, epoch 1, no coordinator lease, run aws-full-4r-20261212-01 at v1;
+  $0.81/h. Page checked in Edge against the live backend, no script errors.
+- `/api/cloud` response searched for instance ids, 12-digit ids and IPv4: none.
+- `pytest tests/unit/observatory`: 15 passed. Playwright: 10 passed (2 new, cloud mocked). Full suite
+  without experiments: 1158 passed, 115 skipped. ruff clean, typecheck and build clean.
+
+**Not done.** The instances are still running and billing; stopping them needs the owner's yes. No training
+round started on AWS; no write actions on the page.

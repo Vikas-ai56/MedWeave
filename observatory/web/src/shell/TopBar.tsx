@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import { cloudStatus, useCloud } from "../api/cloud";
 import { useLabConnection, useLabState } from "../api/lab";
 import { startDemo, useDemo } from "../demo/store";
 import { totalSeconds } from "../demo/script";
@@ -35,6 +36,27 @@ function Source() {
               : ["idle", "Local lab · off", "The backend answers; the lab processes are not running."];
   return (
     <a className={`source ${tone}`} href={href("resilience", "cluster")} title={title}>
+      <i aria-hidden />
+      <span>{text}</span>
+    </a>
+  );
+}
+
+function CloudSource() {
+  const snap = useCloud();
+  const status = cloudStatus(snap);
+  if (status === "unknown" || status === "disabled") return null;
+  const up = snap?.hosts?.filter((h) => h.ec2 === "running" && h.etcd.answering).length ?? 0;
+  const [tone, text, title] =
+    status === "live"
+      ? [up >= 3 ? "live" : "bad", `AWS · ${up}/5 up`, "Read by the backend over SSM every 15 seconds."]
+      : status === "waiting"
+        ? ["off", "AWS · reading", "Waiting for the first SSM reading."]
+        : status === "stale"
+          ? ["warn", "AWS · stale", "The last AWS reading is more than a minute old."]
+          : ["bad", "AWS · error", snap?.error ?? "The last AWS reading failed."];
+  return (
+    <a className={`source ${tone}`} href={href("resilience", "aws")} title={title}>
       <i aria-hidden />
       <span>{text}</span>
     </a>
@@ -209,6 +231,7 @@ export function TopBar({ route, onPalette }: { route: Route; onPalette: () => vo
       </nav>
       <div className="tools">
         <Source />
+        <CloudSource />
         <span className="model-chip" title={head != null ? "Backbone head in the local lab's etcd" : `Final Backbone of the recorded AWS run (${recorded.g3.source.environment})`}>
           PathCNN-v1 · Backbone {head != null ? `v${head}` : "v5 recorded"}
         </span>

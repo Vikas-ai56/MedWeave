@@ -39,6 +39,7 @@ export const AREAS: { key: Area; label: string; subs: { key: string; label: stri
       { key: "recover", label: "Recover" },
       { key: "faults", label: "Message faults" },
       { key: "quorum", label: "Why three of five" },
+      { key: "aws", label: "AWS" },
     ],
   },
   { key: "experiments", label: "Experiments", subs: [] },

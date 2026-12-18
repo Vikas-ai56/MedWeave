@@ -43,6 +43,18 @@ cd observatory\web; npm install; npm run dev      # http://localhost:5173, proxi
 cd observatory/web && npm install && npm run dev
 ```
 
+Reading the AWS deployment (Resilience › AWS, and an "AWS · n/5 up" chip in the top bar):
+
+```powershell
+venv\Scripts\python.exe -m observatory --cloud     # uses AWS_PROFILE, else the `medweave` profile
+```
+
+The backend asks each of the five hosts over SSM, every 15 s, which `medweave-*` services are active and
+what its etcd voter sees, and reads epoch, coordinator lease and latest version from Mumbai's etcd. It is
+read-only: nothing on the page starts, stops or changes a server. Credentials stay in the backend; the
+browser gets `/api/cloud` without instance ids, the account id or addresses. The instances must already be
+running (about $0.81/h for the five); the page does not start them.
+
 Requirements: Node 20+ to build the page. For the live lab: etcd 3.6.17 (`MEDWEAVE_ETCD_BIN`, else
 `.medweave_local/c1/etcd/`, else `etcd` on `PATH`) and Git history containing `6cf2b07` for the priority
 queue. Recorded views work with neither.

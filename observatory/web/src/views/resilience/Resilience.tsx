@@ -8,6 +8,7 @@ const SUBS: Record<string, ComponentType> = {
   recover: lazy(() => import("./Recover")),
   faults: lazy(() => import("./Faults")),
   quorum: lazy(() => import("./Quorum")),
+  aws: lazy(() => import("./Aws")),
 };
 
 export default function Resilience({ sub }: { sub: string | null }) {

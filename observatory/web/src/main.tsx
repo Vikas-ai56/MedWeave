@@ -9,12 +9,14 @@ import "./styles/views.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
+import { startCloudPolling } from "./api/cloud";
 import { startLabPolling } from "./api/lab";
 import { App } from "./App";
 import { apply, prefsStore } from "./state/prefs";
 
 apply(prefsStore.get());
 startLabPolling();
+startCloudPolling();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

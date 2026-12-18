@@ -311,3 +311,45 @@ export interface SessionSummary {
   created_at: string;
   [k: string]: unknown;
 }
+
+/** GET /api/cloud (observatory/cloud.py): the AWS deployment as the backend last read it over SSM. No ids or addresses. */
+export interface CloudEtcd {
+  answering: boolean;
+  member?: string | null;
+  leader?: string | null;
+  raft_term?: number | null;
+  raft_index?: number | null;
+  version?: string | null;
+  members?: number | null;
+}
+
+export interface CloudHost {
+  site: string;
+  name: string;
+  region: string;
+  role: string;
+  ec2: string | null;
+  reachable: boolean;
+  units: Record<string, string>;
+  etcd: CloudEtcd;
+  error?: string | null;
+}
+
+export interface CloudNamespace {
+  namespace: string;
+  epoch: string | null;
+  coordinator: string | null;
+  runs: { run: string; latest_version: number | null }[];
+}
+
+export interface CloudSnapshot {
+  enabled: boolean;
+  at?: number;
+  age_s?: number;
+  error?: string;
+  hourly_usd?: number | null;
+  hosts?: CloudHost[];
+  leader?: string | null;
+  leaders_seen?: string[];
+  record?: { namespaces: CloudNamespace[] };
+}
