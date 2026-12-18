@@ -353,3 +353,23 @@ export interface CloudSnapshot {
   leaders_seen?: string[];
   record?: { namespaces: CloudNamespace[] };
 }
+
+/** POST /api/cloud/infer: one real prediction from the AWS deployment, relayed by the backend. */
+export interface CloudPrediction {
+  test_index: number;
+  prediction: string;
+  confidence: number;
+  probabilities: { label: string; prob: number }[];
+  entry_node?: string;
+  served_by?: string;
+  forwarded?: boolean;
+  request_class?: string;
+  release_id?: string;
+  total_ms?: number;
+  head_ms?: number;
+  rpc_ms?: number;
+  tail_ms?: number;
+  wire_bytes_in?: number;
+  wire_bytes_out?: number;
+  roundtrip_ms: number;
+}

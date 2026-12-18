@@ -51,7 +51,10 @@ venv\Scripts\python.exe -m observatory --cloud     # uses AWS_PROFILE, else the 
 
 The backend asks each of the five hosts over SSM, every 15 s, which `medweave-*` services are active and
 what its etcd voter sees, and reads epoch, coordinator lease and latest version from Mumbai's etcd. It is
-read-only: nothing on the page starts, stops or changes a server. Credentials stay in the backend; the
+read-only for servers: nothing on the page starts, stops or changes one. Inference › One request can
+also send one of the nine bundled test tiles for a real prediction (`POST /api/cloud/infer`): the backend
+relays it over SSM to the control plane on Mumbai (`127.0.0.1:8095/api/infer`), which runs Head and Tail
+and calls a Backbone gateway over mTLS gRPC. Expect about 2 s per request, most of it the SSM relay. Credentials stay in the backend; the
 browser gets `/api/cloud` without instance ids, the account id or addresses. The instances must already be
 running (about $0.81/h for the five); the page does not start them.
 

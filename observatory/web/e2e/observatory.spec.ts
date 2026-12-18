@@ -168,3 +168,40 @@ test("without --cloud the AWS view says how to turn it on and no chip appears", 
   await expect(page.getByRole("link", { name: /^AWS ·/ })).toHaveCount(0);
   await expect(page.getByText("Live · cloud")).toHaveCount(0);
 });
+
+test("with the cloud connected, a prediction comes back and is checked against the ground truth", async ({ page }) => {
+  const asked: unknown[] = [];
+  await offline(page);
+  await page.route("**/api/cloud", (route) => route.fulfill({ json: CLOUD }));
+  await page.route("**/api/cloud/infer", async (route) => {
+    asked.push(route.request().postDataJSON());
+    await route.fulfill({
+      json: {
+        test_index: 35,
+        prediction: "debris",
+        confidence: 0.8369,
+        probabilities: [
+          { label: "debris", prob: 0.8369 },
+          { label: "cancer-associated stroma", prob: 0.15 },
+        ],
+        entry_node: "mumbai",
+        served_by: "mumbai",
+        forwarded: false,
+        request_class: "routine",
+        release_id: "852e3c4a7092",
+        total_ms: 6.49,
+        head_ms: 1.2,
+        rpc_ms: 4.1,
+        tail_ms: 1.0,
+        roundtrip_ms: 1605,
+      },
+    });
+  });
+  await page.goto("/#/inference");
+  await page.getByRole("button", { name: "cancer-associated stroma" }).click();
+  await page.getByRole("button", { name: "Send for a prediction" }).click();
+  await expect(page.getByText("Live · cloud")).toBeVisible();
+  await expect(page.locator(".req-result b")).toHaveText("debris");
+  await expect(page.getByText("ground truth: cancer-associated stroma")).toBeVisible();
+  expect(asked).toEqual([{ test_index: 35, request_class: "urgent" }]);
+});

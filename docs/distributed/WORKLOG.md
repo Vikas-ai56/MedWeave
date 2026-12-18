@@ -2992,5 +2992,12 @@ Credentials stay in the backend; errors are scrubbed of account ids, instance id
 - `pytest tests/unit/observatory`: 15 passed. Playwright: 10 passed (2 new, cloud mocked). Full suite
   without experiments: 1158 passed, 115 skipped. ruff clean, typecheck and build clean.
 
+**Predictions.** Owner then asked for "Send for a prediction" to work. Added `POST /api/cloud/infer`: the
+backend relays one bundled tile over SSM to the control plane on Mumbai (`/api/infer`, port 8095).
+Live: adipose tile → adipose 0.986; cancer-associated stroma tile → debris 0.837 (a real miss, shown as
+one); lymphocytes tile → lymphocytes 0.997 through the page in Edge, pipeline 34.3 ms, Backbone on the
+Mumbai gateway. The gateway reports "routine" for requests asked as urgent; shown as reported, not chased.
+Round trip about 1.7 s warm, 10.8 s on the first request (SSM relay). 18 observatory unit tests, 11 Playwright.
+
 **Not done.** The instances are still running and billing; stopping them needs the owner's yes. No training
-round started on AWS; no write actions on the page.
+round started on AWS; no server actions on the page.

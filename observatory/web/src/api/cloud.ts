@@ -1,6 +1,6 @@
 import { createStore, useStore } from "../state/store";
-import { getJson } from "./http";
-import type { CloudSnapshot } from "./types";
+import { getJson, postJson } from "./http";
+import type { CloudPrediction, CloudSnapshot } from "./types";
 
 /**
  * The AWS deployment, read by the backend over SSM (`python -m observatory --cloud`). The browser only sees the
@@ -40,3 +40,8 @@ export function startCloudPolling(): () => void {
 }
 
 export const useCloud = () => useStore(cloudStore, (s) => s);
+
+export const cloudCanInfer = (snap: CloudSnapshot | null) => ["live", "stale"].includes(cloudStatus(snap));
+
+export const predictOnCloud = (testIndex: number, requestClass: string) =>
+  postJson<CloudPrediction>("/api/cloud/infer", { test_index: testIndex, request_class: requestClass }, 120_000);

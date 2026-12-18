@@ -8,15 +8,23 @@ coordinator's keys. Nothing here writes to AWS or to etcd.
 
 from __future__ import annotations
 
+import base64
 import json
 import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
-UNITS = ("medweave-etcd", "medweave-site-agent", "medweave-inference-worker", "medweave-inference", "medweave-control-plane")
+UNITS = (
+    "medweave-etcd",
+    "medweave-site-agent",
+    "medweave-inference-worker",
+    "medweave-inference",
+    "medweave-control-plane",
+)
 POLL_SECONDS = 15.0
 RECORD_HOST = "inst-1"
 
@@ -29,7 +37,9 @@ _ETCD = (
 HOST_SCRIPT = [
     _ETCD,
     "echo '---UNITS'",
-    "for u in " + " ".join(UNITS) + '; do printf "%s=%s\\n" "$u" "$(systemctl is-active "$u.service" 2>/dev/null)"; done',
+    "for u in "
+    + " ".join(UNITS)
+    + '; do printf "%s=%s\\n" "$u" "$(systemctl is-active "$u.service" 2>/dev/null)"; done',
     "echo '---STATUS'",
     "$C/v3/maintenance/status -d '{}' 2>/dev/null; echo",
     "echo '---MEMBERS'",
@@ -85,7 +95,9 @@ def parse_host(stdout: str) -> dict[str, Any]:
     status = _json(parts.get("STATUS", ""))
     members = _json(parts.get("MEMBERS", ""))
     # The gateway writes 64-bit ids as strings and etcdctl as numbers; compare them as strings.
-    names = {str(m.get("ID")): m.get("name") for m in (members or {}).get("members", [])}
+    names = {
+        str(m.get("ID")): m.get("name") for m in (members or {}).get("members", [])
+    }
     if isinstance(status, list):
         status = status[0].get("Status") if status else None
     etcd: dict[str, Any] = {"answering": False}
@@ -111,7 +123,9 @@ def parse_record(stdout: str) -> dict[str, Any]:
 
     def space(key: str) -> dict[str, Any]:
         name = key.split("/")[2]
-        return spaces.setdefault(name, {"namespace": name, "epoch": None, "coordinator": None, "runs": {}})
+        return spaces.setdefault(
+            name, {"namespace": name, "epoch": None, "coordinator": None, "runs": {}}
+        )
 
     for line in parts.get("KEYS", "").splitlines():
         segments = line.strip().split("/")
@@ -126,10 +140,21 @@ def parse_record(stdout: str) -> dict[str, Any]:
         key, _, value = line.partition(" ")
         if key.count("/") >= 3:
             holder = _json(value)
-            space(key)["coordinator"] = holder.get("holder_id") if isinstance(holder, dict) else (value.strip() or None)
+            space(key)["coordinator"] = (
+                holder.get("holder_id")
+                if isinstance(holder, dict)
+                else (value.strip() or None)
+            )
     return {
         "namespaces": [
-            {**s, "runs": [{"run": r, "latest_version": v} for r, v in sorted(s["runs"].items())]} for s in spaces.values()
+            {
+                **s,
+                "runs": [
+                    {"run": r, "latest_version": v}
+                    for r, v in sorted(s["runs"].items())
+                ],
+            }
+            for s in spaces.values()
         ]
     }
 
@@ -147,7 +172,9 @@ class CloudView:
     def start(self) -> None:
         self.enabled = True
         if self._thread is None:
-            self._thread = threading.Thread(target=self._loop, name="cloud-poll", daemon=True)
+            self._thread = threading.Thread(
+                target=self._loop, name="cloud-poll", daemon=True
+            )
             self._thread.start()
 
     def shutdown(self) -> None:
@@ -167,7 +194,10 @@ class CloudView:
             try:
                 result = poll()
             except Exception as exc:  # noqa: BLE001 - the page shows the error; the next poll retries
-                result = {"error": scrub(f"{type(exc).__name__}: {exc}"), "at": time.time()}
+                result = {
+                    "error": scrub(f"{type(exc).__name__}: {exc}"),
+                    "at": time.time(),
+                }
             with self._lock:
                 self._snapshot = result
             self._stop.wait(POLL_SECONDS)
@@ -186,17 +216,36 @@ def poll() -> dict[str, Any]:
     from control_plane.config import NODES
 
     ec2 = describe_ec2_states()
-    by_name = {n["name"]: n for n in ec2.get("nodes", [])} if isinstance(ec2, dict) else {}
+    by_name = (
+        {n["name"]: n for n in ec2.get("nodes", [])} if isinstance(ec2, dict) else {}
+    )
 
     def host(node) -> dict[str, Any]:
         state = by_name.get(node.name, {}).get("state")
-        base = {"site": node.site_id, "name": node.name, "region": node.region, "role": node.role, "ec2": state}
+        base = {
+            "site": node.site_id,
+            "name": node.name,
+            "region": node.region,
+            "role": node.role,
+            "ec2": state,
+        }
         if state != "running":
-            return {**base, "reachable": False, "units": {}, "etcd": {"answering": False}}
+            return {
+                **base,
+                "reachable": False,
+                "units": {},
+                "etcd": {"answering": False},
+            }
         script = HOST_SCRIPT + (RECORD_SCRIPT if node.site_id == RECORD_HOST else [])
         result = run_ssm_shell(node, script, timeout_s=25)
         if not result.get("ok"):
-            return {**base, "reachable": False, "units": {}, "etcd": {"answering": False}, "error": result.get("status")}
+            return {
+                **base,
+                "reachable": False,
+                "units": {},
+                "etcd": {"answering": False},
+                "error": result.get("status"),
+            }
         parsed = {**base, "reachable": True, **parse_host(result["stdout"])}
         if node.site_id == RECORD_HOST:
             parsed["record"] = parse_record(result["stdout"])
@@ -213,4 +262,90 @@ def poll() -> dict[str, Any]:
         "leader": next(iter(leaders)) if len(leaders) == 1 else None,
         "leaders_seen": sorted(x for x in leaders if x),
         "record": record,
+    }
+
+
+SAMPLES = Path(__file__).resolve().parent / "web" / "public" / "samples"
+REQUEST_CLASSES = ("urgent", "routine", "batch")
+INFER_URL = "http://127.0.0.1:8095/api/infer"
+INFER_KEYS = (
+    "prediction",
+    "confidence",
+    "probabilities",
+    "entry_node",
+    "served_by",
+    "forwarded",
+    "forward_ms",
+    "request_class",
+    "release_id",
+    "total_ms",
+    "head_ms",
+    "rpc_ms",
+    "tail_ms",
+    "wire_bytes_in",
+    "wire_bytes_out",
+    "raw_image_bytes",
+    "cut_sha256",
+)
+
+
+class InferFailed(RuntimeError):
+    pass
+
+
+def sample_png(test_index: int) -> bytes:
+    """Only the nine bundled PathMNIST test tiles can be sent; the page never uploads its own bytes."""
+    index = json.loads((SAMPLES / "index.json").read_text(encoding="utf-8"))
+    files = {img["index"]: img["file"] for img in index["images"]}
+    if test_index not in files:
+        raise InferFailed(f"test image {test_index} is not one of the bundled samples")
+    return (SAMPLES.parent / files[test_index]).read_bytes()
+
+
+def infer_script(png: bytes, request_class: str) -> list[str]:
+    body = json.dumps(
+        {
+            "site_id": "inst-1",
+            "request_class": request_class,
+            "image_b64": base64.b64encode(png).decode("ascii"),
+        }
+    )
+    packed = base64.b64encode(body.encode()).decode("ascii")
+    return [
+        f"echo {packed} | base64 -d | curl -s -m 60 -X POST -H 'Content-Type: application/json' --data-binary @- {INFER_URL}; echo"
+    ]
+
+
+def parse_infer(stdout: str) -> dict[str, Any]:
+    reply = _json(stdout)
+    if not isinstance(reply, dict):
+        raise InferFailed(
+            "the control plane did not answer"
+            + (f": {scrub(stdout.strip())}" if stdout.strip() else "")
+        )
+    if "prediction" not in reply:
+        raise InferFailed(scrub(str(reply.get("detail") or reply)))
+    return {k: reply[k] for k in INFER_KEYS if k in reply}
+
+
+def infer(test_index: int, request_class: str) -> dict[str, Any]:
+    """One real prediction: Mumbai's control plane runs Head and Tail and calls a Backbone gateway over mTLS gRPC."""
+    from control_plane.aws_ops import run_ssm_shell
+    from control_plane.config import NODES
+
+    if request_class not in REQUEST_CLASSES:
+        raise InferFailed(f"request class must be one of {', '.join(REQUEST_CLASSES)}")
+    node = next(n for n in NODES if n.site_id == RECORD_HOST)
+    started = time.perf_counter()
+    result = run_ssm_shell(
+        node, infer_script(sample_png(test_index), request_class), timeout_s=90
+    )
+    if not result.get("ok"):
+        raise InferFailed(
+            f"SSM command {result.get('status')}: {scrub(str(result.get('stderr', '')))}"
+        )
+    return {
+        **parse_infer(result["stdout"]),
+        "test_index": test_index,
+        "roundtrip_ms": round((time.perf_counter() - started) * 1000),
     }

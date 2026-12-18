@@ -2743,3 +2743,7 @@ explicit request; the rest of that rule holds: no credentials in the browser, no
   an error reaches the page. `poll()` never forwards instance ids or private IPs.
 - The gateway returns uint64 ids as strings while etcdctl returns numbers; the parser compares them as strings.
 - A host whose command exits non-zero looked unreachable; each script ends with `true` so the parsed sections decide.
+- Predictions (added the same day, at the owner's request): `POST /api/cloud/infer` sends one of the nine
+  bundled test tiles through Mumbai's control plane. Only those tiles can be sent, never browser bytes, and
+  the JSON body travels base64-encoded so no image byte meets the shell. The page shows the prediction next
+  to the ground truth and the class the gateway reports serving, which can differ from the one asked.

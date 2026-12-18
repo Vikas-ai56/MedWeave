@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { Explain, Provenance, Segmented, Status } from "../../components/ui";
+import { cloudCanInfer, predictOnCloud, useCloud } from "../../api/cloud";
+import { ApiError } from "../../api/http";
+import type { CloudPrediction } from "../../api/types";
+import { ErrorLine, Explain, Provenance, Segmented, Status } from "../../components/ui";
 import { recorded } from "../../records/recorded";
 import { siteByCity } from "../../domain/sites";
 import { ms } from "../../lib/format";
@@ -11,6 +14,37 @@ const inf = recorded.inference;
 const st = inf.decomposition.stages_ms;
 const REGIONS = ["mumbai", "singapore", "tokyo", "sydney"];
 const title = (r: string) => r[0]!.toUpperCase() + r.slice(1);
+const CLASSES = ["urgent", "routine", "batch"];
+
+function LiveResult({ result, truth }: { result: CloudPrediction; truth?: string }) {
+  const right = truth !== undefined && result.prediction === truth;
+  return (
+    <>
+      <div className="row">
+        <Provenance kind="live-cloud" detail={`Release ${result.release_id ?? "?"}, served by ${result.served_by ?? "?"}`} />
+      </div>
+      <span className="small">prediction</span>
+      <b>{result.prediction}</b>
+      <span className="mono small">{(result.confidence * 100).toFixed(1)}% confidence</span>
+      {truth !== undefined && <Status tone={right ? "ok" : "bad"}>{right ? "matches the ground truth" : `ground truth: ${truth}`}</Status>}
+      <ul className="prob-list" aria-label="Class scores">
+        {result.probabilities.slice(0, 4).map((p) => (
+          <li key={p.label}>
+            <span>{p.label}</span>
+            <i style={{ width: `${Math.max(1, p.prob * 100)}%` }} aria-hidden />
+            <span className="mono">{(p.prob * 100).toFixed(1)}%</span>
+          </li>
+        ))}
+      </ul>
+      <span className="small muted">
+        Backbone served by {title(result.served_by ?? "?")}
+        {result.forwarded ? `, forwarded from ${title(result.entry_node ?? "?")}` : ""} as {result.request_class} · pipeline {ms(result.total_ms, 1)} (Head{" "}
+        {ms(result.head_ms, 2)}, Backbone call {ms(result.rpc_ms, 1)}, Tail {ms(result.tail_ms, 2)}) · {ms(result.roundtrip_ms, 0)} including the SSM
+        relay from this machine
+      </span>
+    </>
+  );
+}
 
 export default function Request() {
   const samples = useSamples();
@@ -18,6 +52,12 @@ export default function Request() {
   const [pick, setPick] = useState(3);
   const [region, setRegion] = useState("mumbai");
   const [stage, setStage] = useState(-1);
+  const cloud = useCloud();
+  const canInfer = cloudCanInfer(cloud);
+  const [klass, setKlass] = useState("urgent");
+  const [live, setLive] = useState<CloudPrediction | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
   const sample = samples?.images.find((s) => s.label === pick);
   const cell = inf.matrix.find((m) => m.from === "mumbai" && m.to === region);
   const remote = region !== "mumbai";
@@ -31,6 +71,20 @@ export default function Request() {
     { key: "tail", label: "Tail", where: "Mumbai", ms: st.tail_ms.p50, note: "→ nine class scores" },
   ];
   const total = stages.reduce((s, x) => s + x.ms, 0);
+  const shown = live && live.test_index === sample?.index ? live : null;
+
+  const ask = async () => {
+    if (!sample) return;
+    setAsking(true);
+    setFailure(null);
+    try {
+      setLive(await predictOnCloud(sample.index, klass));
+    } catch (error) {
+      setFailure(error instanceof ApiError ? error.message : String(error));
+    } finally {
+      setAsking(false);
+    }
+  };
 
   useEffect(() => {
     if (stage < 0 || stage >= stages.length) return;
@@ -70,8 +124,15 @@ export default function Request() {
           <button type="button" className="btn" onClick={() => setStage(0)}>
             Replay the measured timing
           </button>
-          <button type="button" className="btn primary" disabled title="The page connects to no cloud deployment, so no real prediction can be requested here">
-            Send for a prediction
+          {canInfer && <Segmented label="Request class" value={klass} onChange={setKlass} options={CLASSES.map((c) => ({ value: c, label: title(c) }))} />}
+          <button
+            type="button"
+            className="btn primary"
+            disabled={!canInfer || asking || !sample}
+            onClick={ask}
+            title={canInfer ? "Send this image to the AWS inference deployment" : "Start the backend with --cloud to send real requests to AWS"}
+          >
+            {asking ? "Waiting for AWS…" : "Send for a prediction"}
           </button>
         </div>
       </div>
@@ -95,13 +156,27 @@ export default function Request() {
         </ol>
         <div className="req-result">
           <span className="label">Result</span>
-          <Status tone="off">Prediction not available here</Status>
-          <p className="small muted">
-            This page is not connected to the cloud inference deployment, and it will not invent a prediction. The label below is the dataset's ground
-            truth.
-          </p>
-          <span className="small">ground truth</span>
-          <b>{sample?.name}</b>
+          {shown ? (
+            <LiveResult result={shown} truth={sample?.name} />
+          ) : (
+            <>
+              {asking ? (
+                <Status tone="info">Asking the AWS deployment</Status>
+              ) : canInfer ? (
+                <Status tone="info">Ready: AWS deployment connected</Status>
+              ) : (
+                <Status tone="off">Prediction not available here</Status>
+              )}
+              <p className="small muted">
+                {canInfer
+                  ? "Send the image and Mumbai runs the Head and Tail and calls a Backbone gateway over mTLS gRPC. The label below is the dataset's ground truth."
+                  : "The backend is not reading AWS (start it with --cloud), and the page will not invent a prediction. The label below is the dataset's ground truth."}
+              </p>
+              <span className="small">ground truth</span>
+              <b>{sample?.name}</b>
+            </>
+          )}
+          {failure && <ErrorLine>{failure}</ErrorLine>}
         </div>
       </div>
 

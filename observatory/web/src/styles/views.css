@@ -1544,3 +1544,35 @@
   gap: 3px;
   font-size: 12.5px;
 }
+
+.prob-list {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 12.5px;
+}
+
+.prob-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 70px 48px;
+  align-items: center;
+  gap: 8px;
+}
+
+.prob-list li span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prob-list i {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.prob-list .mono {
+  text-align: right;
+}

@@ -16,6 +16,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from dashboard.backend.app import create_app as create_session_app
+from observatory import cloud as cloud_ops
 from observatory import recorded, serving, transport
 from observatory.cloud import CloudView
 from observatory.environment import environment
@@ -99,6 +100,17 @@ def kill() -> dict:
 def cloud_state() -> dict:
     """The AWS deployment as the backend last read it over SSM; `enabled: false` unless started with --cloud."""
     return cloud.snapshot()
+
+
+@app.post("/api/cloud/infer")
+def cloud_infer(body: dict) -> dict:
+    """One real prediction on the AWS deployment for one of the bundled test tiles; needs --cloud."""
+    if not cloud.enabled:
+        raise HTTPException(409, "the backend was started without --cloud")
+    try:
+        return cloud_ops.infer(int(body.get("test_index", -1)), str(body.get("request_class", "urgent")))
+    except cloud_ops.InferFailed as failure:
+        raise HTTPException(502, str(failure)) from failure
 
 
 @app.get("/api/replay")

@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from observatory.cloud import CloudView, parse_host, parse_record, scrub, sections
 
 MEMBERS = {"members": [{"ID": "11", "name": "hospital-a"}, {"ID": "33", "name": "hospital-c"}, {"ID": "55", "name": "witness-w"}]}
@@ -74,3 +76,34 @@ def test_disabled_view_says_so_without_polling():
 def test_scrub_drops_account_instance_and_address():
     raw = "AccessDenied: arn:aws:iam::123456789012:user/x on i-0123456789abcdef0 at 10.20.3.4"
     assert scrub(raw) == "AccessDenied: arn:aws:iam::…:user/x on … at …"
+
+
+def test_only_bundled_tiles_can_be_sent():
+    from observatory.cloud import InferFailed, sample_png
+
+    assert sample_png(7)[:4] == b"\x89PNG"
+    with pytest.raises(InferFailed):
+        sample_png(9999)
+
+
+def test_inference_script_carries_the_tile_without_shell_quoting():
+    import base64
+
+    from observatory.cloud import infer_script
+
+    (line,) = infer_script(b"\x89PNG'$(x)", "urgent")
+    packed = line.split()[1]
+    body = json.loads(base64.b64decode(packed))
+    assert base64.b64decode(body["image_b64"]) == b"\x89PNG'$(x)"
+    assert body["request_class"] == "urgent"
+
+
+def test_inference_reply_keeps_the_prediction_and_reports_failures():
+    from observatory.cloud import InferFailed, parse_infer
+
+    reply = {"prediction": "adipose", "confidence": 0.9, "request_id": "r", "probabilities": []}
+    assert parse_infer(json.dumps(reply)) == {"prediction": "adipose", "confidence": 0.9, "probabilities": []}
+    with pytest.raises(InferFailed, match="model 'x'"):
+        parse_infer(json.dumps({"detail": "model 'x' is not in the manifest"}))
+    with pytest.raises(InferFailed, match="did not answer"):
+        parse_infer("")
